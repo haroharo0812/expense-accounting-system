@@ -1,0 +1,69 @@
+# Visual Studio / Git で扱わないもの
+# ===== OS・エディタ =====
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+.DS_Store
+*.lnk
+.idea/
+.vscode/
+*.swp
+# ===== .NET のビルド生成物 =====
+[Bb]in/
+[Oo]bj/
+[Dd]ebug/
+[Rr]elease/
+x64/
+x86/
+[Ww][Ii][Nn]32/
+[Aa][Rr][Mm]/
+[Aa][Rr][Mm]64/
+publish/
+artifacts/
+
+# ===== Visual Studio =====
+.vs/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+*.userprefs
+*.VisualState.xml
+*.DotSettings.user
+_ReSharper*/
+
+# ===== テスト・解析 =====
+[Tt]est[Rr]esult*/
+BenchmarkDotNet.Artifacts/
+*.coverage
+*.coveragexml
+coverage*.json
+
+# ===== NuGet =====
+*.nupkg
+*.snupkg
+packages/
+project.lock.json
+project.fragment.lock.json
+
+# ===== ログ・一時ファイル =====
+*.log
+*.tmp
+*.cache
+# ===== このプロジェクト固有 =====
+
+# 配布用に発行したもの (build-dist.cmd で作り直せる)
+dist/
+
+# SQL Server インストーラのキャッシュ
+db/_setup/
+
+# 証憑の保管フォルダ (実データ)
+receipts/
+
+# 全銀データなどの出力
+export/
+
+# 接続先・Entra の設定 (実行時に作られる)
+appsettings.json

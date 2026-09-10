@@ -1,0 +1,20 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="..\ExpenseAccounting.Core\ExpenseAccounting.Core.csproj" />
+  </ItemGroup>
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <UseWindowsForms>true</UseWindowsForms>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <ApplicationIcon>app.ico</ApplicationIcon>
+    <AssemblyTitle>ワークフロー型基幹システム</AssemblyTitle>
+    <Product>ワークフロー型基幹システム</Product>
+    <Company>サンプル空調設備株式会社</Company>
+    <Version>1.0.0</Version>
+  </PropertyGroup>
+
+</Project>

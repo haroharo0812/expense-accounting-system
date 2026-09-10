@@ -1,0 +1,11 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/ExpenseAccounting.App/ExpenseAccounting.App.csproj" />
+    <Project Path="src/ExpenseAccounting.Core/ExpenseAccounting.Core.csproj" />
+    <Project Path="src/ExpenseAccounting.DbSetup/ExpenseAccounting.DbSetup.csproj" />
+    <Project Path="src/ExpenseAccounting.EdiRunner/ExpenseAccounting.EdiRunner.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/ExpenseAccounting.Tests/ExpenseAccounting.Tests.csproj" />
+  </Folder>
+</Solution>

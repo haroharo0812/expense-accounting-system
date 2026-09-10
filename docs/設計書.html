@@ -1,0 +1,2559 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ワークフロー型基幹システム 設計書</title>
+<style>
+:root{
+  --primary:#174e80; --primary-dark:#0f375c; --primary-light:#e8f0f8;
+  --accent:#008272; --danger:#b22828; --warning:#b87600;
+  --border:#d6dbe2; --text:#20262e; --sub:#68707a; --surface:#f8f9fb;
+}
+*{box-sizing:border-box}
+body{
+  margin:0; font-family:"Yu Gothic UI","Yu Gothic","Hiragino Sans","Noto Sans JP",sans-serif;
+  color:var(--text); background:#fff; line-height:1.8; font-size:15px;
+}
+#layout{display:flex; align-items:flex-start}
+nav{
+  position:sticky; top:0; width:270px; flex:0 0 270px; height:100vh; overflow-y:auto;
+  background:var(--surface); border-right:1px solid var(--border); padding:24px 0;
+}
+nav h2{font-size:13px; color:var(--sub); margin:0 0 12px 20px; letter-spacing:.08em}
+nav a{
+  display:block; padding:7px 20px; color:var(--text); text-decoration:none; font-size:13.5px;
+  border-left:3px solid transparent;
+}
+nav a:hover{background:var(--primary-light); border-left-color:var(--primary); color:var(--primary-dark)}
+main{flex:1; min-width:0; padding:36px 48px 96px; max-width:1080px}
+header.doc{border-bottom:3px solid var(--primary); padding-bottom:18px; margin-bottom:32px}
+header.doc h1{margin:0 0 6px; font-size:27px; color:var(--primary-dark); letter-spacing:.02em}
+header.doc .meta{color:var(--sub); font-size:13px}
+h2{
+  font-size:20px; color:var(--primary-dark); margin:48px 0 14px; padding:8px 0 8px 14px;
+  border-left:5px solid var(--primary); background:linear-gradient(90deg,var(--primary-light),transparent);
+}
+h3{font-size:16px; color:var(--primary); margin:28px 0 10px; padding-bottom:4px; border-bottom:1px solid var(--border)}
+h4{font-size:14.5px; margin:20px 0 6px; color:var(--text)}
+p{margin:10px 0}
+table{border-collapse:collapse; width:100%; margin:14px 0; font-size:13.5px}
+th,td{border:1px solid var(--border); padding:7px 10px; text-align:left; vertical-align:top}
+th{background:var(--primary-light); color:var(--primary-dark); font-weight:600; white-space:nowrap}
+td.num,th.num{text-align:right; font-family:Consolas,monospace}
+code{background:#f2f4f7; padding:2px 5px; border-radius:3px; font-family:Consolas,"MS Gothic",monospace; font-size:.92em}
+pre{
+  background:#1e2b38; color:#e6edf3; padding:14px 18px; border-radius:5px; overflow-x:auto;
+  font-family:Consolas,"MS Gothic",monospace; font-size:12.5px; line-height:1.65;
+}
+pre .c{color:#8aa2b8}
+.note,.warn,.ok{
+  border-left:4px solid var(--primary); background:var(--primary-light);
+  padding:12px 16px; margin:14px 0; border-radius:0 4px 4px 0; font-size:14px;
+}
+.warn{border-left-color:var(--warning); background:#fdf4e3}
+.ok{border-left-color:var(--accent); background:#e6f5f2}
+.note b,.warn b,.ok b{display:block; margin-bottom:4px}
+.flow{display:flex; flex-wrap:wrap; align-items:stretch; gap:0; margin:18px 0}
+.flow .step{
+  background:#fff; border:1px solid var(--border); border-top:3px solid var(--primary);
+  padding:10px 14px; min-width:132px; font-size:13px; border-radius:3px;
+}
+.flow .step b{display:block; color:var(--primary-dark); font-size:13.5px}
+.flow .step span{color:var(--sub); font-size:12px}
+.flow .arrow{display:flex; align-items:center; color:var(--primary); padding:0 8px; font-size:18px}
+.arch{display:grid; gap:10px; margin:18px 0}
+.arch .layer{border:1px solid var(--border); border-radius:4px; padding:12px 16px; background:#fff}
+.arch .layer h4{margin:0 0 6px; color:var(--primary-dark)}
+.arch .layer.ui{border-top:3px solid var(--primary)}
+.arch .layer.svc{border-top:3px solid var(--accent)}
+.arch .layer.data{border-top:3px solid var(--warning)}
+.arch .layer.db{border-top:3px solid var(--sub); background:var(--surface)}
+.arch .items{display:flex; flex-wrap:wrap; gap:6px; margin-top:6px}
+.arch .items span{background:var(--surface); border:1px solid var(--border); border-radius:3px; padding:3px 9px; font-size:12.5px}
+.journal{width:auto; min-width:560px}
+.journal th{text-align:center}
+.journal td.dr{background:#fbfcfd}
+.journal td.cr{background:#fdfcfb}
+.badge{display:inline-block; padding:1px 8px; border-radius:10px; font-size:11.5px; border:1px solid}
+.badge.a{color:var(--accent); border-color:var(--accent); background:#e6f5f2}
+.badge.b{color:var(--primary); border-color:var(--primary); background:var(--primary-light)}
+.badge.c{color:var(--warning); border-color:var(--warning); background:#fdf4e3}
+.badge.d{color:var(--danger); border-color:var(--danger); background:#fdecec}
+ul,ol{margin:8px 0; padding-left:24px}
+li{margin:3px 0}
+footer{margin-top:64px; padding-top:18px; border-top:1px solid var(--border); color:var(--sub); font-size:12.5px}
+@media (max-width:900px){
+  #layout{display:block}
+  nav{position:static; width:auto; height:auto; border-right:none; border-bottom:1px solid var(--border)}
+  main{padding:24px}
+}
+</style>
+</head>
+<body>
+<div id="layout">
+<nav>
+  <h2>目次</h2>
+  <a href="#s1">1. システム概要</a>
+  <a href="#s2">2. 全体構成</a>
+  <a href="#s3">3. データベース設計</a>
+  <a href="#s4">4. 経費精算ワークフロー</a>
+  <a href="#s5">5. 承認ルート</a>
+  <a href="#s6">6. 消費税とインボイス</a>
+  <a href="#s7">7. 仕訳の自動起票</a>
+  <a href="#s8">8. 会計処理</a>
+  <a href="#s9">9. 債務・支払管理</a>
+  <a href="#s10">10. 月次締めと決算</a>
+  <a href="#s11">11. 帳票</a>
+  <a href="#s12">12. 画面一覧</a>
+  <a href="#s13">13. セキュリティ</a>
+  <a href="#s14">14. セットアップ</a>
+  <a href="#s15">15. 振替伝票とコード入力</a>
+  <a href="#s16">16. 汎用申請 (稟議など)</a>
+  <a href="#s17">17. 証憑管理</a>
+  <a href="#s18">18. 機能表示設定と終了動作</a>
+  <a href="#s19">19. 見積・発注</a>
+  <a href="#s20">20. Entra ID サインイン</a>
+  <a href="#s21">21. 請求・入金</a>
+  <a href="#s22">22. EDI 連携</a>
+  <a href="#s23">23. 税務申告</a>
+  <a href="#s24">24. 物販 (商品・販売見積・粗利)</a>
+  <a href="#s25">25. 業態の切り替え</a>
+  <a href="#s26">26. 工事</a>
+  <a href="#s27">27. 製造</a>
+  <a href="#s28">28. 掲示板</a>
+  <a href="#s29">29. 作業依頼</a>
+  <a href="#s30">30. 人事 (社員マスタ)</a>
+  <a href="#s31">31. 給与</a>
+  <a href="#s32">32. 人員手配</a>
+  <a href="#s33">33. 人事・給与・人員手配の画面</a>
+  <a href="#s34">34. 予算</a>
+  <a href="#s35">35. 管理会計</a>
+  <a href="#s36">36. グラフ表示</a>
+  <a href="#s37">37. 分析用データのコピー</a>
+  <a href="#s38">38. BI の画面</a>
+  <a href="#s39">39. 制約事項</a>
+</nav>
+
+<main>
+<header class="doc">
+  <h1>ワークフロー型基幹システム 設計書</h1>
+  <div class="meta">C# (WinForms) + Microsoft SQL Server ／ 統合デスクトップアプリケーション ／ 2026年9月</div>
+</header>
+
+<!-- ============================================================ -->
+<h2 id="s1">1. システム概要</h2>
+
+<p>
+申請ワークフローを起点に、購買 (見積・発注・検収)、販売 (請求・入金)、経費精算を扱い、
+そのすべてを複式簿記の会計に接続した基幹業務システムです。
+経費精算と会計を別システムで運用すると、承認済みデータの再入力・転記漏れ・金額不一致が発生しますが、
+本システムでは <b>承認完了した経費申請から会計仕訳を自動起票し、支払まで同じ伝票番号で追跡</b> します。
+</p>
+
+<h3>1-1. 対象業務の範囲</h3>
+<p>
+経費精算に加えて、稟議・購買・出張・押印・休暇といった<b>汎用の申請</b>も同じ承認エンジンで扱います。
+購買の申請からは <b>相見積の比較 → 発注 → 検収</b> まで進み、検収した時点で費用の仕訳と債務が作られます。
+販売側は <b>請求書の発行 → 入金の消込</b> を扱い、発行した時点で売上と売掛金を計上します。
+いずれも会計に直結しており、支払・回収まで同じシステムで追跡できます。
+</p>
+
+<table>
+<tr><th style="width:130px">業務</th><th style="width:250px">流れ</th><th>会計への接続点</th></tr>
+<tr><td>経費精算</td><td>申請 → 承認 → 仕訳起票</td><td>費用 / 未払金 (立替・カード) ・仮払金の精算</td></tr>
+<tr><td>汎用申請</td><td>申請 → 承認</td><td>直接は仕訳を作らない (発注・経費精算を通す)</td></tr>
+<tr><td>購買</td><td>見積 → 採用 → 発注 → 検収</td><td>検収で 費用・資産 / 未払金</td></tr>
+<tr><td>販売</td><td>請求 → 発行 → 入金 → 消込</td><td>発行で 売掛金 / 売上高、入金で 預金 / 売掛金</td></tr>
+<tr><td>EDI 連携</td><td>取得 → 読込 → 取込</td><td>発注データ / 検収データを購買の流れに載せる (22 章)</td></tr>
+<tr><td>人事</td><td>社員の登録 → 異動の記録</td><td>直接は仕訳を作らない。給与計算の土台になる (30 章)</td></tr>
+<tr><td>給与</td><td>計算 → 勤怠入力 → 確定</td><td>確定で 給料手当・法定福利費 / 預り金・未払金 (31 章)</td></tr>
+<tr><td>人員手配</td><td>工事・ロット・作業依頼へ割当</td><td>直接は仕訳を作らない。予定を管理する (32 章)</td></tr>
+<tr><td>予算</td><td>入力 → 確定</td><td>仕訳は作らない。実績と突き合わせる基準になる (34 章)</td></tr>
+<tr><td>管理会計</td><td>予実対比 → 限界利益 → 損益分岐点</td><td>帳簿を集計して読み替える (35 章)</td></tr>
+</table>
+<div class="flow">
+  <div class="step"><b>申請</b><span>従業員が明細を入力</span></div>
+  <div class="arrow">→</div>
+  <div class="step"><b>承認</b><span>金額別の多段階承認</span></div>
+  <div class="arrow">→</div>
+  <div class="step"><b>仕訳起票</b><span>経理が会計仕訳を作成</span></div>
+  <div class="arrow">→</div>
+  <div class="step"><b>転記</b><span>元帳へ反映</span></div>
+  <div class="arrow">→</div>
+  <div class="step"><b>支払</b><span>全銀データ・消込</span></div>
+  <div class="arrow">→</div>
+  <div class="step"><b>月次締め</b><span>期間ロック</span></div>
+  <div class="arrow">→</div>
+  <div class="step"><b>決算</b><span>損益振替・繰越</span></div>
+</div>
+
+<h3>1-2. 設計方針</h3>
+<table>
+<tr><th style="width:190px">方針</th><th>内容</th></tr>
+<tr><td>単一の真実の情報源</td><td>経費明細・仕訳・債務・支払を同一データベースで管理し、相互に <code>SourceType</code> / <code>SourceId</code> で紐づける。二重入力を発生させない。</td></tr>
+<tr><td>会計の不可逆性</td><td>転記済みの仕訳は編集・削除できない。訂正は貸借を反転した取消仕訳 (赤伝) で行い、履歴を残す。</td></tr>
+<tr><td>期間の統制</td><td>月次締め・決算確定を行った期間には仕訳を登録・変更できない。締め解除は理由とともに監査ログへ記録する。</td></tr>
+<tr><td>入力時点での規程チェック</td><td>費目別上限・領収書必須・申請期限・参加者記載などを申請時に検証し、承認者の負担を下げる。</td></tr>
+<tr><td>操作の追跡可能性</td><td>ログイン・承認・仕訳・締め・マスタ変更をすべて監査ログに記録する。</td></tr>
+</table>
+
+<!-- ============================================================ -->
+<h2 id="s2">2. 全体構成</h2>
+
+<h3>2-1. レイヤ構成</h3>
+<div class="arch">
+  <div class="layer ui">
+    <h4>プレゼンテーション層 — ExpenseAccounting.App (WinForms / net10.0-windows)</h4>
+    <div class="items">
+      <span>ShellContext (画面のライフサイクル)</span><span>MainForm (ナビゲーション)</span><span>各業務ビュー (UserControl)</span><span>入力ダイアログ</span><span>共通コントロール (コード入力・証憑パネル)</span><span>Ui (共通スタイル)</span><span>Session (状態保持)</span>
+    </div>
+  </div>
+  <div class="layer svc">
+    <h4>業務ロジック層 — ExpenseAccounting.Core / Services</h4>
+    <div class="items">
+      <span>AuthService</span><span>MasterService</span><span>ExpenseService</span><span>ExpenseJournalService</span>
+      <span>GeneralRequestService</span><span>ApprovalRouteBuilder</span><span>EvidenceService</span><span>FeatureService</span>
+      <span>QuotationService</span><span>PurchaseOrderService</span><span>InvoiceService</span><span>ReceiptService</span>
+      <span>EdiService</span><span>EdiFileReader</span><span>MailNotifier</span><span>EntraAuthService</span>
+      <span>JournalService</span><span>PaymentService</span><span>ReportService</span><span>ClosingService</span>
+      <span>TaxCalculator</span><span>ZenginWriter</span><span>NumberGenerator</span><span>AuditService</span>
+    </div>
+  </div>
+  <div class="layer data">
+    <h4>データアクセス層 — ExpenseAccounting.Core / Data・Models</h4>
+    <div class="items">
+      <span>Database (ADO.NET ラッパー)</span><span>AppSettings</span><span>エンティティ</span>
+    </div>
+  </div>
+  <div class="layer db">
+    <h4>データベース — Microsoft SQL Server (ExpenseAccountingDb)</h4>
+    <div class="items">
+      <span>マスタ 31 テーブル</span><span>トランザクション 63 テーブル</span><span>ビュー 3</span>
+    </div>
+  </div>
+</div>
+
+<h3>2-2. 技術構成</h3>
+<table>
+<tr><th style="width:190px">項目</th><th>採用したもの</th><th>理由</th></tr>
+<tr><td>UI</td><td>Windows Forms (.NET 10)</td><td>業務入力に必要なグリッド操作・キーボード操作が扱いやすく、配布が単純。</td></tr>
+<tr><td>データアクセス</td><td>Microsoft.Data.SqlClient (生 ADO.NET)</td><td>会計処理は集計 SQL と明示的なトランザクション制御が中心で、ORM の抽象より SQL を直接書くほうが意図が明確。すべてパラメータ化クエリで実装。</td></tr>
+<tr><td>排他制御</td><td>ROWVERSION による楽観ロック + <code>UPDLOCK</code></td><td>申請・仕訳の同時更新を検知し、上書き事故を防ぐ。</td></tr>
+<tr><td>採番</td><td><code>MERGE ... WITH (HOLDLOCK)</code></td><td>同時実行でも伝票番号が重複しない。</td></tr>
+<tr><td>パスワード</td><td>PBKDF2-HMAC-SHA256 / 反復 100,000 / ソルト 16B</td><td>ハッシュは <code>VARBINARY(32)</code> で保存し、平文は保持しない。</td></tr>
+<tr><td>Entra ID 認証</td><td>MSAL.NET (Microsoft.Identity.Client) のパブリック クライアント</td><td>既定のブラウザーで対話サインインする。取得するのはサインインした本人の識別情報のみで、業務データの参照には使わない。設定しなければ従来のパスワード認証だけで動く。</td></tr>
+<tr><td>メール送信</td><td><code>System.Net.Mail.SmtpClient</code></td><td>EDI の失敗通知にのみ使う。未設定でも取込は動き、通知はログに残る。</td></tr>
+<tr><td>テスト</td><td>xUnit</td><td>消費税計算・全銀フォーマットなど純粋ロジックの単体テストと、DB 整合性の検証を分離。</td></tr>
+</table>
+
+<h3>2-3. プロジェクト構成</h3>
+<pre>expense-accounting-system/
+├── ExpenseAccounting.slnx
+├── start.cmd                       <span class="c">起動 (ビルド → 接続確認 → 実行)</span>
+├── setup-database.cmd              <span class="c">データベース初期化</span>
+├── db/
+│   ├── install-sqlexpress.cmd      <span class="c">SQL Server 2022 Express サイレント導入</span>
+│   ├── 01_schema.sql               <span class="c">テーブル・ビュー定義</span>
+│   └── 02_master_seed.sql          <span class="c">マスタ初期データ</span>
+├── src/
+│   ├── ExpenseAccounting.Core/     <span class="c">ドメイン・データアクセス・業務ロジック</span>
+│   ├── ExpenseAccounting.App/      <span class="c">WinForms 画面 (Controls / Forms)</span>
+│   ├── ExpenseAccounting.DbSetup/  <span class="c">DB 初期化 / デモデータ生成</span>
+│   └── ExpenseAccounting.EdiRunner/ <span class="c">EDI 連携のスケジュール実行 (コンソール)</span>
+├── tests/ExpenseAccounting.Tests/  <span class="c">単体テスト・DB 整合性テスト</span>
+└── docs/設計書.html</pre>
+
+<!-- ============================================================ -->
+<h2 id="s3">3. データベース設計</h2>
+
+<h3>3-1. テーブル一覧</h3>
+<h4>マスタ</h4>
+<table>
+<tr><th style="width:190px">テーブル</th><th style="width:170px">論理名</th><th>主な役割</th></tr>
+<tr><td><code>m_system_config</code></td><td>システム設定</td><td>会社名・現在の会計年度・端数処理・既定勘定科目・全銀の依頼人情報</td></tr>
+<tr><td><code>m_department</code></td><td>部門</td><td>階層構造と部門長 (承認ルートの <code>DEPT_MANAGER</code> で参照)</td></tr>
+<tr><td><code>m_user</code></td><td>利用者</td><td>ログイン情報・ロール・所属・振込先口座・ロック状態</td></tr>
+<tr><td><code>m_fiscal_year</code></td><td>会計年度</td><td>期首・期末・決算ステータス</td></tr>
+<tr><td><code>m_fiscal_period</code></td><td>会計期間</td><td>第1〜12期間 (月次) と第13期間 (決算整理)</td></tr>
+<tr><td><code>m_account</code></td><td>勘定科目</td><td>区分・正常残高・表示帳票 (BS/PL)・表示区分・入力必須属性</td></tr>
+<tr><td><code>m_partner</code></td><td>取引先</td><td>インボイス登録番号・振込先・支払条件</td></tr>
+<tr><td><code>m_tax_class</code></td><td>税区分</td><td>税率・課税区分・仕入税額控除の対象可否</td></tr>
+<tr><td><code>m_invoice_transition</code></td><td>インボイス経過措置</td><td>適用期間と控除割合 (80% / 50% / 0%)</td></tr>
+<tr><td><code>m_expense_category</code></td><td>経費費目</td><td>勘定科目・既定税区分・上限額・領収書必須額・必須入力項目</td></tr>
+<tr><td><code>m_approval_rule</code></td><td>承認ルート</td><td>系統 (RuleGroup) と金額帯ごとの承認ステップ定義</td></tr>
+<tr><td><code>m_edi_interface</code></td><td>EDI 連携</td><td>ファイル形式・取得方法・スケジュール・通知先の定義</td></tr>
+<tr><td><code>m_edi_field</code></td><td>EDI レイアウト</td><td>ファイルの項目 → 取り込み先の対応</td></tr>
+<tr><td><code>m_feature</code></td><td>機能</td><td>メニューの単位と、既定で表示するロール</td></tr>
+<tr><td><code>m_user_feature</code></td><td>機能表示設定</td><td>利用者ごとの表示 / 非表示の上書き</td></tr>
+<tr><td><code>m_request_type</code></td><td>申請種別</td><td>稟議・購買などの定義 (番号接頭辞・金額欄の有無・承認ルート系統)</td></tr>
+<tr><td><code>m_request_field</code></td><td>申請項目</td><td>申請種別ごとの入力項目 (型・必須・選択肢)</td></tr>
+</table>
+
+<h4>トランザクション</h4>
+<table>
+<tr><th style="width:190px">テーブル</th><th style="width:170px">論理名</th><th>主な役割</th></tr>
+<tr><td><code>t_number_sequence</code></td><td>採番</td><td>伝票番号の連番管理</td></tr>
+<tr><td><code>t_expense_request</code></td><td>経費申請</td><td>ヘッダ。ステータス・支払方法・合計・仕訳/債務への紐づけ</td></tr>
+<tr><td><code>t_expense_line</code></td><td>経費明細</td><td>発生日・費目・部門・金額・税額・控除対象外税・領収書</td></tr>
+<tr><td><code>t_approval_task</code></td><td>承認タスク</td><td>申請ごとに展開された承認ステップと処理状態</td></tr>
+<tr><td><code>t_approval_history</code></td><td>承認履歴</td><td>申請・承認・差戻し・却下・起票・支払の操作記録</td></tr>
+<tr><td><code>t_opening_balance</code></td><td>期首残高</td><td>前期繰越。決算確定時に次年度分を自動生成</td></tr>
+<tr><td><code>t_journal</code></td><td>仕訳</td><td>ヘッダ。会計期間・種別・貸借合計・転記状態・取消元</td></tr>
+<tr><td><code>t_journal_line</code></td><td>仕訳明細</td><td>貸借・勘定科目・部門・取引先・金額・税区分</td></tr>
+<tr><td><code>t_payable</code></td><td>債務</td><td>未払金。支払先 (従業員 / 取引先)・期日・支払済額</td></tr>
+<tr><td><code>t_payment</code></td><td>支払</td><td>支払データのヘッダ。出金元・全銀ファイル名・支払仕訳</td></tr>
+<tr><td><code>t_payment_detail</code></td><td>支払明細</td><td>消し込む債務と金額</td></tr>
+<tr><td><code>t_general_request</code></td><td>汎用申請</td><td>稟議・購買などの申請ヘッダ</td></tr>
+<tr><td><code>t_general_request_value</code></td><td>汎用申請の入力値</td><td>申請種別で定義した項目の値</td></tr>
+<tr><td><code>t_general_approval_task</code></td><td>汎用申請の承認タスク</td><td>展開された承認ステップと処理状態</td></tr>
+<tr><td><code>t_general_approval_history</code></td><td>汎用申請の承認履歴</td><td>申請・承認・差戻し・却下の記録</td></tr>
+<tr><td><code>t_invoice</code></td><td>請求</td><td>得意先への請求書。発行で売上と売掛金を計上し、入金済額を保持する</td></tr>
+<tr><td><code>t_invoice_line</code></td><td>請求明細</td><td>品名・数量・税込単価・売上科目・消費税</td></tr>
+<tr><td><code>t_receipt</code></td><td>入金</td><td>入金額・振込手数料・入金口座・消込の仕訳</td></tr>
+<tr><td><code>t_receipt_detail</code></td><td>入金の消込明細</td><td>どの請求書にいくら充当したか</td></tr>
+<tr><td><code>t_quotation</code></td><td>見積</td><td>取引先ごとの見積。申請に紐づけて比較し、1件を採用する</td></tr>
+<tr><td><code>t_quotation_line</code></td><td>見積明細</td><td>品名・数量・税込単価・消費税</td></tr>
+<tr><td><code>t_purchase_order</code></td><td>発注</td><td>発注ヘッダ。検収日・検収仕訳・債務への紐づけ</td></tr>
+<tr><td><code>t_purchase_order_line</code></td><td>発注明細</td><td>品名・数量・税込単価・検収時の計上科目・消費税</td></tr>
+<tr><td><code>t_edi_job_log</code></td><td>EDI 実行ログ</td><td>1 回の実行の結果と件数</td></tr>
+<tr><td><code>t_edi_file_log</code></td><td>EDI ファイルログ</td><td>取り込んだファイルごとの結果と処理後の場所</td></tr>
+<tr><td><code>t_edi_error</code></td><td>EDI 明細エラー</td><td>行番号・項目・内容</td></tr>
+<tr><td><code>t_edi_notification</code></td><td>EDI 失敗通知</td><td>宛先・件名・本文と送信結果</td></tr>
+<tr><td><code>t_evidence</code></td><td>証憑</td><td>添付ファイルのパス・SHA-256・フォルダのロック状態</td></tr>
+<tr><td><code>t_audit_log</code></td><td>監査ログ</td><td>操作履歴</td></tr>
+</table>
+
+<h4>ビュー</h4>
+<table>
+<tr><th style="width:190px">ビュー</th><th>役割</th></tr>
+<tr><td><code>v_journal_line_ext</code></td><td>仕訳明細に仕訳ヘッダと勘定科目属性を結合し、借方金額・貸方金額を列に展開したもの。試算表・元帳・財務諸表はすべてこのビューを集計する。</td></tr>
+</table>
+
+<p>
+ここに挙げたのは会計の中核になるテーブルです。
+物販 (24 章)・工事 (26 章)・製造 (27 章)・掲示板 (28 章)・作業依頼 (29 章)・
+人事 (30 章)・給与 (31 章)・人員手配 (32 章)・予算 (34 章)・分析用データのコピー (37 章) のテーブルは、
+それぞれの章の「データ構造」に載せています。
+</p>
+
+<h3>3-2. 主要なリレーション</h3>
+<pre>m_department ──┬─&lt; m_user &gt;── m_department.ManagerUserId   <span class="c">(相互参照)</span>
+               │
+t_expense_request ──&lt; t_expense_line
+        │      ├──&lt; t_approval_task
+        │      └──&lt; t_approval_history
+        ├── JournalId ──&gt; t_journal ──&lt; t_journal_line
+        └── PayableId ──&gt; t_payable &lt;── t_payment_detail &gt;── t_payment ── JournalId ──&gt; t_journal</pre>
+
+<div class="note">
+<b>相互参照の扱い</b>
+<code>m_department</code> ⇔ <code>m_user</code>、<code>t_expense_request</code> ⇔ <code>t_journal</code> は相互に外部キーを持つため、
+<code>01_schema.sql</code> では先にすべての外部キーを外してからテーブルを削除し、テーブル作成後に外部キーを付与しています。
+</div>
+
+<h3>3-3. 主な設計上の判断</h3>
+<table>
+<tr><th style="width:210px">項目</th><th>内容</th></tr>
+<tr><td>金額型</td><td><code>DECIMAL(18,2)</code>。円単位で扱い、消費税の端数は明細単位で処理してから丸めた値を保存する。</td></tr>
+<tr><td>部門コード <code>*</code></td><td>「全社共通」を表す予約コード。預金・未払金など部門を持たない仕訳明細に使用する。</td></tr>
+<tr><td>第13期間</td><td>決算整理・損益振替の専用期間。期末日と同一日付を持ち、月次締め後も決算処理を行える。</td></tr>
+<tr><td>控除対象外消費税</td><td>明細に <code>DeductibleTax</code> / <code>NonDeductibleTax</code> を分けて保存し、後から控除割合を再計算しなくても仕訳と帳票が再現できるようにしている。</td></tr>
+<tr><td><code>[LineNo]</code></td><td><code>LINENO</code> は T-SQL の予約語のため、SQL 中では必ず角括弧で括る。</td></tr>
+<tr><td>READ_COMMITTED_SNAPSHOT</td><td>参照系 (帳票) が更新系をブロックしないよう有効化。</td></tr>
+</table>
+
+<!-- ============================================================ -->
+<h2 id="s4">4. 経費精算ワークフロー</h2>
+
+<h3>4-1. ステータス遷移</h3>
+<table>
+<tr><th style="width:130px">ステータス</th><th style="width:120px">遷移元</th><th>説明</th></tr>
+<tr><td><span class="badge b">DRAFT</span> 下書き</td><td>—</td><td>作成中。申請者のみ編集・削除できる。</td></tr>
+<tr><td><span class="badge b">PENDING</span> 承認待ち</td><td>下書き / 差戻し</td><td>承認ルートを展開し、先頭ステップの承認者へ回付される。</td></tr>
+<tr><td><span class="badge c">RETURNED</span> 差戻し</td><td>承認待ち</td><td>承認者が理由を付けて差し戻した状態。申請者が修正して再申請できる。</td></tr>
+<tr><td><span class="badge d">REJECTED</span> 却下</td><td>承認待ち</td><td>ワークフロー終了。再申請するには新規作成が必要。</td></tr>
+<tr><td><span class="badge d">CANCELED</span> 取下げ</td><td>下書き / 承認待ち / 差戻し</td><td>申請者による取下げ。残っている承認タスクはスキップ扱いになる。</td></tr>
+<tr><td><span class="badge a">APPROVED</span> 承認済</td><td>承認待ち</td><td>すべてのステップが承認された状態。経理の仕訳起票を待つ。</td></tr>
+<tr><td><span class="badge a">JOURNALIZED</span> 仕訳起票済</td><td>承認済</td><td>会計仕訳と債務が作成された状態。</td></tr>
+<tr><td><span class="badge a">PAID</span> 支払済</td><td>仕訳起票済</td><td>支払確定により債務が全額消し込まれた状態。</td></tr>
+</table>
+
+<h3>4-2. 申請時の規程チェック</h3>
+<p>エラーが 1 件でもあると申請できません。警告は内容を確認したうえで申請できます。</p>
+<table>
+<tr><th style="width:90px">区分</th><th style="width:200px">チェック内容</th><th>判定基準</th></tr>
+<tr><td><span class="badge d">エラー</span></td><td>件名・摘要の未入力</td><td>必須</td></tr>
+<tr><td><span class="badge d">エラー</span></td><td>明細 0 件</td><td>1 件以上必要</td></tr>
+<tr><td><span class="badge d">エラー</span></td><td>金額</td><td>1 円以上</td></tr>
+<tr><td><span class="badge d">エラー</span></td><td>未来日</td><td>発生日 ≦ 本日</td></tr>
+<tr><td><span class="badge d">エラー</span></td><td>申請期限</td><td>発生日からの経過日数 ≦ <code>EXPENSE_DEADLINE_DAYS</code> (既定 60 日)</td></tr>
+<tr><td><span class="badge d">エラー</span></td><td>費目別上限</td><td><code>m_expense_category.LimitPerLine</code></td></tr>
+<tr><td><span class="badge d">エラー</span></td><td>領収書必須</td><td>金額 &gt; <code>ReceiptRequiredOver</code> なら領収書が必要</td></tr>
+<tr><td><span class="badge d">エラー</span></td><td>参加者・取引先の必須</td><td>費目の <code>RequiresAttendees</code> / <code>RequiresPartner</code></td></tr>
+<tr><td><span class="badge d">エラー</span></td><td>支払方法の整合</td><td>法人カードはカード会社必須、仮払精算は仮払金額必須</td></tr>
+<tr><td><span class="badge c">警告</span></td><td>申請期限の接近</td><td>期限の 75% を超過</td></tr>
+<tr><td><span class="badge c">警告</span></td><td>適格請求書なし</td><td>控除対象外となる消費税額を明示</td></tr>
+<tr><td><span class="badge c">警告</span></td><td>登録番号の形式</td><td>T + 数字 13 桁</td></tr>
+<tr><td><span class="badge c">警告</span></td><td>仮払との差額</td><td>追加支給額 / 返金額を明示</td></tr>
+</table>
+
+<div class="note">
+<b>領収書が不要なケース</b>
+公共交通機関特例に合わせ、電車・バス代は 3 万円未満なら領収書なしで申請できるよう初期設定しています
+(<code>m_expense_category.ReceiptRequiredOver = 30000</code>)。出張日当は領収書の概念がないため、実質不要としています。
+</div>
+
+<!-- ============================================================ -->
+<h2 id="s5">5. 承認ルート</h2>
+
+<p>
+申請の金額から該当する金額帯を判定し、<code>m_approval_rule</code> のステップを順に展開します。
+ルートは <b>系統 (RuleGroup)</b> で分かれており、経費精算は <code>EXPENSE</code>、稟議は <code>RINGI</code> のように
+申請の種類ごとに別のルートを使います。展開処理は経費精算と汎用申請で共通です
+(<code>ApprovalRouteBuilder</code>)。
+</p>
+
+<h3>5-0. 承認ルートの系統</h3>
+<table>
+<tr><th style="width:130px">系統</th><th style="width:190px">使う申請</th><th>ステップ</th></tr>
+<tr><td><code>EXPENSE</code></td><td>経費精算</td><td>金額により 2〜4 段階 (下表)</td></tr>
+<tr><td><code>RINGI</code></td><td>稟議申請</td><td>50万円未満 : 部門長 → 役員 ／ 50万円以上 : 部門長 → 経理 → 経理部長 → 役員</td></tr>
+<tr><td><code>PURCHASE</code></td><td>購買申請</td><td>10万円未満 : 部門長 ／ 10万円以上 : 部門長 → 経理 → 役員</td></tr>
+<tr><td><code>TRIP</code></td><td>出張申請</td><td>10万円未満 : 部門長 ／ 10万円以上 : 部門長 → 役員</td></tr>
+<tr><td><code>CONTRACT</code></td><td>契約書押印申請</td><td>部門長 → 経理 → 役員</td></tr>
+<tr><td><code>SIMPLE</code></td><td>休暇届</td><td>部門長のみ</td></tr>
+</table>
+
+<h3>5-1. 経費精算の金額帯</h3>
+
+<table>
+<tr><th style="width:190px">金額帯</th><th>承認ステップ</th></tr>
+<tr><td>〜 49,999 円</td><td>① 部門長承認 → ② 経理確認</td></tr>
+<tr><td>50,000 〜 299,999 円</td><td>① 部門長承認 → ② 経理確認 → ③ 役員承認</td></tr>
+<tr><td>300,000 円 〜</td><td>① 部門長承認 → ② 経理確認 → ③ 経理部長承認 → ④ 役員承認</td></tr>
+</table>
+
+<h3>5-2. 承認者の解決方式</h3>
+<table>
+<tr><th style="width:170px">ApproverType</th><th>解決方法</th></tr>
+<tr><td><code>DEPT_MANAGER</code></td><td>申請の負担部門に設定された部門長。未設定の場合は申請時にエラーとする。</td></tr>
+<tr><td><code>ROLE</code></td><td>指定ロールを持つ利用者なら誰でも承認できる。該当者が申請者しかいない場合は申請時にエラーとする。</td></tr>
+<tr><td><code>USER</code></td><td>特定の利用者を指定する。</td></tr>
+</table>
+
+<div class="note">
+<b>自己承認の防止</b>
+承認者として解決された利用者が申請者本人であるステップは、申請時に自動でスキップします
+(承認ルートには「申請者本人のため自動スキップ」と記録されます)。
+また、承認処理そのものでも申請者本人による承認を拒否します。
+</div>
+
+<h3>5-3. 承認操作</h3>
+<table>
+<tr><th style="width:110px">操作</th><th style="width:110px">コメント</th><th>結果</th></tr>
+<tr><td>承認</td><td>任意</td><td>次のステップへ進む。最終ステップなら申請全体が承認済になる。</td></tr>
+<tr><td>差戻し</td><td>必須</td><td>申請者が修正できる状態に戻す。再申請時に承認ルートを再展開する。</td></tr>
+<tr><td>却下</td><td>必須</td><td>ワークフローを終了する。</td></tr>
+</table>
+<p>承認待ち画面では複数選択して「まとめて承認」もできます。処理できなかった申請は理由とともに一覧表示されます。</p>
+
+<!-- ============================================================ -->
+<h2 id="s6">6. 消費税とインボイス</h2>
+
+<h3>6-1. 計算方式</h3>
+<p>税抜経理方式・税込入力を前提とし、<b>明細単位</b>で次の順に計算します。</p>
+<pre>消費税額   = 切捨て( 税込金額 × 税率 ÷ (1 + 税率) )      <span class="c">端数処理は TAX_ROUNDING で切替</span>
+税抜金額   = 税込金額 − 消費税額
+控除対象   = 適格請求書あり ? 消費税額 : 切捨て( 消費税額 × 経過措置の控除割合 )
+控除対象外 = 消費税額 − 控除対象
+費用計上額 = 税抜金額 + 控除対象外                        <span class="c">控除できない分は費用に算入</span></pre>
+
+<h3>6-2. インボイス経過措置</h3>
+<p>適格請求書発行事業者以外からの課税仕入れは、発生日に応じて控除割合が変わります。</p>
+<table>
+<tr><th style="width:280px">適用期間</th><th class="num" style="width:120px">控除割合</th><th>備考</th></tr>
+<tr><td>2023/10/01 〜 2026/09/30</td><td class="num">80%</td><td>経過措置 第1段階</td></tr>
+<tr><td>2026/10/01 〜 2029/09/30</td><td class="num">50%</td><td>経過措置 第2段階</td></tr>
+<tr><td>2029/10/01 〜</td><td class="num">0%</td><td>控除不可</td></tr>
+</table>
+
+<h4>計算例 : 免税事業者から 8,800 円 (10%) を購入 / 2026年8月</h4>
+<table style="width:auto; min-width:520px">
+<tr><th>項目</th><th class="num" style="width:130px">金額</th><th>算出</th></tr>
+<tr><td>税込金額</td><td class="num">8,800</td><td>入力値</td></tr>
+<tr><td>消費税額</td><td class="num">800</td><td>8,800 × 10 ÷ 110</td></tr>
+<tr><td>税抜金額</td><td class="num">8,000</td><td>8,800 − 800</td></tr>
+<tr><td>控除対象消費税</td><td class="num">640</td><td>800 × 80%</td></tr>
+<tr><td>控除対象外消費税</td><td class="num">160</td><td>800 − 640</td></tr>
+<tr><td><b>費用計上額</b></td><td class="num"><b>8,160</b></td><td>8,000 + 160</td></tr>
+</table>
+
+<div class="ok">
+<b>仕訳への反映</b>
+上の例では 借) 消耗品費 8,160 / 仮払消費税等 640 、貸) 未払金 8,800 となります。
+控除できない消費税を費用に含めることで、仕入税額控除の対象額と損益が同時に正しくなります。
+</div>
+
+<!-- ============================================================ -->
+<h2 id="s7">7. 仕訳の自動起票</h2>
+
+<p>
+承認済みの申請に対し、経理が計上日を指定して仕訳を起票します。仕訳は <b>未転記</b> の状態で作成されるため、
+内容を確認してから転記できます。費用科目は <b>勘定科目 × 部門</b> で集約されます。
+</p>
+
+<h3>7-1. 立替精算 (REIMBURSE)</h3>
+<table class="journal">
+<tr><th>借方</th><th class="num">金額</th><th>貸方</th><th class="num">金額</th></tr>
+<tr><td class="dr">各費用科目 (税抜 + 控除対象外税)</td><td class="num dr">8,475</td><td class="cr">未払金 (従業員)</td><td class="num cr">9,320</td></tr>
+<tr><td class="dr">仮払消費税等</td><td class="num dr">845</td><td class="cr"></td><td class="num cr"></td></tr>
+</table>
+<p>同時に、従業員宛の債務 (支払期日 = 計上月の翌月末) を作成します。</p>
+
+<h3>7-2. 仮払精算 (ADVANCE)</h3>
+<p>仮払金を全額取り崩し、差額を追加支給または返金として処理します。</p>
+<table class="journal">
+<tr><th>ケース</th><th>仕訳</th></tr>
+<tr><td>精算額 &gt; 仮払額</td><td>借) 費用・仮払消費税等 ／ 貸) 仮払金 (仮払額)・未払金 (差額)</td></tr>
+<tr><td>精算額 &lt; 仮払額</td><td>借) 費用・仮払消費税等・<b>未収入金 (差額)</b> ／ 貸) 仮払金 (仮払額)</td></tr>
+</table>
+<h4>例 : 仮払 120,000 円 / 精算 95,180 円 (うち控除対象消費税 8,540 円)</h4>
+<table class="journal">
+<tr><th>借方</th><th class="num">金額</th><th>貸方</th><th class="num">金額</th></tr>
+<tr><td class="dr">旅費交通費</td><td class="num dr">86,640</td><td class="cr">仮払金</td><td class="num cr">120,000</td></tr>
+<tr><td class="dr">仮払消費税等</td><td class="num dr">8,540</td><td class="cr"></td><td class="num cr"></td></tr>
+<tr><td class="dr">未収入金 (返金予定)</td><td class="num dr">24,820</td><td class="cr"></td><td class="num cr"></td></tr>
+</table>
+
+<h3>7-3. 法人カード (CARD)</h3>
+<table class="journal">
+<tr><th>借方</th><th class="num">金額</th><th>貸方</th><th class="num">金額</th></tr>
+<tr><td class="dr">各費用科目</td><td class="num dr">70,819</td><td class="cr">未払金 (カード会社)</td><td class="num cr">77,900</td></tr>
+<tr><td class="dr">仮払消費税等</td><td class="num dr">7,081</td><td class="cr"></td><td class="num cr"></td></tr>
+</table>
+
+<h3>7-4. 支払 (PAYMENT)</h3>
+<table class="journal">
+<tr><th>借方</th><th class="num">金額</th><th>貸方</th><th class="num">金額</th></tr>
+<tr><td class="dr">未払金</td><td class="num dr">9,320</td><td class="cr">普通預金</td><td class="num cr">9,320</td></tr>
+</table>
+
+<h3>7-5. 起票の取消</h3>
+<p>
+起票済みの申請は「起票取消」で承認済 (未起票) に戻せます。仕訳が未転記なら削除し、転記済みなら
+取消仕訳 (赤伝) を作成して元仕訳を <code>REVERSED</code> にします。既に支払が発生している場合は取消できません。
+</p>
+
+<!-- ============================================================ -->
+<h2 id="s8">8. 会計処理</h2>
+
+<h3>8-1. 仕訳の種別</h3>
+<table>
+<tr><th style="width:140px">種別</th><th style="width:120px">計上期間</th><th>発生元</th></tr>
+<tr><td><code>NORMAL</code> 通常仕訳</td><td>第1〜12期間</td><td>手入力</td></tr>
+<tr><td><code>EXPENSE</code> 経費精算</td><td>第1〜12期間</td><td>経費申請からの自動起票</td></tr>
+<tr><td><code>PAYMENT</code> 支払</td><td>第1〜12期間</td><td>支払確定時の自動起票</td></tr>
+<tr><td><code>ADJUST</code> 決算整理</td><td>第13期間</td><td>手入力 (減価償却・引当金など)</td></tr>
+<tr><td><code>TRANSFER</code> 損益振替</td><td>第13期間</td><td>決算確定時の自動生成</td></tr>
+<tr><td><code>CARRY</code> 次期繰越</td><td>第13期間</td><td>予約 (本システムでは期首残高テーブルで繰越を表現)</td></tr>
+</table>
+
+<h3>8-2. 仕訳の検証</h3>
+<ul>
+  <li>明細は借方・貸方あわせて 2 行以上、かつ両方に 1 行以上</li>
+  <li>借方合計と貸方合計が一致すること (DB 側にも <code>CHECK (TotalDebit = TotalCredit)</code> を設定)</li>
+  <li>金額にマイナスを許可しない (貸借を入れ替えて入力する)</li>
+  <li>勘定科目が有効かつ集計専用でないこと、取引先必須科目には取引先が指定されていること</li>
+  <li>計上日を含む会計期間が存在し、締められていないこと</li>
+</ul>
+
+<h3>8-3. 転記と取消</h3>
+<table>
+<tr><th style="width:130px">状態</th><th>できる操作</th></tr>
+<tr><td><span class="badge c">DRAFT</span> 未転記</td><td>修正・削除・転記。帳票には反映されない。</td></tr>
+<tr><td><span class="badge a">POSTED</span> 転記済</td><td>取消 (赤伝) のみ。帳票の集計対象になる。</td></tr>
+<tr><td><span class="badge d">REVERSED</span> 取消済</td><td>参照のみ。赤伝とペアで履歴が残る。</td></tr>
+</table>
+
+<!-- ============================================================ -->
+<h2 id="s9">9. 債務・支払管理</h2>
+
+<div class="flow">
+  <div class="step"><b>債務の発生</b><span>仕訳起票時に自動作成</span></div>
+  <div class="arrow">→</div>
+  <div class="step"><b>支払データ作成</b><span>支払日・出金元を指定</span></div>
+  <div class="arrow">→</div>
+  <div class="step"><b>全銀データ出力</b><span>総合振込フォーマット</span></div>
+  <div class="arrow">→</div>
+  <div class="step"><b>支払確定</b><span>仕訳作成・債務消込</span></div>
+</div>
+
+<h3>9-0. 債務の発生源</h3>
+<table>
+<tr><th style="width:190px">SourceType</th><th style="width:150px">支払先</th><th>発生する場面</th></tr>
+<tr><td><code>EXPENSE_REQUEST</code></td><td>従業員 / 取引先</td><td>経費精算の仕訳起票 (立替分・法人カード利用分)</td></tr>
+<tr><td><code>PURCHASE_ORDER</code></td><td>取引先</td><td>発注の検収 (19 章)。支払期日は取引先の支払条件から計算する</td></tr>
+<tr><td><code>MANUAL</code></td><td>従業員 / 取引先</td><td>債務・支払管理から直接登録した債務</td></tr>
+</table>
+<p>いずれの債務も同じ画面で扱い、同じ支払データ (全銀) に載せられます。</p>
+<p>
+なお<b>売掛金</b>は、請求書 (21 章) が残額と入金状況を保持しており、消込は入金業務で行います。
+債務側のように別テーブルを設けていないのは、請求書の単位がそのまま回収の単位になるためです。
+</p>
+
+<h3>9-1. 全銀協 総合振込フォーマット</h3>
+<p>すべて 120 バイト固定長 (Shift_JIS)、レコード区切りは CR+LF です。</p>
+<table>
+<tr><th style="width:130px">レコード</th><th style="width:70px">区分</th><th>主な項目</th></tr>
+<tr><td>ヘッダ</td><td class="num">1</td><td>種別コード <code>21</code>、委託者コード・名、取組日 (MMDD)、仕向銀行・支店、預金種目、口座番号</td></tr>
+<tr><td>データ</td><td class="num">2</td><td>被仕向銀行・支店、預金種目、口座番号、受取人名 (半角カナ 30 桁)、振込金額 (10 桁ゼロ埋め)、顧客コード</td></tr>
+<tr><td>トレーラ</td><td class="num">8</td><td>合計件数 (6 桁)、合計金額 (12 桁)</td></tr>
+<tr><td>エンド</td><td class="num">9</td><td>—</td></tr>
+</table>
+
+<div class="warn">
+<b>文字変換の仕様</b>
+受取人名・銀行名は全角カナ・ひらがな・全角英数を半角に変換し、拗音・促音 (ャュョッァィゥェォ) は
+金融機関の慣行に合わせて大文字に変換します。全銀で使用できない文字 (漢字など) は半角スペースに置換します。
+振込先口座が未登録の債務は全銀データから除外し、画面に警告を表示します。
+</div>
+
+<h3>9-2. 支払確定時の処理</h3>
+<ol>
+  <li>支払仕訳 (借) 未払金 / (貸) 出金元預金 を作成し、同時に転記する</li>
+  <li>対象債務の支払済額を加算し、全額なら <code>PAID</code>、一部なら <code>PARTIAL</code> にする</li>
+  <li>経費精算から発生した債務が全額消し込まれた場合、申請のステータスを <code>PAID</code> に更新し、履歴を追加する</li>
+</ol>
+
+<!-- ============================================================ -->
+<h2 id="s10">10. 月次締めと決算</h2>
+
+<h3>10-1. 月次締め</h3>
+<p>締めると、その期間の日付では仕訳を登録・変更できなくなります。実行前に次を検証します。</p>
+<table>
+<tr><th style="width:90px">区分</th><th style="width:200px">項目</th><th>内容</th></tr>
+<tr><td><span class="badge d">要対応</span></td><td>前月以前の締め</td><td>古い期間から順に締める</td></tr>
+<tr><td><span class="badge d">要対応</span></td><td>未転記の仕訳</td><td>0 件であること</td></tr>
+<tr><td><span class="badge d">要対応</span></td><td>仕訳未起票の経費申請</td><td>承認済で未起票のものが 0 件であること</td></tr>
+<tr><td><span class="badge d">要対応</span></td><td>貸借一致</td><td>試算表の借方合計 = 貸方合計</td></tr>
+<tr><td><span class="badge c">確認</span></td><td>承認途中の経費申請</td><td>締め後は当月付けで仕訳できないため件数を提示</td></tr>
+</table>
+<p>締め解除は理由の入力を必須とし、監査ログに記録します。後続の期間が締まっている場合は新しい期間から順に解除します。</p>
+
+<h3>10-2. 決算確定</h3>
+<p>次の 3 段階を 1 つのトランザクションで実行します。途中で失敗した場合はすべて取り消されます。</p>
+
+<h4>① 損益振替</h4>
+<table class="journal">
+<tr><th>借方</th><th>貸方</th><th>意味</th></tr>
+<tr><td class="dr">各収益科目</td><td class="cr">損益</td><td>収益をゼロにして損益勘定へ集める</td></tr>
+<tr><td class="dr">損益</td><td class="cr">各費用科目</td><td>費用をゼロにして損益勘定へ集める</td></tr>
+<tr><td class="dr">損益</td><td class="cr">繰越利益剰余金</td><td>当期純利益を純資産へ振り替える (損失は逆仕訳)</td></tr>
+</table>
+
+<h4>② 次年度への繰越</h4>
+<ul>
+  <li>次年度の会計年度と第1〜12期間・決算整理期間を自動作成する (未作成の場合)</li>
+  <li>貸借対照表科目の残高 (期首残高 + 当期の転記済み仕訳) を勘定科目 × 部門で集計し、次年度の期首残高として登録する</li>
+  <li>繰越残高の貸借が一致しない場合は処理を中止する</li>
+</ul>
+
+<h4>③ 年度のクローズ</h4>
+<ul>
+  <li>すべての会計期間を締め済みにする</li>
+  <li>会計年度を <code>CLOSED</code> にし、以後その年度の仕訳登録・変更を禁止する</li>
+  <li>システム設定の「現在の会計年度」を次年度へ更新する</li>
+</ul>
+
+<div class="warn">
+<b>決算確定前のチェック</b>
+第1〜12期間がすべて締め済みであること、未転記の仕訳が 0 件であること、損益振替仕訳が未作成であること、
+試算表の貸借が一致していることを検証し、1 つでも満たさない場合は実行できません。
+</div>
+
+<!-- ============================================================ -->
+<h2 id="s11">11. 帳票</h2>
+
+<h3>11-1. 集計の基本ルール</h3>
+<table>
+<tr><th style="width:210px">対象</th><th>扱い</th></tr>
+<tr><td>転記済み仕訳のみ</td><td>未転記・取消済みの仕訳は集計しない</td></tr>
+<tr><td>次期繰越仕訳 (CARRY)</td><td>期首残高と二重計上になるため常に除外</td></tr>
+<tr><td>損益振替仕訳 (TRANSFER)</td><td>損益計算書・貸借対照表からは除外。試算表では表示切替できる</td></tr>
+<tr><td>当期純利益</td><td>損益計算書から算出し、貸借対照表の純資産に加算して表示する</td></tr>
+</table>
+
+<h3>11-2. 帳票一覧</h3>
+<table>
+<tr><th style="width:200px">帳票</th><th>内容</th></tr>
+<tr><td>合計残高試算表</td><td>期首繰越・当期間・累計・残高を勘定科目別に表示。会計年度・期間・部門で絞り込み、行から総勘定元帳へドリルダウンできる。</td></tr>
+<tr><td>総勘定元帳</td><td>勘定科目ごとの明細と累計残高。相手勘定を自動表示 (複数科目の場合は「諸口」ではなく該当科目名を連結)。先頭に前期繰越行を表示する。</td></tr>
+<tr><td>補助元帳</td><td>部門別・取引先別の集計 (ReportService に実装)。</td></tr>
+<tr><td>損益計算書</td><td>売上総利益・営業利益・経常利益・税引前当期純利益・当期純利益の 5 段階で表示。</td></tr>
+<tr><td>貸借対照表</td><td>流動資産・固定資産・流動負債・固定負債・純資産の区分別。末尾で貸借差額を検証する。</td></tr>
+<tr><td>経費集計</td><td>費目別・部門別の金額と構成比。</td></tr>
+<tr><td>監査ログ</td><td>期間・イベント種別・利用者で検索。</td></tr>
+</table>
+<p>すべての一覧は CSV (UTF-8 BOM 付き) で出力できます。</p>
+
+<div class="note">
+<b>金額の符号</b>
+減価償却累計額のように「資産区分だが貸方残」の科目は、勘定科目区分にもとづいて符号を決めるため、
+貸借対照表では固定資産の控除項目としてマイナス表示されます。画面上の負数は会計慣行に合わせて △ で表示します。
+</div>
+
+<!-- ============================================================ -->
+<h2 id="s12">12. 画面一覧</h2>
+
+<table>
+<tr><th style="width:190px">画面</th><th style="width:140px">利用者</th><th>主な操作</th></tr>
+<tr><td>ログイン</td><td>全員</td><td>認証。接続設定の変更。</td></tr>
+<tr><td>ダッシュボード</td><td>全員</td><td>承認待ち件数・自分の申請状況・未払残高などの集約表示と各画面への導線。</td></tr>
+<tr><td>経費申請一覧</td><td>全員</td><td>検索・新規・編集・複製・取下げ・削除・CSV 出力。</td></tr>
+<tr><td>経費申請の作成</td><td>全員</td><td>ヘッダ入力、明細の追加/編集/複製/並替、入力チェック、下書き保存、申請。</td></tr>
+<tr><td>経費明細の入力</td><td>全員</td><td>費目選択で勘定科目・税区分を自動設定。消費税と費用計上額をリアルタイム表示。領収書ファイルの添付。</td></tr>
+<tr><td>経費申請の詳細</td><td>全員</td><td>明細・承認ルート・処理履歴の確認。承認/差戻し/却下、仕訳起票、領収書の表示。</td></tr>
+<tr><td>承認待ち</td><td>承認者</td><td>自分が承認すべき申請の一覧 (経費精算 / 稟議などをタブで表示)。まとめて承認。</td></tr>
+<tr><td>申請一覧 (稟議など)</td><td>全員</td><td>汎用申請の検索・編集・取下げ・削除・CSV 出力。</td></tr>
+<tr><td>汎用申請の作成</td><td>全員</td><td>申請種別の選択、種別ごとの入力項目、証憑の添付、入力チェック、申請。</td></tr>
+<tr><td>汎用申請の詳細</td><td>全員</td><td>入力項目・本文・承認ルート・履歴・証憑、およびこの申請に紐づく見積・発注の確認。承認 / 差戻し / 却下。</td></tr>
+<tr><td>請求業務</td><td>全員 (発行は経理)</td><td>請求書の作成・編集・複製・発行・発行取消・請求取消・削除・CSV 出力。</td></tr>
+<tr><td>請求書の入力</td><td>全員</td><td>得意先・請求対象期間・明細と売上科目の指定、証憑の添付。入金期日は支払条件から自動計算。</td></tr>
+<tr><td>請求書の発行</td><td>経理</td><td>起票される売上仕訳の確認、転記の有無の選択。</td></tr>
+<tr><td>入金業務</td><td>経理</td><td>入金の登録・編集・確定・確定取消・削除・CSV 出力。未回収額と期日超過額の表示。</td></tr>
+<tr><td>入金の登録と消込</td><td>経理</td><td>未入金の請求書への充当 (自動/手動)、振込手数料の入力、起票される仕訳の確認。</td></tr>
+<tr><td>EDI 連携</td><td>経理 / 管理者</td><td>連携設定の追加・編集・手動実行と、実行ログ・明細エラー・失敗通知の確認 (タブ切替)。</td></tr>
+<tr><td>EDI 連携の設定</td><td>管理者</td><td>ファイル形式・取得方法・スケジュール・通知先とファイルレイアウトの編集、設定の検証。</td></tr>
+<tr><td>EDI 実行ログの詳細</td><td>経理 / 管理者</td><td>ファイル別の結果、行単位のエラー、通知の再送。</td></tr>
+<tr><td>見積管理</td><td>全員</td><td>相見積の登録・編集・申請内での比較・採用/不採用・発注の作成・CSV 出力。</td></tr>
+<tr><td>見積の入力</td><td>全員</td><td>取引先・有効期限・納期・明細 (数量 × 税込単価) の入力、証憑の添付。</td></tr>
+<tr><td>発注管理</td><td>全員 (確定・検収は経理)</td><td>発注の作成・編集・発注確定・検収・検収取消・取消・削除・CSV 出力。</td></tr>
+<tr><td>発注の入力</td><td>全員</td><td>発注先・納期・納入場所・明細と検収時の計上科目の指定、証憑の添付。</td></tr>
+<tr><td>検収</td><td>経理</td><td>検収日の指定、支払期日と起票される仕訳の確認、転記の有無の選択。</td></tr>
+<tr><td>経費の仕訳起票</td><td>経理</td><td>承認済み申請の一覧、仕訳プレビュー、選択分/全件の一括起票、同時転記。</td></tr>
+<tr><td>振替伝票入力</td><td>経理</td><td>紙の伝票と同じ形式での複合仕訳の起票。行追加、差額の自動補完、保存・転記。</td></tr>
+<tr><td>仕訳一覧・入力</td><td>経理</td><td>検索、明細表示、新規/修正、転記、一括転記、取消 (赤伝)、削除、CSV 出力。伝票形式でも開ける。</td></tr>
+<tr><td>債務・支払管理</td><td>経理</td><td>未払一覧、支払データ作成、全銀データ出力、支払確定、削除。</td></tr>
+<tr><td>合計残高試算表</td><td>経理</td><td>年度・期間・部門での集計、元帳へのドリルダウン。</td></tr>
+<tr><td>総勘定元帳</td><td>経理</td><td>科目別明細と累計残高、仕訳の参照。</td></tr>
+<tr><td>損益計算書・貸借対照表</td><td>経理</td><td>タブ切替、部門別集計、CSV 出力。</td></tr>
+<tr><td>経費集計</td><td>全員</td><td>費目別・部門別の集計。</td></tr>
+<tr><td>月次締め・決算</td><td>経理</td><td>締め前チェック、月次締め/解除、決算前チェック、決算確定、期首残高の確認。</td></tr>
+<tr><td>マスタ保守</td><td>管理者</td><td>利用者・部門・勘定科目・経費費目・取引先・税区分・承認ルート・申請種別・機能表示設定・システム設定。</td></tr>
+<tr><td>監査ログ</td><td>管理者</td><td>操作履歴の検索と CSV 出力。</td></tr>
+</table>
+
+<!-- ============================================================ -->
+<h2 id="s13">13. セキュリティ</h2>
+
+<h3>13-1. 認証</h3>
+<ul>
+  <li>PBKDF2-HMAC-SHA256 / 反復 100,000 回 / ソルト 16 バイト / 鍵長 32 バイト</li>
+  <li>検証は <code>CryptographicOperations.FixedTimeEquals</code> による固定時間比較</li>
+  <li>存在しない利用者でも同等の計算を行い、応答時間と文言から利用者の存在を推測されないようにする</li>
+  <li>5 回連続失敗で 15 分間ロック。管理者が解除できる</li>
+  <li>パスワード強度 : 8 文字以上、英大文字・英小文字・数字・記号のうち 3 種類以上</li>
+  <li>Microsoft Entra ID によるサインインも選択できる (20 章)。設定しない限り画面には現れない</li>
+</ul>
+
+<h3>13-2. 権限</h3>
+<table>
+<tr><th style="width:150px">ロール</th><th>できること</th></tr>
+<tr><td>一般 (EMPLOYEE)</td><td>自分の経費申請、経費集計の閲覧</td></tr>
+<tr><td>部門長 (MANAGER)</td><td>上記 + 自部門の申請の承認</td></tr>
+<tr><td>経理 (ACCOUNTING)</td><td>上記 + 仕訳・支払・帳票・月次締め・決算</td></tr>
+<tr><td>役員 (EXECUTIVE)</td><td>一般 + 高額申請の承認</td></tr>
+<tr><td>システム管理者 (ADMIN)</td><td>すべて + マスタ保守・監査ログ・承認の代行</td></tr>
+</table>
+<p>
+メニューはロールの既定と利用者ごとの機能表示設定 (18 章) から構築されますが、
+各サービスでも権限を再確認します。<b>画面を隠すだけの制御にはしません</b>。
+</p>
+
+<h3>13-3. その他</h3>
+<ul>
+  <li>SQL はすべてパラメータ化クエリ。文字列連結による組み立ては行わない</li>
+  <li>接続文字列は <code>appsettings.json</code> に保持。既定は Windows 認証で、パスワードを保存しない構成</li>
+  <li>監査ログは業務処理と同一トランザクションで記録する処理と、失敗しても業務を止めない処理を使い分ける</li>
+</ul>
+
+<!-- ============================================================ -->
+<h2 id="s14">14. セットアップ</h2>
+
+<h3>14-1. 手順</h3>
+<ol>
+  <li><b>SQL Server の導入</b> (未導入の場合) — <code>db\install-sqlexpress.cmd</code> を管理者として実行</li>
+  <li><b>データベースの作成</b> — <code>setup-database.cmd</code> を実行</li>
+  <li><b>起動</b> — <code>start.cmd</code> を実行</li>
+</ol>
+
+<h3>14-2. データベース初期化ツール</h3>
+<pre>dotnet run --project src\ExpenseAccounting.DbSetup -- [オプション]
+
+  --demo             <span class="c">デモデータ (経費申請・仕訳・支払・月次締め) も投入する</span>
+  --server &lt;名前&gt;    <span class="c">接続先インスタンス (既定 .\SQLEXPRESS)</span>
+  --scripts &lt;パス&gt;   <span class="c">SQL スクリプトのフォルダ</span>
+  --check            <span class="c">接続確認のみ</span></pre>
+
+<div class="note">
+<b>デモデータの作り方</b>
+デモデータは SQL の INSERT ではなく、実際の業務サービス (申請 → 承認 → 起票 → 転記 → 支払 → 月次締め) を
+呼び出して生成しています。そのため、投入が成功すること自体がワークフローと会計処理の結合テストになります。
+</div>
+
+<h3>14-3. テスト</h3>
+<pre>dotnet test</pre>
+<ul>
+  <li>単体テスト : 消費税計算・インボイス経過措置・全銀フォーマット・パスワードハッシュ・
+      機能表示の判定・承認権限の判定・申請種別の定義・証憑のロック可否とハッシュ・
+      支払条件からの支払期日計算・見積と発注の状態遷移・請求の残額と期日超過の判定・
+      入金の消込可能額と過入金の計算・EDI のファイル解析 (CSV/固定長/Shift_JIS・型変換・必須・既定値)・
+      EDI のスケジュール計算・通知本文の組み立て・Entra ID 設定の判定・ドメインモデル</li>
+  <li>DB 整合性テスト : 仕訳の貸借一致、試算表・貸借対照表のバランス、申請と仕訳の整合、
+      汎用申請の承認ステップ、機能マスタ、承認ルートの金額帯の網羅、証憑の登録内容、
+      見積・発注の金額整合、検収仕訳と債務の整合、請求と売上仕訳の整合、
+      入金の消込額と請求の入金済額の整合、EDI 設定の妥当性と実行ログの整合、
+      Entra ID による利用者の突き合わせ、マスタの参照整合
+      (SQL Server に接続できない環境では自動スキップ)</li>
+</ul>
+
+<!-- ============================================================ -->
+<h2 id="s15">15. 振替伝票とコード入力</h2>
+
+<h3>15-1. 振替伝票入力</h3>
+<p>
+紙の振替伝票と同じ並び (借方科目 → 借方金額 → 摘要 → 貸方金額 → 貸方科目) で仕訳を起票する画面です。
+グリッド形式の仕訳入力と併用でき、既存の仕訳を伝票形式で開くこともできます。
+</p>
+
+<table>
+<tr><th style="width:190px">項目</th><th>内容</th></tr>
+<tr><td>1行の構成</td><td>借方 (科目・部門・取引先・税区分・金額) ／ 摘要 ／ 貸方 (金額・税区分・取引先・部門・科目)</td></tr>
+<tr><td>複合仕訳</td><td>借方だけの行・貸方だけの行も入力できるため、借方 n 行 対 貸方 m 行 の仕訳をそのまま起票できる</td></tr>
+<tr><td>行数</td><td>初期 6 行、F2 で追加 (最大 40 行)</td></tr>
+<tr><td>合計行</td><td>借方合計・貸方合計・差額を常時表示し、一致していれば「貸借一致」と表示する</td></tr>
+<tr><td>差額を入れる</td><td>貸借の差額を、金額が未入力の行へ自動で補完する</td></tr>
+<tr><td>税区分の補完</td><td>税区分が未入力の行で、費用科目を選ぶと課税仕入 10%、収益科目を選ぶと課税売上 10% を補完する (入力済みの値は上書きしない)</td></tr>
+<tr><td>ショートカット</td><td>Ctrl+Enter で保存、F2 で行追加</td></tr>
+</table>
+
+<div class="note">
+<b>保存時の変換</b>
+各行の借方側・貸方側をそれぞれ独立した仕訳明細に変換します。科目だけ入力して金額がない行、
+金額だけ入力して科目がない行は、行番号を示してエラーにします。
+保存後の検証・転記は通常の仕訳と同じ <code>JournalService</code> を通ります。
+</div>
+
+<h3>15-2. 勘定科目コードの直接入力と候補表示</h3>
+<p>
+振替伝票の科目・部門・取引先・税区分の各欄は、コードの直接入力と候補表示を兼ねた専用コントロール
+(<code>CodePickerBox</code>) です。
+</p>
+<table>
+<tr><th style="width:190px">操作</th><th>動作</th></tr>
+<tr><td>コードを入力</td><td>完全一致した時点で確定し、右側に名称を表示する (例: <code>6210</code> → 旅費交通費)</td></tr>
+<tr><td>数字を途中まで入力</td><td>コードの前方一致で候補を絞り込んで一覧表示する</td></tr>
+<tr><td>名称・カナを入力</td><td>名称またはカナの部分一致で候補を表示する (例: <code>りょひ</code> / <code>旅費</code>)</td></tr>
+<tr><td>▼ ボタン / Alt+↓</td><td>全件のプルダウンを表示する</td></tr>
+<tr><td>↑ ↓ / Enter / Tab</td><td>候補の移動と確定</td></tr>
+<tr><td>Esc</td><td>候補を閉じる (直前の選択に戻す)</td></tr>
+<tr><td>Ctrl+Delete</td><td>選択を解除する</td></tr>
+</table>
+<p>
+列幅が狭く名称を出せない場合はコードのみを表示し、ツールチップで「コード + 名称」を補います。
+仕訳一覧・入力のグリッドでも、各プルダウンでコードを直接入力して候補から絞り込めます。
+</p>
+
+<!-- ============================================================ -->
+<h2 id="s16">16. 汎用申請 (稟議など)</h2>
+
+<p>
+経費精算以外の申請を、<b>申請種別マスタで定義した入力項目</b>と<b>系統別の承認ルート</b>で処理します。
+ワークフロー (申請 → 多段階承認 → 差戻し / 却下 / 取下げ) と自己承認の防止は経費精算と同一の仕組みです。
+</p>
+
+<h3>16-1. 初期登録の申請種別</h3>
+<table>
+<tr><th style="width:150px">種別</th><th style="width:80px">番号</th><th style="width:120px">金額欄</th><th>入力項目</th></tr>
+<tr><td>稟議申請</td><td><code>RNG</code></td><td>稟議金額</td><td>目的・背景* / 実施予定日* / 発注先・相手先 / 支払条件 / 代替案の検討</td></tr>
+<tr><td>購買申請</td><td><code>PUR</code></td><td>購入予定金額</td><td>品名・仕様* / 数量* / 仕入先 / 希望納期 / 用途*</td></tr>
+<tr><td>出張申請</td><td><code>TRP</code></td><td>概算費用</td><td>出張先* / 出発日* / 帰着日* / 目的* / 同行者</td></tr>
+<tr><td>契約書押印申請</td><td><code>SEL</code></td><td>契約金額</td><td>契約相手先* / 契約種類* / 契約期間 / 押印希望日* / 法務確認*</td></tr>
+<tr><td>休暇届</td><td><code>LVE</code></td><td>なし</td><td>休暇区分* / 開始日* / 終了日* / 日数* / 連絡先</td></tr>
+</table>
+<p>* は必須項目です。</p>
+
+<h3>16-2. 入力項目の型</h3>
+<table>
+<tr><th style="width:150px">FieldType</th><th style="width:170px">画面の入力欄</th><th>検証</th></tr>
+<tr><td><code>TEXT</code></td><td>1行テキスト</td><td>必須のみ</td></tr>
+<tr><td><code>MULTILINE</code></td><td>複数行テキスト</td><td>必須のみ</td></tr>
+<tr><td><code>NUMBER</code></td><td>数値 (小数1桁)</td><td>数値として解釈できること</td></tr>
+<tr><td><code>AMOUNT</code></td><td>金額</td><td>数値として解釈できること</td></tr>
+<tr><td><code>DATE</code></td><td>日付</td><td>日付として解釈できること</td></tr>
+<tr><td><code>CHOICE</code></td><td>プルダウン</td><td>選択肢に含まれること</td></tr>
+</table>
+<p>
+このほか、開始日と終了日 (出発日と帰着日) を持つ種別では、期間の前後関係を検証します。
+</p>
+
+<div class="note">
+<b>申請種別を増やすには</b>
+<code>m_request_type</code> に 1 行、<code>m_request_field</code> に入力項目を追加し、
+<code>RuleGroup</code> に対応する承認ルートを <code>m_approval_rule</code> に用意します。
+画面はマスタの定義から自動で組み立てられるため、コードの変更は不要です。
+</div>
+
+<!-- ============================================================ -->
+<h2 id="s17">17. 証憑管理</h2>
+
+<p>
+経費申請・汎用申請の画面から、領収書・請求書・見積書などのファイルを証憑として登録します。
+登録時に SHA-256 を記録し、後から差し替えや破損を検知できるようにしています。
+</p>
+
+<h3>17-1. 登録方法</h3>
+<table>
+<tr><th style="width:210px">StorageMode</th><th>動作</th></tr>
+<tr><td><code>COPY</code> 保管フォルダへ取込 (既定)</td><td>設定の証憑保管フォルダ配下に申請単位のサブフォルダを作ってコピーし、ファイルを読み取り専用にする。元のファイルを移動・削除しても証憑は残る。</td></tr>
+<tr><td><code>LINK</code> 元の場所を参照</td><td>ファイルはその場に置いたまま、絶対パスだけを登録する。共有フォルダで原本を管理している運用向け。</td></tr>
+</table>
+<p>
+申請がまだ保存されていない状態でも添付操作を受け付け、下書き保存・申請の時点でまとめて登録します。
+サイズが 0 バイトのファイルと 50MB を超えるファイルは登録できません。
+</p>
+
+<h3>17-2. フォルダのロック</h3>
+<p>
+証憑の格納フォルダに対し、Users グループへ <b>書き込み・削除・属性変更・所有権の取得を拒否する ACL</b> を設定します。
+フォルダ内のファイルにも継承されるため、利用者による改ざん・誤削除を防げます。
+</p>
+<table>
+<tr><th style="width:190px">項目</th><th>内容</th></tr>
+<tr><td>拒否する権限</td><td>Delete / DeleteSubdirectoriesAndFiles / WriteData / AppendData / WriteAttributes / WriteExtendedAttributes / ChangePermissions / TakeOwnership</td></tr>
+<tr><td>実行できる利用者</td><td>ロックは証憑を登録した本人でも可。<b>解除は経理・システム管理者のみ</b>で、理由の入力が必須</td></tr>
+<tr><td>ロックできないフォルダ</td><td>ドライブ直下、Windows / System / Program Files、ユーザープロファイル・デスクトップ・ドキュメント・ピクチャの各直下</td></tr>
+<tr><td>権限がない場合</td><td>ACL を変更できない旨を表示して中断する (処理は行わない)</td></tr>
+<tr><td>監査ログ</td><td>登録・登録解除・ロック・ロック解除をすべて記録する</td></tr>
+</table>
+
+<div class="warn">
+<b>ロック対象の確認</b>
+「元の場所を参照」でロックする場合は、そのフォルダ内の<b>すべてのファイル</b>が書き込み・削除できなくなります。
+画面ではロック対象のパスと対象ファイル数を提示したうえで確認を求めます。証憑専用のフォルダを用意する運用を推奨します。
+</div>
+
+<h3>17-3. 整合性チェック</h3>
+<p>
+登録済みの証憑について、実ファイルの SHA-256 を再計算して登録時の値と突き合わせます。
+結果は「登録時と同一」「内容が変わっている」「ファイルが見つかりません」の 3 通りで一覧に表示します。
+</p>
+
+<!-- ============================================================ -->
+<h2 id="s18">18. 機能表示設定と終了動作</h2>
+
+<h3>18-1. アカウントごとの機能表示</h3>
+<p>
+メニューの各項目は <code>m_feature</code> に登録され、既定で表示するロールを持ちます。
+これを利用者ごとに上書きするのが <code>m_user_feature</code> です。
+</p>
+<pre>実際の表示 = 個別設定があればその値
+             なければ ロール既定 (m_feature.DefaultRoles に自分のロールが含まれるか)</pre>
+
+<table>
+<tr><th style="width:190px">項目</th><th>内容</th></tr>
+<tr><td>設定画面</td><td>マスタ保守 → 機能表示設定 (システム管理者のみ)</td></tr>
+<tr><td>設定値</td><td>(既定) / 表示 / 非表示 の 3 択。「(既定)」を選ぶと個別設定を削除する</td></tr>
+<tr><td>反映</td><td>対象の利用者が次回ログインしたときに反映される</td></tr>
+<tr><td>ロール既定に戻す</td><td>その利用者の個別設定をすべて削除する</td></tr>
+</table>
+
+<div class="warn">
+<b>表示制御は導線の制御であり、権限そのものではありません</b>
+ロールが許可していない機能を「表示」にすると、メニューには現れますが、
+実際の操作は各サービスの権限判定で拒否されます。設定画面ではこの点を確認したうえで保存します。
+逆に「非表示」は、権限のある機能を業務上使わせない目的で安全に使えます。
+</div>
+
+<h3>18-2. 画面のライフサイクルと終了動作</h3>
+<p>
+ログイン画面とメイン画面は <code>ShellContext</code> (ApplicationContext) が管理します。
+</p>
+<table>
+<tr><th style="width:230px">操作</th><th>動作</th></tr>
+<tr><td>ログイン画面を閉じる</td><td>アプリケーションを終了する</td></tr>
+<tr><td>ログインに成功</td><td>ログイン画面を閉じ、メイン画面を開く</td></tr>
+<tr><td>メイン画面を閉じる</td><td>開いている画面をすべて閉じてアプリケーションを終了する</td></tr>
+<tr><td>ログアウト</td><td>メイン画面を閉じ、ログイン画面に戻す (プロセスは継続)</td></tr>
+</table>
+<p>
+ログアウトから再ログインしたときは、利用者のロールと機能表示設定に合わせてメニューを組み直します。
+</p>
+
+<!-- ============================================================ -->
+<h2 id="s19">19. 見積・発注</h2>
+
+<p>
+購買・稟議などの申請を起点に、<b>相見積の比較 → 発注 → 検収</b> までを管理します。
+検収した時点で費用の仕訳と取引先への債務を自動生成し、既存の支払管理に合流させます。
+</p>
+
+<pre>購買申請 / 稟議申請 (承認済)
+        │
+        ├─ 見積 A (取引先X)  ┐
+        ├─ 見積 B (取引先Y)  ├─ 比較して 1 件を採用 (他は自動で不採用)
+        └─ 見積 C (取引先Z)  ┘        │
+                                       ▼
+                                 発注 (未発注)
+                                       │ 発注確定   <span class="c">経理・システム管理者</span>
+                                       ▼
+                                 発注 (発注済)
+                                       │ 検収       <span class="c">経理・システム管理者</span>
+                                       ▼
+              仕訳 (費用 / 仮払消費税 ⇔ 未払金)  +  債務 (t_payable)
+                                       │
+                                       ▼
+                    債務・支払管理 → 全銀データ → 支払消込</pre>
+
+<h3>19-1. 見積</h3>
+<table>
+<tr><th style="width:190px">項目</th><th>内容</th></tr>
+<tr><td>番号</td><td><code>QUO-yyyyMM-0001</code> (社内管理番号)。取引先が採番した見積番号も別に保持する</td></tr>
+<tr><td>紐づけ</td><td>汎用申請に紐づけると、その申請の中で相見積として比較できる。紐づけずに単独で登録することもできる</td></tr>
+<tr><td>金額</td><td>明細の <b>数量 × 税込単価</b>。消費税は明細単位で計算する</td></tr>
+<tr><td>状態</td><td>下書き (DRAFT) / 入手済 (RECEIVED) / 採用 (ADOPTED) / 不採用 (REJECTED)</td></tr>
+<tr><td>採用</td><td>同じ申請に紐づく他の見積を自動的に不採用にし、「〜を採用したため」と理由を残す</td></tr>
+<tr><td>有効期限切れ</td><td>期限を過ぎた見積を採用する場合は、理由の入力を必須にする</td></tr>
+<tr><td>編集できる状態</td><td>下書き・入手済のみ。採用・不採用を決めた後は、先に判断を取り消す</td></tr>
+<tr><td>証憑</td><td>見積書 PDF などを添付できる (17 章と同じ仕組み)</td></tr>
+</table>
+
+<h3>19-2. 発注</h3>
+<table>
+<tr><th style="width:190px">項目</th><th>内容</th></tr>
+<tr><td>番号</td><td><code>PO-yyyyMM-0001</code></td></tr>
+<tr><td>作成</td><td>採用した見積から明細ごと引き写せる。単独で作成することもできる</td></tr>
+<tr><td>計上科目</td><td><b>明細ごとに</b>指定する。検収仕訳では 勘定科目 × 部門 で集約して起票する</td></tr>
+<tr><td>状態</td><td>未発注 (DRAFT) / 発注済 (ORDERED) / 検収済 (RECEIVED) / 取消 (CANCELED)</td></tr>
+<tr><td>編集できる状態</td><td>未発注のみ。発注確定後に直すには、いったん「発注を戻す」で未発注に戻す</td></tr>
+</table>
+
+<h3>19-3. 発注確定の統制</h3>
+<table>
+<tr><th style="width:230px">条件</th><th>扱い</th></tr>
+<tr><td>実行できる利用者</td><td>経理・システム管理者のみ (下書きの作成・編集は申請者本人も可)</td></tr>
+<tr><td>申請に紐づく発注</td><td>その申請が <b>承認済</b> でなければ確定できない</td></tr>
+<tr><td>申請に紐づかない発注</td><td>システム設定 <code>ORDER_REQUEST_REQUIRED_AMOUNT</code> (既定 100,000 円) 未満のみ確定できる</td></tr>
+<tr><td>見積に紐づく発注</td><td>その見積が <b>採用</b> でなければ確定できない</td></tr>
+</table>
+<div class="note">
+<b>少額の例外を設ける理由</b>
+すべての発注に事前申請を求めると、少額の消耗品でも購買が滞ります。
+そこで、金額のしきい値を設けて「一定額以上は必ず承認済みの申請を根拠にする」という統制にしています。
+しきい値はシステム設定で変更できます。
+</div>
+
+<h3>19-4. 検収と費用計上</h3>
+<p>検収日を計上日として、次の仕訳を起票します (画面で内容を確認してから実行します)。</p>
+<pre>借) 費用・資産科目   税抜額 + 控除対象外消費税     <span class="c">(明細の 勘定科目 × 部門 で集約)</span>
+借) 仮払消費税等     控除対象消費税
+    貸) 未払金       税込合計                      <span class="c">(取引先を保持)</span></pre>
+<table>
+<tr><th style="width:190px">項目</th><th>内容</th></tr>
+<tr><td>消費税</td><td>明細単位で計算。取引先が適格請求書発行事業者でなければ経過措置の控除割合を適用し、控除できない分は費用に算入する (6 章と同じ規則)</td></tr>
+<tr><td>債務</td><td>支払先は取引先。金額は税込合計。<code>SourceType = PURCHASE_ORDER</code></td></tr>
+<tr><td>支払期日</td><td>取引先の支払条件 (締日・支払月・支払日) から計算する。未設定の取引先は翌月末</td></tr>
+<tr><td>転記</td><td>検収と同時に転記するかを選べる。転記しない場合は「仕訳一覧・入力」から転記する</td></tr>
+</table>
+
+<h3>19-5. 支払期日の計算</h3>
+<pre>締め月 = 検収日の月  <span class="c">(検収日が締日を過ぎていれば翌月)</span>
+支払日 = 締め月 + PaymentMonthOffset ヶ月 の PaymentDay 日
+         <span class="c">(その月に存在しない日は末日に丸める)</span></pre>
+<table>
+<tr><th style="width:230px">支払条件</th><th style="width:130px">検収日</th><th>支払期日</th></tr>
+<tr><td>末日締 1ヶ月後末日払</td><td>2026/09/12</td><td>2026/10/31</td></tr>
+<tr><td>末日締 2ヶ月後25日払</td><td>2026/09/12</td><td>2026/11/25</td></tr>
+<tr><td>20日締 1ヶ月後20日払</td><td>2026/09/20</td><td>2026/10/20</td></tr>
+<tr><td>20日締 1ヶ月後20日払</td><td>2026/09/21</td><td>2026/11/20 <span class="c">(締日を過ぎたので翌月締め)</span></td></tr>
+<tr><td>(未設定)</td><td>2026/09/12</td><td>2026/10/31 <span class="c">(翌月末)</span></td></tr>
+</table>
+
+<h3>19-6. 検収の取消</h3>
+<ul>
+  <li>仕訳が <b>転記済み</b> なら赤伝を作成する (元の仕訳は取消済みにする)</li>
+  <li>仕訳が <b>未転記</b> なら削除する</li>
+  <li>債務は、支払が 1 円も発生していなければ取消にする</li>
+  <li>一部でも支払済みの場合は取り消せない。先に支払を取り消す</li>
+  <li>発注は「発注済」に戻り、再度の検収ができる</li>
+</ul>
+
+<!-- ============================================================ -->
+<h2 id="s20">20. Entra ID サインイン</h2>
+
+<p>
+Microsoft Entra ID (旧 Azure AD) のアカウントでサインインできます。<b>任意の機能</b>で、
+設定していない場合はログイン画面に何も追加されず、従来のログインID・パスワードだけで動作します。
+</p>
+
+<h3>20-1. 構成</h3>
+<table>
+<tr><th style="width:190px">項目</th><th>内容</th></tr>
+<tr><td>認証方式</td><td>MSAL.NET のパブリック クライアント。既定のブラウザーで対話サインインする (ループバックのリダイレクト)</td></tr>
+<tr><td>スコープ</td><td>既定は Microsoft Graph の <code>User.Read</code>。サインインした本人の識別のみに使う</td></tr>
+<tr><td>設定場所</td><td><code>appsettings.json</code> の <code>entraId</code> セクション</td></tr>
+<tr><td>必要な準備</td><td>Entra ID にアプリケーションを登録し、「モバイル アプリケーションとデスクトップ アプリケーション」のリダイレクト URI (<code>http://localhost</code>) を有効にする</td></tr>
+</table>
+
+<h3>20-2. 利用者の突き合わせ</h3>
+<pre>1. m_user.EntraObjectId が サインインしたアカウントの オブジェクト ID と一致する利用者
+2. 見つからなければ (autoLinkByEmail = true のとき)
+   m_user.Email が UPN と一致し、まだ紐づいていない利用者 → 初回のみ自動で紐づける
+3. どちらでも見つからなければ サインインを拒否する</pre>
+<table>
+<tr><th style="width:190px">項目</th><th>内容</th></tr>
+<tr><td>紐づけの手動設定</td><td>マスタ保守 → 利用者 → 編集 (Entra ID を設定している場合のみ表示)</td></tr>
+<tr><td>ロール・部門</td><td>本システムのマスタで管理する。Entra ID のグループは参照しない</td></tr>
+<tr><td>ロックアウト</td><td>パスワードを検証しないため、連続失敗によるロックの対象外 (認証は Entra ID 側で完了している)</td></tr>
+<tr><td>監査ログ</td><td>サインインを <code>LOGIN_ENTRA</code>、紐づけを <code>ENTRA_LINKED</code> / <code>ENTRA_UNLINKED</code> として記録する</td></tr>
+<tr><td>パスワード認証の併用</td><td><code>allowPasswordLogin</code> を <code>false</code> にすると Entra ID だけに限定できる</td></tr>
+</table>
+
+<div class="warn">
+<b>未検証事項</b>
+実テナントに対するサインインは、アプリケーション登録が必要なため未検証です。
+利用者の突き合わせ・初回の自動紐づけ・設定の判定はテストで検証していますが、
+導入時はまず検証用のアカウントでサインインを確認してください。
+</div>
+
+<!-- ============================================================ -->
+<h2 id="s21">21. 請求・入金</h2>
+
+<p>
+販売側の一連の流れです。請求書を発行した時点で売上と売掛金を計上し、入金で消し込みます。
+購買側 (発注 → 検収 → 未払金 → 支払) と対になります。
+</p>
+
+<pre>請求書 (未発行 DRAFT)
+     │ 発行   <span class="c">経理・システム管理者</span>
+     ▼
+請求書 (発行済 ISSUED)   ─── 仕訳 : 借) 売掛金 ⇔ 貸) 売上高 + 仮受消費税等
+     │
+     │ 入金の登録 → 充当 → 確定   <span class="c">経理・システム管理者</span>
+     ▼
+入金 (確定 CONFIRMED)    ─── 仕訳 : 借) 預金 + 支払手数料 ⇔ 貸) 売掛金 (+ 仮受金)
+     │
+     ▼
+請求書 : 一部入金 (PARTIAL) / 入金済 (PAID)</pre>
+
+<h3>21-1. 請求書</h3>
+<table>
+<tr><th style="width:190px">項目</th><th>内容</th></tr>
+<tr><td>番号</td><td><code>INV-yyyyMM-0001</code></td></tr>
+<tr><td>請求日</td><td>売上の計上日になる</td></tr>
+<tr><td>入金期日</td><td>得意先の支払条件 (締日・支払月・支払日) から自動計算する。未設定の得意先は翌月末</td></tr>
+<tr><td>請求対象期間</td><td>月次保守などで「何月分か」を示す (任意)</td></tr>
+<tr><td>金額</td><td>明細の <b>数量 × 税込単価</b>。消費税は明細単位で計算する</td></tr>
+<tr><td>売上科目</td><td><b>明細ごとに</b>指定する。発行仕訳では 売上科目 × 部門 で集約して貸方に計上する</td></tr>
+<tr><td>状態</td><td>未発行 / 発行済 / 一部入金 / 入金済 / 取消</td></tr>
+<tr><td>編集できる状態</td><td>未発行のみ。発行後に直すには、先に発行取消を行う</td></tr>
+<tr><td>複製</td><td>同じ内容の請求書を新規で起こせる (毎月の定額請求を想定)</td></tr>
+<tr><td>証憑</td><td>請求書控え・検収書などを添付できる (17 章と同じ仕組み)</td></tr>
+</table>
+
+<h3>21-2. 発行の仕訳</h3>
+<pre>借) 売掛金             税込合計                    <span class="c">(得意先を保持)</span>
+    貸) 売上高         税抜額                      <span class="c">(売上科目 × 部門で集約)</span>
+    貸) 仮受消費税等   消費税</pre>
+<p>
+売上の消費税は仕入税額控除の対象ではないため、経過措置の判定は行いません
+(税額と税抜額だけを使います)。既定の税区分は <b>課税売上10%</b> です。
+</p>
+
+<h3>21-3. 入金と消込</h3>
+<table>
+<tr><th style="width:190px">項目</th><th>内容</th></tr>
+<tr><td>番号</td><td><code>RCP-yyyyMM-0001</code></td></tr>
+<tr><td>入金額</td><td>実際に着金した額</td></tr>
+<tr><td>振込手数料</td><td>先方が差し引いた額 (当社負担分)。支払手数料に計上する</td></tr>
+<tr><td>消し込める額</td><td><b>入金額 + 振込手数料</b></td></tr>
+<tr><td>自動充当</td><td>入金期日の古い請求書から順に割り当てる。行ごとに手で調整もできる</td></tr>
+<tr><td>一部入金</td><td>請求額に満たない充当を許す (請求書は「一部入金」になる)</td></tr>
+<tr><td>まとめ入金</td><td>1件の入金を複数の請求書に充当できる</td></tr>
+<tr><td>過入金</td><td>充当しきれない額は仮受金に計上する</td></tr>
+<tr><td>編集できる状態</td><td>未確定のみ。確定後に直すには、先に確定取消を行う</td></tr>
+</table>
+
+<h3>21-4. 確定の仕訳</h3>
+<pre>借) 普通預金 等        入金額
+借) 支払手数料         手数料の税抜額 + 控除対象外消費税
+借) 仮払消費税等       手数料の控除対象消費税
+    貸) 売掛金         充当した合計                <span class="c">(得意先を保持)</span>
+    貸) 仮受金         過入金                      <span class="c">(充当先が決まっていない額)</span></pre>
+<div class="note">
+<b>振込手数料の扱い</b>
+振込手数料は金融機関からの課税仕入れとして、適格請求書があるものとして扱います
+(税区分は課税仕入10%)。手数料を先方負担にする運用では、手数料欄を 0 のままにしてください。
+</div>
+
+<h3>21-5. 取消</h3>
+<table>
+<tr><th style="width:190px">操作</th><th>内容</th></tr>
+<tr><td>入金の確定取消</td><td>消込を戻して請求書のステータスを再計算し、仕訳を赤伝または削除で戻す</td></tr>
+<tr><td>請求の発行取消</td><td>売上仕訳を赤伝または削除で戻し、未発行に戻す。<b>入金が1円でもある場合は取り消せない</b> (先に入金の確定取消)</td></tr>
+<tr><td>請求取消</td><td>未発行の請求書を「取消」にする</td></tr>
+</table>
+
+<h3>21-6. 使用する勘定科目 (システム設定)</h3>
+<table>
+<tr><th style="width:250px">設定キー</th><th style="width:150px">既定</th><th>用途</th></tr>
+<tr><td><code>ACC_RECEIVABLE</code></td><td>1140 売掛金</td><td>請求の計上先・入金の消込先</td></tr>
+<tr><td><code>ACC_SALES</code></td><td>4120 売上高</td><td>請求明細の売上科目の初期値</td></tr>
+<tr><td><code>ACC_OUTPUT_TAX</code></td><td>2210 仮受消費税等</td><td>売上の消費税</td></tr>
+<tr><td><code>ACC_BANK_FEE</code></td><td>6290 支払手数料</td><td>差し引かれた振込手数料</td></tr>
+<tr><td><code>ACC_SUSPENSE_RECEIPT</code></td><td>2150 仮受金</td><td>過入金の受け皿</td></tr>
+</table>
+
+<!-- ============================================================ -->
+<h2 id="s22">22. EDI 連携</h2>
+
+<p>
+発注業務の延長として、取引先や社内の別システムとのファイル連携を
+<b>画面の設定だけで足せる拡張枠</b>として用意したものです。
+形式・レイアウト・取得方法・スケジュール・通知先を 1 件の「連携インターフェース」として定義し、
+種別ごとの取込処理に渡します。
+</p>
+
+<pre>[設定] m_edi_interface / m_edi_field
+   ├ ファイル形式      CSV / TSV / 固定長・文字コード・区切り・囲み・読み飛ばし行
+   ├ ファイルレイアウト  列位置 (CSV) または 開始位置+文字数 (固定長) → 取り込み先の項目
+   ├ 取得方法          フォルダ <span class="c">(実装済)</span> / FTP・SFTP・HTTPS <span class="c">(拡張枠)</span>
+   ├ スケジュール      手動 / 一定間隔 / 毎日の時刻
+   └ 失敗通知先        メールアドレス (カンマ区切り)
+
+[実行] 取得 → 読込 → 取込 (転記) → 後処理 (移動 / 削除 / そのまま) → ログ → 失敗なら通知</pre>
+
+<h3>22-1. ファイル形式とレイアウト</h3>
+<table>
+<tr><th style="width:190px">項目</th><th>内容</th></tr>
+<tr><td>形式</td><td>CSV (区切り文字を変更可) / TSV / 固定長</td></tr>
+<tr><td>文字コード</td><td>UTF-8 / Shift_JIS</td></tr>
+<tr><td>囲み文字</td><td>既定は <code>"</code>。囲みの中の区切り文字と、二重にした囲み文字に対応する</td></tr>
+<tr><td>読み飛ばし</td><td>1 行目の項目名、先頭 n 行、末尾 n 行 (トレーラ) を除外できる</td></tr>
+<tr><td>位置の指定</td><td>CSV/TSV は列位置 (1 起点で入力)、固定長は開始位置と<b>文字数</b> (バイト数ではない)</td></tr>
+<tr><td>項目の型</td><td>STRING / NUMBER / AMOUNT / DATE。DATE は書式 (<code>yyyyMMdd</code> 等) を指定する</td></tr>
+<tr><td>必須・既定値</td><td>必須の空欄はエラー。空欄に既定値を補える (税区分など)</td></tr>
+</table>
+
+<div class="note">
+<b>日付は地域設定に依存させない</b>
+設定した書式 → <code>yyyyMMdd</code> → 不変カルチャの一般形式、の順で判定します。
+実行する端末のロケールによって「01/02/2026」の解釈が変わることがないようにするためで、
+どれにも当てはまらない値はエラーとして行単位で記録します。
+</div>
+
+<h3>22-2. 取り込めるデータ種別</h3>
+<table>
+<tr><th style="width:170px">種別</th><th style="width:250px">必須の取り込み先</th><th>処理</th></tr>
+<tr><td>発注データ<br><code>PURCHASE_ORDER</code></td>
+    <td>先方伝票番号 / 取引先コード / 発注日 / 品名 / 数量 / 単価 (税込)</td>
+    <td>先方伝票番号で行をまとめ、1 伝票 = 1 発注として登録する。「取込後に発注確定まで行う」を選ぶと発注済にする</td></tr>
+<tr><td>検収データ<br><code>ORDER_RECEIPT</code></td>
+    <td>発注番号 (当社) / 検収日</td>
+    <td>発注を検収し、<b>費用の仕訳と債務を作成する</b> (19-4 と同じ処理)</td></tr>
+</table>
+<p>
+種別を増やす場合は <code>EdiService</code> に取込メソッドを 1 つ足し、
+<code>EdiCodes.Target.For()</code> に取り込み先の一覧を追加します。
+</p>
+
+<h3>22-3. 再取込の防止</h3>
+<p>
+発注データは <code>t_purchase_order.ExternalNo</code> に先方伝票番号を保持し、
+<b>取引先 + 伝票番号</b> の組で一意にしています (フィルター付き一意インデックス)。
+同じファイルを二度処理しても、2 回目は「既に取り込まれています」と記録して読み飛ばします。
+</p>
+
+<h3>22-4. スケジュール実行</h3>
+<table>
+<tr><th style="width:250px">方法</th><th>動く条件と用途</th></tr>
+<tr><td>アプリ内の定期実行</td><td>アプリを開いている間、1 分ごとに予定を確認する。経理・システム管理者でログインしているときだけ動く</td></tr>
+<tr><td><code>ExpenseAccounting.EdiRunner</code></td><td>Windows のタスク スケジューラから起動する。夜間・無人の運用向け。<code>edi-schedule.cmd</code> で登録・解除できる</td></tr>
+</table>
+
+<div class="note">
+<b>二重処理を防ぐ仕組み</b>
+実行対象は <code>UPDATE TOP (1) ... OUTPUT</code> で 1 件ずつ確保してから処理します。
+複数の端末とタスク スケジューラが同時に動いても、同じ連携が二重に走ることはありません。
+異常終了で「実行中」のまま残ったものは、30 分後に再び対象になります。
+</div>
+
+<pre>ExpenseAccounting.EdiRunner                        予定が来ている連携をすべて実行して終了
+ExpenseAccounting.EdiRunner --interface EDI-PO-01   指定した連携を1件だけ実行
+ExpenseAccounting.EdiRunner --loop 60               60 秒ごとに実行し続ける (常駐)
+ExpenseAccounting.EdiRunner --list                  登録されている連携の一覧
+
+終了コード : 0=正常 / 1=一部エラー / 2=失敗 / 3=起動エラー</pre>
+
+<h3>22-5. 実行ログと失敗通知</h3>
+<p>ログは 3 階層で残します。</p>
+<table>
+<tr><th style="width:230px">階層</th><th>内容</th></tr>
+<tr><td><code>t_edi_job_log</code></td><td>1 回の実行。契機 (スケジュール / 手動)・結果・件数・所要時間</td></tr>
+<tr><td><code>t_edi_file_log</code></td><td>ファイルごとの結果・SHA-256・処理後の移動先</td></tr>
+<tr><td><code>t_edi_error</code></td><td>行番号・項目名・元の行・エラー内容</td></tr>
+</table>
+
+<p>失敗・一部エラーのときは、連携ごとに設定した宛先へ通知します。</p>
+<pre>--- PO_20260907.csv (一部エラー) ---
+  行 6 / 取込 4 / エラー 2
+  3 行目 [取引先コード] : 取引先コード 'P9999' がマスタにありません。
+  5 行目 [数量] : 数値として読み取れません。</pre>
+
+<table>
+<tr><th style="width:190px">通知の状態</th><th>意味</th></tr>
+<tr><td>送信済 (SENT)</td><td>SMTP で送信できた</td></tr>
+<tr><td>送信失敗 (FAILED)</td><td>SMTP でエラーになった。エラー内容を記録し、画面から再送できる</td></tr>
+<tr><td>未送信 (SKIPPED)</td><td>メール送信が未設定、または宛先が未設定。通知内容は記録される</td></tr>
+</table>
+
+<div class="warn">
+<b>通知が届かなくても取込は止めない</b>
+メールの送信可否は業務処理の成否と切り離しています。送信に失敗しても取込結果は確定し、
+通知の件名と本文はデータベースに残ります。設定を直したあとに実行ログの画面から再送できます。
+</div>
+
+<h3>22-6. 権限と後処理</h3>
+<table>
+<tr><th style="width:230px">操作</th><th>権限</th></tr>
+<tr><td>連携設定の追加・編集・削除</td><td>システム管理者</td></tr>
+<tr><td>手動実行・通知の再送</td><td>経理・システム管理者</td></tr>
+<tr><td>スケジュール実行の主体</td><td>連携ごとに指定した「実行者」。監査ログもその利用者で記録する</td></tr>
+</table>
+<p>
+取得後の処理は「処理済みフォルダへ移動 / 削除 / そのまま残す」から選べます。
+<b>取込に失敗したファイルは移動・削除せずに残す</b>ため、原因を調べてから再実行できます。
+</p>
+
+<!-- ============================================================ -->
+<h2 id="s23">23. 税務申告</h2>
+
+<p>
+転記済みの仕訳を集計して、消費税と法人税の申告内容を組み立てる機能です。
+提出そのもの (e-Tax 等への送信) は範囲外で、申告書の内容を作り、確定して保管するところまでを担当します。
+機能キーは <code>tax.return</code>、既定で経理・システム管理者に表示されます。
+</p>
+
+<h3>23-1. 消費税の計算単位 (明細単位と伝票単位)</h3>
+<p>
+既定は<b>明細単位</b>で、各明細の <code>floor(税抜金額 × 税率)</code> を合計したものが伝票の消費税額です。
+一方、取引先の請求書は「税抜の合計に税率を掛けて 1 回だけ端数処理する」形式のことがあり、
+明細ごとに切り捨てた合計とは 1 円単位でずれます。
+振替伝票入力の「消費税を伝票単位で計算」で、税区分ごとに計算し直せます。
+</p>
+<table>
+<tr><th style="width:150px">計算単位</th><th>式</th><th style="width:120px">例 (1,005円×3, 10%)</th></tr>
+<tr><td>明細単位 (LINE)</td><td>Σ floor(明細の税抜 × 税率)</td><td>100+100+100 = 300</td></tr>
+<tr><td>伝票単位 (VOUCHER)</td><td>税区分ごとに floor(Σ明細の税抜 × 税率)</td><td>floor(3,015×10%) = 301</td></tr>
+</table>
+<p>
+差額の 1 円は、その税区分で<b>金額が最も大きい明細</b>に寄せます (同額なら行番号の小さい方)。
+按分すると元帳の内訳が読みにくくなるため、寄せ先を 1 行に決めています。
+計算は <code>VoucherTaxCalculator</code> (Core) にまとめ、画面からは
+<code>JournalService.PreviewVoucherTax / ApplyVoucherTax / ResetLineTax</code> を通して呼びます。
+</p>
+<table>
+<tr><th style="width:230px">列</th><th>内容</th></tr>
+<tr><td><code>t_journal.TaxCalcMode</code></td><td><code>LINE</code> / <code>VOUCHER</code>。既定は <code>LINE</code></td></tr>
+<tr><td><code>t_journal.TaxAdjustment</code></td><td>明細単位の合計との差額。伝票を開き直したときの表示に使う</td></tr>
+</table>
+
+<div class="warn">
+<b>伝票単位は保存時にも適用する</b>
+画面上でボタンを押した後に明細を直す場合があるため、保存時にモードが <code>VOUCHER</code> なら
+もう一度計算し直してから登録します。画面の表示と保存内容が食い違わないようにするためです。
+</div>
+
+<h3>23-2. 消費税額試算表</h3>
+<p>
+会計年度と期間 (第1期間〜決算整理) を指定し、転記済み仕訳の明細を税区分で集計します。
+売上・非課税・免税の各区分は貸方を正、課税仕入は借方を正として積み上げます。
+</p>
+<table>
+<tr><th style="width:170px">列</th><th>内容</th></tr>
+<tr><td>課税標準額 (税抜)</td><td>その税区分の税抜金額の合計</td></tr>
+<tr><td>消費税額 (帳簿)</td><td>仕訳明細に記録されている税額の合計</td></tr>
+<tr><td>理論値</td><td><code>floor(課税標準額 × 税率)</code></td></tr>
+<tr><td>差額</td><td>帳簿 − 理論値。0 以下になる。明細単位の端数処理、伝票単位の調整、インボイス経過措置の控除不可分 (最大 20%) で生じる</td></tr>
+<tr><td>明細数</td><td>その税区分が付いた明細の件数。0 件の区分も行として残す</td></tr>
+</table>
+
+<h3>23-3. 消費税申告書</h3>
+<p>原則課税と簡易課税の両方に対応します。国税と地方消費税を分けて計算します。</p>
+<table>
+<tr><th style="width:60px">欄</th><th style="width:260px">項目</th><th>計算</th></tr>
+<tr><td>①</td><td>課税標準額</td><td>課税売上 (税抜) の合計を千円未満切捨</td></tr>
+<tr><td>②</td><td>消費税額 (国税)</td><td>税率ごとに <code>floor(課税標準額 × 国税率)</code>。10% なら 7.8%、8%軽減なら 6.24%</td></tr>
+<tr><td>③</td><td>控除対象仕入税額</td><td>原則 : Σ <code>floor(帳簿の税額 × 国税率 ÷ 税率)</code><br>簡易 : <code>floor(② × みなし仕入率)</code></td></tr>
+<tr><td>④</td><td>差引税額 (国税)</td><td>② − ③ を百円未満切捨</td></tr>
+<tr><td>⑤</td><td>地方消費税</td><td><code>floor(④ × 22 ÷ 78)</code> を百円未満切捨</td></tr>
+<tr><td>⑥</td><td>合計納付税額</td><td>④ + ⑤</td></tr>
+</table>
+<p>
+課税売上割合 = 課税売上 ÷ (課税売上 + 非課税売上) で計算し、<b>95% 未満のときは③を按分</b>します
+(個別対応方式ではなく一括比例配分方式を前提)。
+<code>CTAX_TAXABLE_SALES_RATIO</code> に 0 以外を設定した場合は、その値を課税売上割合として使います。
+</p>
+<table>
+<tr><th style="width:90px">事業区分</th><th style="width:260px">業種</th><th style="width:110px">みなし仕入率</th></tr>
+<tr><td>第1種</td><td>卸売業</td><td>90%</td></tr>
+<tr><td>第2種</td><td>小売業</td><td>80%</td></tr>
+<tr><td>第3種</td><td>製造業・建設業</td><td>70%</td></tr>
+<tr><td>第4種</td><td>飲食店業など</td><td>60%</td></tr>
+<tr><td>第5種</td><td>サービス業</td><td>50%</td></tr>
+<tr><td>第6種</td><td>不動産業</td><td>40%</td></tr>
+</table>
+
+<h3>23-4. 法人税申告書</h3>
+<p>
+別表四 (所得の金額の計算に関する明細書) と税額計算を作ります。
+当期利益は損益計算書 (第13期間まで = 決算整理を含む) から自動で取り込み、
+加算・減算は画面で入力します。
+</p>
+<table>
+<tr><th style="width:60px">欄</th><th style="width:280px">項目</th><th>内容</th></tr>
+<tr><td>1</td><td>当期利益又は当期欠損の額</td><td>損益計算書の当期純利益 (自動)</td></tr>
+<tr><td></td><td>加算 (7 項目)</td><td>損金経理をした法人税等・住民税・納税充当金・附帯税・交際費等の損金不算入額・減価償却の償却超過額・その他</td></tr>
+<tr><td>11</td><td>小計 (加算)</td><td>加算項目の合計</td></tr>
+<tr><td></td><td>減算 (5 項目)</td><td>納税充当金から支出した事業税等・受取配当等の益金不算入額・還付法人税等・繰越欠損金の当期控除額・その他</td></tr>
+<tr><td>21</td><td>小計 (減算)</td><td>減算項目の合計</td></tr>
+<tr><td>52</td><td>所得金額又は欠損金額</td><td>1 + 11 − 21</td></tr>
+</table>
+<p>
+加算・減算の項目は <code>m_tax_adjust_item</code> で持ち、追加・並べ替えができます。
+<code>SourceAccount</code> を設定した項目は、その勘定科目の当期発生額を「帳簿の参考値」列に表示します
+(例 : 損金経理をした法人税等 → <code>7910 法人税、住民税及び事業税</code>)。参考値は自動で金額欄に入れず、
+利用者が確認して入力する方式にしています。
+</p>
+<table>
+<tr><th style="width:60px">欄</th><th style="width:280px">項目</th><th>計算</th></tr>
+<tr><td>1</td><td>所得金額</td><td>別表四の所得金額を千円未満切捨</td></tr>
+<tr><td></td><td>年800万円以下の部分</td><td>中小法人のみ。<code>min(所得, 8,000,000) × 15%</code></td></tr>
+<tr><td></td><td>年800万円超の部分</td><td>残額 × 23.2%</td></tr>
+<tr><td>2</td><td>法人税額</td><td>上記の合計を百円未満切捨</td></tr>
+<tr><td>3</td><td>地方法人税額</td><td><code>floor(法人税額 × 10.3%)</code> を百円未満切捨</td></tr>
+<tr><td>4</td><td>納付すべき法人税等の合計</td><td>2 + 3</td></tr>
+</table>
+<p>
+税率は <code>CORP_TAX_IS_SMALL</code> / <code>CORP_TAX_RATE_LOW</code> / <code>CORP_TAX_RATE_HIGH</code> /
+<code>CORP_TAX_LOCAL_RATE</code> で変更できます。税制改正のたびにコードを直さずに済むよう、
+率はすべてシステム設定から読みます。
+</p>
+
+<h3>23-5. 試算と確定</h3>
+<table>
+<tr><th style="width:150px">状態</th><th>内容</th></tr>
+<tr><td>試算 (DRAFT)</td><td>何度でも上書きできる。計算し直して保存する運用</td></tr>
+<tr><td>確定 (FIXED)</td><td>上書きを拒否する。内容を変えるには「確定を解除」してから保存し直す</td></tr>
+</table>
+<p>
+年度と申告書種別 (消費税 / 法人税) の組で 1 件だけ保持します (<code>t_tax_return</code> の一意制約)。
+明細は <code>t_tax_return_line</code> に、計算時点の様式ごと保存します
+— 税率や設定を後から変えても、確定した申告書の内容は変わりません。
+確定と解除は監査ログに記録します。
+</p>
+
+<h3>23-6. データ構造</h3>
+<table>
+<tr><th style="width:230px">テーブル</th><th>内容</th></tr>
+<tr><td><code>m_tax_adjust_item</code></td><td>別表四の加算・減算項目。区分 (ADD/SUBTRACT)、処分 (留保/社外流出)、参考値の集計元科目</td></tr>
+<tr><td><code>t_tax_adjustment</code></td><td>年度ごとの加算・減算の入力値</td></tr>
+<tr><td><code>t_tax_return</code></td><td>申告書のヘッダー。年度・種別・課税方式・課税標準・国税・地方税・合計・状態</td></tr>
+<tr><td><code>t_tax_return_line</code></td><td>申告書の明細。欄番号・項目名・金額・内訳・小計フラグ</td></tr>
+<tr><td><code>m_tax_class.NationalRate</code></td><td>税率のうち国税分 (10% → 0.078、8%軽減 → 0.0624)</td></tr>
+</table>
+
+<!-- ============================================================ -->
+<h2 id="s24">24. 物販 (商品・販売見積・粗利)</h2>
+
+<p>
+商品を仕入れて売る業種に対応するための機能です。
+仕入原価と売価を 1 つの明細に並べて持たせ、<b>見積の段階で粗利が見える</b>ようにしています。
+受注した見積からは、仕入先ごとに分けた発注と請求書を作れます。
+</p>
+
+<pre>
+  商品マスタ ─┬─ 仕入先 (複数)             : 同じ商品を複数社から引ける
+              └─ 構成品 (セット品・加工品) : 子の原価を積み上げる
+       │
+       ↓
+  販売見積 (得意先) ──→ 受注 ─┬─→ 発注 (仕入先ごとに分割) ─→ 検収 [原価の実績]
+                              └─→ 請求 (売上) ───────────────→ 入金 [売上の実績]
+                                        │
+                                        ↓
+                                    粗利管理 (予定 vs 実績)
+</pre>
+
+<h3>24-1. 商品マスタ</h3>
+<table>
+<tr><th style="width:130px">種別</th><th>内容</th><th style="width:230px">原価の求め方</th></tr>
+<tr><td>単品 (SINGLE)</td><td>仕入れてそのまま売る商品</td><td>登録した標準原価 (または選んだ仕入先の単価)</td></tr>
+<tr><td>セット品 (SET)</td><td>複数の商品を組み合わせて 1 つとして売る</td><td>構成品の積み上げ + 加工費 (組立費)</td></tr>
+<tr><td>加工品 (PROCESSED)</td><td>仕入れた商品に自社で手を加えて売る</td><td>構成品の積み上げ + 加工費 (加工賃)</td></tr>
+</table>
+<p>
+金額は本システム共通の扱いに合わせ、売価・原価とも<b>税込</b>で保持します。
+粗利の比較は税抜どうしで行います。
+</p>
+
+<h3>24-2. 複数の仕入先</h3>
+<p>
+1 つの商品に複数の仕入先を登録できます (<code>m_product_supplier</code>)。
+仕入単価・先方品番・最低発注数量・納期・優先順位を仕入先ごとに持ちます。
+</p>
+<table>
+<tr><th style="width:170px">項目</th><th>内容</th></tr>
+<tr><td>既定 (IsPrimary)</td><td>販売見積で自動的に選ばれる仕入先。<b>商品ごとに 1 件だけ</b> (フィルター付き一意インデックスで担保)</td></tr>
+<tr><td>優先順位 (Priority)</td><td>小さいほど優先。既定が未指定のときは、この順に選ぶ</td></tr>
+<tr><td>最低発注数量</td><td>「10 枚単位」のような制約を記録する。発注書には反映するが、自動で数量を丸めることはしない</td></tr>
+</table>
+<p>
+明細ごとに仕入先を切り替えられるため、同じ商品でも「今回は納期優先で別の会社から引く」といった見積が組めます。
+</p>
+
+<h3>24-3. セット品・加工品の原価計算</h3>
+<p>
+構成品 (<code>m_product_component</code>) をたどって原価を積み上げます。
+子がさらにセット品の場合はその子も辿ります。
+</p>
+<pre>
+  原価 = Σ (構成品の原価 × 数量) + 加工費
+
+  例) ルームエアコン 標準取付セット
+        ルームエアコン 6畳用   62,000 × 1 = 62,000
+        冷媒配管セット 4m       7,700 × 1 =  7,700
+        室外機据付架台          4,950 × 1 =  4,950
+                                構成品計    74,650
+                                組立費    +  6,600
+                                ────────────────
+                                原価        81,250
+</pre>
+<div class="warn">
+<b>循環参照は深さで検出する</b>
+A のセットに B、B のセットに A を入れると無限に辿ってしまうため、入れ子の深さが 10 を超えたら
+「構成が循環しています」として計算を止めます。あわせて、自分自身を構成品にできないよう
+テーブルの CHECK 制約と入力チェックの両方で防いでいます。
+</div>
+
+<h3>24-4. 販売見積と粗利</h3>
+<p>
+1 つの明細に売価と原価を並べて持たせます (<code>t_sales_quotation_line</code>)。
+商品を選ぶと、売価・原価・仕入先・税区分が商品マスタから入り、そのまま上書きもできます。
+</p>
+<table>
+<tr><th style="width:230px">項目</th><th>内容</th></tr>
+<tr><td>売価側</td><td>単価・金額・税区分・消費税額・税抜額。売上の消費税は控除の対象ではないので経過措置は考えない</td></tr>
+<tr><td>原価側</td><td>仕入先・仕入単価・金額・消費税額・税抜額。<b>仕入先が適格請求書発行事業者でない場合、控除できない消費税は原価に含める</b> (経費精算・発注と同じ規則)</td></tr>
+<tr><td>粗利</td><td>税抜売価 − 税抜原価。明細ごとと見積全体の両方で持つ</td></tr>
+</table>
+<p>
+システム設定 <code>SALES_TARGET_MARGIN_RATE</code> を下回る見積は、保存時に注意を出します
+(エラーではなく、確認のうえ保存できます)。逆ざやの明細も同じ扱いです。
+</p>
+
+<h3>24-5. 状態遷移</h3>
+<table>
+<tr><th style="width:130px">状態</th><th>内容</th><th>次にできること</th></tr>
+<tr><td>作成中 (DRAFT)</td><td>編集中</td><td>提出済にする / 受注 / 失注 / 取消</td></tr>
+<tr><td>提出済 (SUBMITTED)</td><td>得意先へ出した</td><td>編集 / 受注 / 失注 / 取消</td></tr>
+<tr><td>受注 (ACCEPTED)</td><td>注文を受けた</td><td>発注の作成 / 請求書の作成 / 判断の取消</td></tr>
+<tr><td>失注 (LOST)</td><td>取れなかった (<b>理由必須</b>)</td><td>判断の取消</td></tr>
+<tr><td>期限切れ (EXPIRED)</td><td>有効期限を過ぎた</td><td>—</td></tr>
+<tr><td>取消 (CANCELED)</td><td>取り消した (<b>理由必須</b>)</td><td>—</td></tr>
+</table>
+<p>
+有効期限を過ぎた見積を受注するときは理由の入力を求めます。
+発注・請求へ展開したあとは、先にそちらを取り消さないと判断を戻せません。
+</p>
+
+<h3>24-6. 発注・請求への展開</h3>
+<p>
+受注した見積から、明細を<b>仕入先ごとにまとめて</b>発注 (未発注) を作ります。1 社なら 1 件、3 社なら 3 件です。
+</p>
+<table>
+<tr><th style="width:200px">明細の種類</th><th>発注への展開</th></tr>
+<tr><td>単品</td><td>その明細の仕入先へ、そのままの数量で発注する</td></tr>
+<tr><td>セット品・加工品</td><td><b>構成品に分解</b>し、子商品ごとの既定の仕入先へ振り分ける (数量 = 見積の数量 × 構成数量)</td></tr>
+<tr><td>仕入先・仕入単価が未入力</td><td>発注の対象にしない (自社施工分などを想定)</td></tr>
+</table>
+<p>
+加工費は自社の手間なので発注には含みません。このため<b>実績原価は予定原価より加工費のぶん小さく出ます</b>。
+粗利管理の画面にもその旨を表示しています。
+</p>
+
+<div class="warn">
+<b>受注は発注の根拠になる</b>
+通常、10 万円以上の発注には承認済みの申請への紐づけが必要です (19 章) が、
+販売見積から作った発注は<b>受注そのものが根拠</b>になるため、申請がなくても確定できます。
+ただし紐づけ先の販売見積が「受注」でなければ拒否します。
+</div>
+
+<p>
+請求書には売価だけでなく原価も持たせます (<code>t_invoice_line.CostUnitPrice</code> ほか)。
+請求単位でも粗利が分かるようにするためで、原価が 0 の請求書 (物販以外) は従来どおりの動きです。
+</p>
+
+<h3>24-7. 粗利管理 (予定 vs 実績)</h3>
+<table>
+<tr><th style="width:150px">列</th><th>集計元</th></tr>
+<tr><td>予定売上</td><td>販売見積の税抜売価</td></tr>
+<tr><td>予定原価</td><td>販売見積の税抜原価</td></tr>
+<tr><td>実績売上</td><td>その見積から作った請求書の税抜金額 (取消を除く)</td></tr>
+<tr><td>実績原価</td><td>その見積から作った発注のうち <b>検収済み</b> のものの税抜金額</td></tr>
+<tr><td>差異</td><td>実績粗利 − 予定粗利。プラスなら見積より儲かった</td></tr>
+</table>
+<p>
+集計はビュー <code>v_sales_profit</code> にまとめています。未検収の発注は原価に数えないため、
+検収前は実績粗利が多めに出ます (画面の下部に注意書きを出しています)。
+</p>
+
+<h3>24-8. データ構造</h3>
+<table>
+<tr><th style="width:250px">テーブル</th><th>内容</th></tr>
+<tr><td><code>m_product</code></td><td>商品マスタ。種別・標準売価・標準原価・加工費・売上/仕入の科目と税区分</td></tr>
+<tr><td><code>m_product_supplier</code></td><td>商品ごとの仕入先 (複数)。単価・最低数量・納期・優先順位・既定フラグ</td></tr>
+<tr><td><code>m_product_component</code></td><td>セット品・加工品の構成 (子商品と数量)</td></tr>
+<tr><td><code>t_sales_quotation</code></td><td>販売見積。売価・原価・粗利の合計と状態</td></tr>
+<tr><td><code>t_sales_quotation_line</code></td><td>販売見積明細。1 行に売価と原価を並べて持つ</td></tr>
+<tr><td><code>v_sales_profit</code></td><td>予定粗利と実績粗利を対比するビュー</td></tr>
+<tr><td>既存テーブルへの追加</td><td><code>t_purchase_order.SalesQuotationId</code> / <code>t_purchase_order_line.ProductCode</code> /
+<code>t_invoice.SalesQuotationId・CostAmount・CostNetAmount・GrossProfit</code> /
+<code>t_invoice_line.ProductCode・CostUnitPrice・CostAmount・CostNetAmount</code></td></tr>
+</table>
+
+<!-- ============================================================ -->
+<h2 id="s25">25. 業態の切り替え</h2>
+
+<p>
+1 つの会社が物販・工事・製造を兼ねるのは珍しくない。そこで<b>業態ごとに入力画面を分け</b>、
+使う業態だけを有効にできるようにしている。
+</p>
+
+<table>
+<tr><th style="width:170px">業態</th><th style="width:150px">コード</th><th>画面</th></tr>
+<tr><td>物販</td><td><code>RETAIL</code></td><td>商品マスタ / 販売見積 / 粗利管理</td></tr>
+<tr><td>工事</td><td><code>CONSTRUCTION</code></td><td>工事マスタ / 工数入力 / 出来高査定 / 工事原価管理</td></tr>
+<tr><td>製造</td><td><code>MANUFACTURING</code></td><td>製造ロット / 在庫管理 / 工程マスタ</td></tr>
+<tr><td>共通</td><td>(なし)</td><td>経費精算・申請・承認・購買・請求/入金・会計・帳票・決算・管理</td></tr>
+</table>
+
+<p>
+機能マスタ <code>m_feature.BusinessType</code> に業態を持たせ (NULL = 共通)、
+システム設定 <code>BUSINESS_TYPES</code> に無い業態の機能は<b>利用者ごとの表示設定より先に落とす</b>。
+物販だけの会社なら、工事・製造のメニューはそもそも現れない。
+</p>
+
+<div class="warn">
+<b>業態は「導線」の切り替えであって、権限ではない</b>
+機能表示設定 (18 章) と同じく、業態で隠すのはメニューの表示だけ。
+実際の操作可否は各サービスの権限判定で担保する。
+業態を後から有効にしても、それまでのデータはそのまま使える。
+</div>
+
+<!-- ============================================================ -->
+<h2 id="s26">26. 工事</h2>
+
+<p>
+工事ごとに原価を集め、完成したら振り替える業種向けの機能。
+原価は<b>仕訳明細の <code>ProjectId</code></b> に集める。発注の検収・経費精算・工数の振替・配賦が
+すべて未成工事支出金に積み上がり、完成時に完成工事原価へ移す。
+</p>
+
+<pre>
+  工事マスタ ─┬─ 実行予算 (版管理)  : 材料費・労務費・外注費・経費
+              ├─ JV 構成員          : 出資比率
+              └─ 出来高査定 (月次)  : 累計の進捗率
+       │
+       ↓  原価が集まる
+  発注の検収 / 経費精算 / 工数の振替 / 配賦  →  未成工事支出金 (工事別)
+       │
+       ├─ 工事完成基準 : 完成時に 未成工事支出金 → 完成工事原価
+       └─ 工事進行基準 : 進捗率に応じて期ごとに 完成工事高 と 完成工事原価
+</pre>
+
+<h3>26-1. 工事マスタと状態</h3>
+<table>
+<tr><th style="width:130px">状態</th><th>内容</th><th style="width:190px">できること</th></tr>
+<tr><td>計画 (PLANNED)</td><td>受注前の見込み</td><td>受注へ進める</td></tr>
+<tr><td>受注 (ORDERED)</td><td>受注済・着工前</td><td>原価の計上 / 施工中へ進める</td></tr>
+<tr><td>施工中 (ACTIVE)</td><td>施工中</td><td>原価の計上 / 完成工事振替</td></tr>
+<tr><td>完成 (DONE)</td><td>完成工事振替まで済み</td><td>精算済へ進める / 振替の取消</td></tr>
+<tr><td>精算済 (CLOSED)</td><td>精算完了</td><td>—</td></tr>
+<tr><td>中止 (CANCELED)</td><td>中止</td><td>—</td></tr>
+</table>
+<p>
+原価を計上できるのは<b>受注・施工中だけ</b>。工数の入力も同じ条件で制限している。
+</p>
+
+<h3>26-2. 実行予算 (版管理)</h3>
+<p>
+着工前に原価区分ごとの予算を組み、変更のたびに版を上げる。
+<b>有効な版は工事ごとに 1 つだけ</b>で、フィルター付き一意インデックスで担保している。
+</p>
+<table>
+<tr><th style="width:150px">原価区分</th><th>内容</th></tr>
+<tr><td>材料費 (MATERIAL)</td><td>機器・材料の仕入</td></tr>
+<tr><td>労務費 (LABOR)</td><td>自社作業員の工数</td></tr>
+<tr><td>外注費 (SUBCON)</td><td>協力会社への発注</td></tr>
+<tr><td>経費 (EXPENSE)</td><td>現場経費・仮設費など</td></tr>
+</table>
+<p>
+予算は税込で入力し、実際原価 (税抜) と比べられるよう税抜額も保持する。
+確定した版は編集できず、変更するときは前の版を引き継いだ新しい版を作る。
+</p>
+
+<h3>26-3. 工数と労務費</h3>
+<p>
+「誰が・どの工事に・何時間」を日次で登録し、<code>時間 × 時間単価</code> を労務費とする。
+月末にまとめて振り替える。
+</p>
+<pre>
+  借) 未成工事支出金 (工事別)  ×××   / 貸) 給料手当  ×××
+</pre>
+<p>
+給与そのものは別途計上されている前提で、<b>工事へ配分する振替</b>として起票する。
+振替済みの工数は編集・削除できない (仕訳と食い違わないようにするため)。
+同じ人・同じ日の合計が 24 時間を超える入力は警告する。
+</p>
+
+<h3>26-4. 出来高査定と工事進行基準</h3>
+<p>
+月ごとに<b>累計</b>の進捗率と出来高金額を確定する。前回までの累計を持つので、当月分の増加が分かる。
+確定した査定は変更できない。
+</p>
+<pre>
+  累計収益 = 税抜請負金額 × 進捗率
+  累計原価 = 税抜実行予算 × 進捗率
+  当期の計上額 = 累計 − 前期までに計上済みの額
+
+  借) 完成工事未収入金 / 貸) 完成工事高      (収益)
+  借) 完成工事原価     / 貸) 未成工事支出金  (原価)
+</pre>
+<p>
+同じ年度・期に二重計上しないよう、<code>t_project_revenue</code> に一意制約を置いている。
+</p>
+
+<h3>26-5. JV (共同企業体)</h3>
+<table>
+<tr><th style="width:190px">項目</th><th>内容</th></tr>
+<tr><td>出資比率</td><td>構成員ごとの比率。合計が 100% になることを入力チェックで確かめる</td></tr>
+<tr><td>自社の行</td><td>1 つだけ含める。<code>JvShareRate</code> と食い違えば警告する</td></tr>
+<tr><td>幹事会社</td><td>1 社だけ。スポンサーとして請求・支払をまとめる想定</td></tr>
+<tr><td>自社の取り分</td><td>請負金額 × 自社の出資比率。画面に常時表示する</td></tr>
+</table>
+
+<h3>26-6. 配賦</h3>
+<p>
+現場共通費・間接労務費など、特定の工事に直課できない費用を一定の基準で配る。
+</p>
+<table>
+<tr><th style="width:170px">基準</th><th>配り方</th></tr>
+<tr><td>直接原価の比 (COST)</td><td>その月に各工事へ計上された原価の比</td></tr>
+<tr><td>工数の比 (LABOR)</td><td>その月の工事ごとの作業時間の比</td></tr>
+<tr><td>実行予算の比 (BUDGET)</td><td>有効な実行予算の比</td></tr>
+<tr><td>均等 (EQUAL)</td><td>対象工事へ均等に</td></tr>
+</table>
+<div class="warn">
+<b>端数は基準値が最大の工事に寄せる</b>
+比率で割ると端数が出て、配賦額の合計が発生額と一致しなくなる。
+按分すると仕訳の貸借が合わなくなるため、差額は基準値が最大の 1 件に寄せている。
+同じ月・同じ基準の配賦は二重にできない (取り消してからやり直す)。
+</div>
+
+<h3>26-7. 完成工事振替</h3>
+<p>
+未成工事支出金の残高 (借方 − 貸方) を求め、完成工事原価へ振り替える。
+</p>
+<pre>
+  借) 完成工事原価  ×××  / 貸) 未成工事支出金  ×××
+</pre>
+<p>
+残高が 0 以下なら「原価を計上してから」として止める。取り消すときは赤伝を起こして施工中に戻す。
+工事進行基準の工事は期ごとに原価を落としているため、振替の対象は残った分だけになる。
+</p>
+
+<h3>26-8. データ構造</h3>
+<table>
+<tr><th style="width:250px">テーブル</th><th>内容</th></tr>
+<tr><td><code>m_project</code></td><td>工事マスタ。請負金額・工期・収益認識方法・JV・状態</td></tr>
+<tr><td><code>m_project_jv</code></td><td>JV の構成員と出資比率</td></tr>
+<tr><td><code>t_project_budget</code> / <code>_line</code></td><td>実行予算 (版) と明細</td></tr>
+<tr><td><code>t_project_progress</code></td><td>出来高査定 (月次・累計)</td></tr>
+<tr><td><code>t_project_labor</code></td><td>工数と労務費</td></tr>
+<tr><td><code>t_project_revenue</code></td><td>工事進行基準の期別計上</td></tr>
+<tr><td><code>m_allocation_rule</code> / <code>t_allocation</code> / <code>_line</code></td><td>配賦の基準と実行結果</td></tr>
+<tr><td><code>t_fax_log</code></td><td>発注書などの FAX 送信履歴 (送信ファイルの生成まで)</td></tr>
+<tr><td><code>v_project_cost</code></td><td>予算・実際原価・工数・出来高をまとめたビュー</td></tr>
+<tr><td>既存テーブルへの追加</td><td><code>t_journal_line.ProjectId</code> / <code>t_expense_line.ProjectId</code> /
+<code>t_purchase_order.ProjectId</code> / <code>t_invoice.ProjectId</code> / <code>m_account.IsProjectCost</code></td></tr>
+</table>
+<p>
+実際原価は「工事に紐づけた仕訳のうち、<code>m_account.IsProjectCost = 1</code> の科目の借方計上額」と定義している。
+科目マスタ側に印を持たせることで、勘定科目を増やしても集計ロジックを直さずに済む。
+</p>
+
+<!-- ============================================================ -->
+<h2 id="s27">27. 製造</h2>
+
+<p>
+ロット単位で作り、工程を進めながら原価を積む業種向け。
+考え方は工事の原価管理と同じで、集計の単位が「工事」ではなく「ロット」になる。
+</p>
+
+<pre>
+  製品 ─ 標準工順 (工程 × 標準時間)
+     │
+     ↓
+  ロット発行 → 材料の払出 → 工程を順に完了 → 完成入庫
+                  │              │              │
+              材料費          労務費・製造経費   製品在庫へ受入
+                                                仕掛品 → 製品 の振替
+</pre>
+
+<h3>27-1. 工程マスタと標準工順</h3>
+<table>
+<tr><th style="width:190px">項目</th><th>内容</th></tr>
+<tr><td>賃率 (円/時)</td><td>実績時間を掛けて労務費にする</td></tr>
+<tr><td>製造経費率 (円/時)</td><td>実績時間を掛けて製造経費にする</td></tr>
+<tr><td>完了時の状態</td><td>仕掛 / 半製品 / 製品。この工程を終えた時点のロットの状態</td></tr>
+</table>
+<p>
+製品ごとの標準工順 (<code>m_product_process</code>) に工程の順序と 1 個あたりの標準時間を持たせる。
+ロットを発行すると <code>標準時間 × 計画数量</code> が計画時間として写る。
+</p>
+
+<h3>27-2. 製造ロットと状態遷移</h3>
+<table>
+<tr><th style="width:150px">状態</th><th>内容</th><th style="width:200px">次の操作</th></tr>
+<tr><td>計画 (PLANNED)</td><td>ロットを起こしただけ</td><td>製造指示</td></tr>
+<tr><td>製造指示済 (RELEASED)</td><td>着手前</td><td>材料の払出</td></tr>
+<tr><td>仕掛 (WIP)</td><td>加工中</td><td>工程の完了</td></tr>
+<tr><td>半製品 (SEMI)</td><td>途中工程まで完了</td><td>残りの工程 / 完成入庫</td></tr>
+<tr><td>製品 (FINISHED)</td><td>完成・入庫済み</td><td>—</td></tr>
+<tr><td>中止 (CANCELED)</td><td>中止</td><td>—</td></tr>
+</table>
+<p>
+ロットを発行すると、<b>商品マスタの構成品がそのまま材料</b>、<b>標準工順がそのまま工程</b>になる
+(物販のセット品・加工品の構成をそのまま使う)。
+</p>
+
+<h3>27-3. 原価の積み上げ</h3>
+<pre>
+  材料費   = Σ (払出数量 × 在庫の移動平均単価)
+  労務費   = Σ (工程の実績時間 × 賃率)
+  製造経費 = Σ (工程の実績時間 × 製造経費率)
+  ───────────────────────────────
+  原価合計 = 材料費 + 労務費 + 製造経費
+  完成単価 = 原価合計 ÷ 完成数量
+</pre>
+<p>
+材料の払出・工程の完了のたびに集計し直す。すべての工程が終わるまで完成入庫はできない。
+完成入庫では製品在庫へ受け入れ、<code>借) 製品 / 貸) 仕掛品</code> の振替仕訳を起票する。
+</p>
+
+<h3>27-4. 在庫</h3>
+<p>
+商品と状態 (材料 / 仕掛品 / 半製品 / 製品) の組で数量と評価額を持つ。評価は<b>移動平均</b>。
+</p>
+<pre>
+  入庫 : 新単価 = (これまでの評価額 + 入庫額) ÷ (これまでの数量 + 入庫数量)
+  出庫 : その時点の単価で払い出す (在庫が足りなければ止める)
+  棚卸 : 実地数量との差だけを調整として記録する
+</pre>
+<p>
+在庫を動かすと必ず入出庫の履歴 (<code>t_inventory_move</code>) を残すため、残高は履歴から再計算できる。
+履歴には参照元 (ロット・発注・請求) を残し、どの取引で動いたか追える。
+</p>
+
+<h3>27-5. データ構造</h3>
+<table>
+<tr><th style="width:250px">テーブル</th><th>内容</th></tr>
+<tr><td><code>m_process</code></td><td>工程マスタ。賃率・製造経費率・完了時の状態</td></tr>
+<tr><td><code>m_product_process</code></td><td>製品ごとの標準工順</td></tr>
+<tr><td><code>t_lot</code></td><td>製造ロット。数量・状態・原価の内訳・完成単価</td></tr>
+<tr><td><code>t_lot_process</code></td><td>ロットの工程実績 (計画時間・実績時間・労務費・製造経費)</td></tr>
+<tr><td><code>t_lot_material</code></td><td>ロットへの材料投入 (払出単価・金額・払出日)</td></tr>
+<tr><td><code>t_inventory</code></td><td>在庫 (商品 × 状態)。数量・移動平均単価・評価額</td></tr>
+<tr><td><code>t_inventory_move</code></td><td>入出庫の履歴。符号付き数量と移動後の残高</td></tr>
+</table>
+
+<!-- ============================================================ -->
+<h2 id="s28">28. 掲示板</h2>
+
+<p>
+社内のお知らせを、宛先を選んで配信する。宛先は<b>全社 / 部門 / ロール / 個人</b>を
+1 件の掲示に複数付けられ、そのいずれかに当てはまる利用者にだけ届く。
+</p>
+
+<pre>
+  掲示 ─┬─ 宛先 (全社 / 部門 / ロール / 個人)   ← 複数
+        └─ 既読 (利用者ごと)
+</pre>
+
+<h3>28-1. 宛先の判定</h3>
+<p>
+一覧を引くときに、次の条件のいずれかに当たる掲示だけを返す。
+</p>
+<pre>
+  EXISTS (
+      SELECT 1 FROM t_bulletin_target t
+      WHERE t.BulletinId = b.BulletinId
+        AND (t.TargetType = 'ALL'
+          OR (t.TargetType = 'DEPT' AND t.TargetKey = 利用者の部門)
+          OR (t.TargetType = 'ROLE' AND t.TargetKey = 利用者のロール)
+          OR (t.TargetType = 'USER' AND t.TargetKey = 利用者のID))
+  )
+</pre>
+<div class="warn">
+<b>宛先は「届く範囲」であって権限ではない</b>
+宛先に含まれない掲示は一覧に出ないが、これは配信範囲の制御であって秘匿の仕組みではない。
+掲示を作れるのは部門長・役員・経理・システム管理者に限り、一般社員は閲覧のみとしている。
+</div>
+
+<h3>28-2. 掲載と既読</h3>
+<table>
+<tr><th style="width:150px">状態</th><th>内容</th></tr>
+<tr><td>下書き (DRAFT)</td><td>作成中。一覧には出ない</td></tr>
+<tr><td>掲載中 (PUBLISHED)</td><td>掲載期間の内側なら一覧に出る</td></tr>
+<tr><td>掲載終了 (CLOSED)</td><td>一覧から外れる。データは残す</td></tr>
+</table>
+<p>
+掲載期間 (<code>PublishFrom</code> / <code>PublishTo</code>) を過ぎたものは自動的に一覧から外れる。
+期限を空にすると期限なしの掲示になる。
+</p>
+<p>
+一覧で掲示を選ぶと自動的に既読になり、未読は件名が太字 + ● で分かる。
+規程の周知など、読んだことを確かめたい掲示は「既読の確認を求める」を立てておき、
+<b>既読状況</b>で既読者と未読者を一覧できる。
+</p>
+
+<h3>28-3. データ構造</h3>
+<table>
+<tr><th style="width:230px">テーブル</th><th>内容</th></tr>
+<tr><td><code>t_bulletin</code></td><td>掲示。分類・重要度・掲載期間・固定・既読確認の要否</td></tr>
+<tr><td><code>t_bulletin_target</code></td><td>宛先。種別とキー (全社はキーなし。CHECK 制約で担保)</td></tr>
+<tr><td><code>t_bulletin_read</code></td><td>既読。掲示 × 利用者で 1 行</td></tr>
+</table>
+
+<!-- ============================================================ -->
+<h2 id="s29">29. 作業依頼</h2>
+
+<p>
+承認をもらう申請 (16 章) とは目的が違い、<b>日々の作業を割り当てて進捗を追う</b>ための機能。
+担当者・期限・優先度・見積工数を決め、担当者が状態と進捗を更新していく。
+</p>
+
+<pre>
+  新規 → 担当割当 → 対応中 → 確認待ち → 完了 → 終了
+                                                 取消 (いつでも)
+
+  作業依頼 ─┬─ 対応履歴 (コメント + 状態/進捗/担当の変更 + 作業時間)
+            └─ ウォッチャー (担当者は自動で登録)
+</pre>
+
+<h3>29-1. 状態と進捗</h3>
+<table>
+<tr><th style="width:150px">状態</th><th>内容</th></tr>
+<tr><td>新規 (NEW)</td><td>依頼しただけ。担当者は未割当でもよい</td></tr>
+<tr><td>担当割当 (ASSIGNED)</td><td>担当者が決まった</td></tr>
+<tr><td>対応中 (IN_PROGRESS)</td><td>着手した。開始日が空なら自動で入る</td></tr>
+<tr><td>確認待ち (REVIEW)</td><td>作業は終わり、依頼者の確認待ち</td></tr>
+<tr><td>完了 (DONE) / 終了 (CLOSED)</td><td>進捗を 100% にし、完了日を入れる</td></tr>
+<tr><td>取消 (CANCELED)</td><td>以後は編集できない</td></tr>
+</table>
+<p>
+新規以外の状態にするには担当者が必要 (入力チェックで担保)。
+完了・終了にすると進捗は自動的に 100% になる。
+</p>
+
+<h3>29-2. 対応履歴</h3>
+<p>
+状態・進捗・担当者のいずれかが変わったとき、またはコメント・作業時間が入力されたときに履歴を 1 行残す。
+変更前と変更後を両方持つので、後から差分を組み立てて表示できる。
+</p>
+<pre>
+  担当 (未割当) → 山田 一郎
+  状態 担当割当 → 対応中 / 進捗 0% → 40% / 作業時間 +3h
+</pre>
+<p>
+実績工数は履歴の作業時間を足し上げた値になる (画面から直接は編集しない)。
+見積を超えた作業依頼は一覧で色が変わる。
+</p>
+
+<h3>29-3. 関連する伝票</h3>
+<p>
+<code>RelatedType</code> / <code>RelatedId</code> で工事・申請・発注・請求・ロットに紐づけられる。
+「この工事のこの作業」という形で追えるようにするためで、一覧には関連先の名称を表示する。
+外部キーは張らず、種別と ID の組で緩く結び付けている
+(伝票の種類を増やしてもテーブル定義を変えずに済むため)。
+</p>
+
+<h3>29-4. データ構造</h3>
+<table>
+<tr><th style="width:230px">テーブル</th><th>内容</th></tr>
+<tr><td><code>t_task</code></td><td>作業依頼。担当・期限・優先度・進捗・工数・関連伝票</td></tr>
+<tr><td><code>t_task_comment</code></td><td>対応履歴。コメントと状態・進捗・担当の変更、作業時間</td></tr>
+<tr><td><code>t_task_watcher</code></td><td>ウォッチャー (経過を追う人)</td></tr>
+</table>
+
+<!-- ============================================================ -->
+<!-- ============================================================ -->
+<h2 id="s30">30. 人事 (社員マスタ)</h2>
+
+<p>
+利用者マスタ (<code>m_user</code>) はログインと承認のための最小限の情報しか持たないため、
+生年月日・住所・給与などの人事情報は<b>社員マスタ</b>に分けて持つ。
+現場作業員のようにログインしない人も登録できるよう、利用者との紐づけは任意にしている。
+</p>
+
+<pre>
+  m_user (ログイン・承認)          m_employee (人事・給与)
+    UserId ──────────── 0..1 ──── UserId (NULL 可)
+                                   ├─ 個人情報 (氏名・カナ・性別・生年月日・住所・緊急連絡先)
+                                   ├─ 所属・役職・雇用区分・在籍状況・入社日・退職日
+                                   ├─ 給与情報 (基本給・通勤手当・扶養・社会保険の加入・住民税)
+                                   ├─ t_employee_history  人事異動の履歴
+                                   └─ m_employee_pay      社員ごとの固定手当
+</pre>
+
+<h3>30-1. 雇用区分と在籍状況</h3>
+<table>
+<tr><th style="width:180px">区分</th><th>給与計算での扱い</th></tr>
+<tr><td>正社員 (REGULAR)</td><td>すべての保険に加入。時間外手当あり (管理監督者を除く)</td></tr>
+<tr><td>契約社員 (CONTRACT)</td><td>正社員と同じ扱い</td></tr>
+<tr><td>パート・アルバイト (PART)</td><td>初期データでは健康保険・厚生年金を対象外にしている</td></tr>
+<tr><td>役員 (OFFICER)</td><td>雇用保険の対象外。仕訳は役員報酬に分けて計上する</td></tr>
+</table>
+<p>
+在籍状況は<b>在籍 / 休職 / 退職</b>の 3 つで、給与計算の対象になるのは在籍だけ。
+退職に変えるときは退職日が必須で、逆に在籍のまま退職日が入っている状態は入力チェックで注意を出す。
+</p>
+
+<h3>30-2. 人事異動の履歴</h3>
+<p>
+社員を保存したときに、<b>所属・役職・基本給・在籍状況</b>のどれかが変わっていれば履歴を自動で 1 行残す。
+役職の変更は、役職手当の大小で昇格と降格を分ける。
+発令日をさかのぼって記録したいときや、休職・復職を残したいときは「異動を登録」から手で追加する。
+</p>
+<table>
+<tr><th style="width:150px">種別</th><th>記録される場面</th></tr>
+<tr><td>入社 (HIRE)</td><td>社員を新規登録したとき</td></tr>
+<tr><td>異動 (TRANSFER)</td><td>所属が変わったとき</td></tr>
+<tr><td>昇格 / 降格 (PROMOTE / DEMOTE)</td><td>役職が変わったとき (役職手当の大小で判定)</td></tr>
+<tr><td>休職 / 復職 / 退職 (LEAVE / RETURN / RETIRE)</td><td>在籍状況が変わったとき</td></tr>
+<tr><td>給与改定 (SALARY)</td><td>基本給が変わったとき</td></tr>
+</table>
+
+<h3>30-3. 個人情報の取り扱い</h3>
+<p>
+社員マスタは個人情報を含むため、<b>部門長・経理・役員・システム管理者</b>だけに開放している
+(<code>EmployeeService.RequirePermission</code>)。
+マイナンバーは取り扱いに別の管理体制が要るため、このシステムでは保持しない。
+</p>
+
+<h3>30-4. データ構造</h3>
+<table>
+<tr><th style="width:230px">テーブル</th><th>内容</th></tr>
+<tr><td><code>m_position</code></td><td>役職。役職手当の月額と、管理監督者かどうか</td></tr>
+<tr><td><code>m_employee</code></td><td>社員。個人情報・所属・給与情報</td></tr>
+<tr><td><code>t_employee_history</code></td><td>人事異動の履歴</td></tr>
+<tr><td><code>m_employee_pay</code></td><td>社員ごとの固定手当 (資格手当・家族手当など)</td></tr>
+</table>
+
+<!-- ============================================================ -->
+<h2 id="s31">31. 給与</h2>
+
+<p>
+年月ごとに 1 件の給与計算を作り、在籍している社員を並べて支給と控除を求める。
+確定すると金額が固定され、給与仕訳が起票される。
+</p>
+
+<pre>
+  対象年月を作成 → 計算 → 勤怠を入力 → 再計算 → 確定 (仕訳を起票)
+                          ↑______________|
+
+  年が明けたら → 源泉徴収票を集計して作成
+</pre>
+
+<h3>31-1. 支給の組み立て</h3>
+<table>
+<tr><th style="width:150px">項目</th><th>求め方</th></tr>
+<tr><td>基本給</td><td>社員マスタの基本給</td></tr>
+<tr><td>役職手当</td><td>役職マスタの手当</td></tr>
+<tr><td>資格手当・家族手当</td><td>社員ごとの固定手当 (<code>m_employee_pay</code>)。有効期間の外なら支給しない</td></tr>
+<tr><td>時間外手当</td><td>割増賃金の基礎 ÷ 所定労働時間 × 割増率 × 時間数 (1 円未満は切り上げ)</td></tr>
+<tr><td>通勤手当</td><td>社員マスタの通勤手当。<b>非課税</b>だが社会保険の算定基礎には入れる</td></tr>
+</table>
+<p>
+割増賃金の基礎に入れるかは支給控除項目の <code>IsOvertimeBase</code> で決める。
+労働基準法で除外される<b>通勤手当・家族手当</b>は 0 にしてあり、
+管理監督者 (役職マスタの <code>IsManager</code>) には時間外手当そのものを付けない。
+</p>
+
+<h3>31-2. 社会保険料</h3>
+<p>
+支給のうち算定基礎に入る額 (報酬月額) から<b>標準報酬月額</b>の等級を引き、
+料率を掛けて本人負担分を求める。健康保険と厚生年金は労使折半なので半分にする。
+</p>
+<table>
+<tr><th style="width:180px">保険料</th><th>計算</th></tr>
+<tr><td>健康保険料</td><td>標準報酬月額 × 健康保険料率 ÷ 2 (1 円未満切り捨て)</td></tr>
+<tr><td>介護保険料</td><td>設定した年齢 (初期値 40 歳) 以上なら、健康保険料率に上乗せする</td></tr>
+<tr><td>厚生年金保険料</td><td>厚生年金の標準報酬月額 × 厚生年金保険料率 ÷ 2</td></tr>
+<tr><td>雇用保険料</td><td><b>総支給額</b> × 雇用保険料率 (標準報酬ではない。折半でもない)</td></tr>
+</table>
+<p>
+厚生年金は健康保険より等級の幅が狭く、上下限の外側は下限額・上限額に丸める。
+料率は <code>m_system_config</code> の <code>PAY_*_RATE</code> に、等級区分は <code>m_insurance_grade</code> に持たせてあり、
+制度改定はコードではなく設定と表の更新で吸収する。
+</p>
+
+<h3>31-3. 源泉所得税</h3>
+<p>
+源泉徴収税額表 (月額表) は持たず、<b>年間の税額を求めて 12 で割る</b>方法で概算する。
+</p>
+<pre>
+  年換算の課税支給額 = その月の課税支給額 × 12
+  所得控除 = 給与所得控除 + 社会保険料 × 12 + 基礎控除 + 扶養親族等の数 × 扶養控除
+  課税所得 = (年換算の課税支給額 − 所得控除) の 1,000 円未満切り捨て
+  年税額 = 速算表による税額 × 1.021 (復興特別所得税)
+  その月の源泉所得税 = 年税額 ÷ 12 の 10 円未満切り捨て
+</pre>
+<p>
+年末調整で精算されることを前提とした近似であり、税額表とは 1 円単位では一致しない
+(39 章の制約事項に記載)。
+</p>
+
+<h3>31-4. 給与仕訳</h3>
+<p>確定すると、次の形の仕訳を起票して記帳する。</p>
+<pre>
+  借 給料手当     一般社員の総支給額
+  借 役員報酬     役員の総支給額
+  借 法定福利費   会社負担の社会保険料 (健康保険・厚生年金の本人負担と同額)
+  貸 預り金       本人負担の社会保険料 + 源泉所得税 + 住民税 + 会社負担分
+  貸 未払金       差引支給額
+</pre>
+<p>
+借方合計 = 総支給額 + 会社負担の社会保険料、貸方合計も同額になり、貸借は必ず一致する。
+実際の支払 (振込) と社会保険料・源泉所得税の納付は、支払管理と仕訳入力で行う。
+</p>
+
+<h3>31-5. 源泉徴収票</h3>
+<p>
+その年に<b>確定した</b>給与を社員ごとに集計して作る。
+支払金額は課税支給額の年間合計、社会保険料等は本人負担分の合計、
+源泉徴収税額は毎月徴収した額の合計で、いずれも給与計算の結果をそのまま足し上げる。
+給与所得控除額は支払金額から自動で求める。
+確定した源泉徴収票は、作り直しの対象から外れる。
+</p>
+
+<h3>31-6. データ構造</h3>
+<table>
+<tr><th style="width:230px">テーブル</th><th>内容</th></tr>
+<tr><td><code>m_pay_item</code></td><td>支給控除項目。課税・算定基礎・割増基礎の区分と仕訳科目</td></tr>
+<tr><td><code>m_insurance_grade</code></td><td>標準報酬月額の等級</td></tr>
+<tr><td><code>t_payroll</code></td><td>給与計算 (年月ごとに 1 件)。合計と起票した仕訳</td></tr>
+<tr><td><code>t_payroll_detail</code></td><td>社員ごとの計算結果。給与明細書 1 枚に当たる</td></tr>
+<tr><td><code>t_payroll_line</code></td><td>支給控除の明細 (項目ごとの金額)</td></tr>
+<tr><td><code>t_withholding_slip</code></td><td>源泉徴収票</td></tr>
+</table>
+
+<!-- ============================================================ -->
+<h2 id="s32">32. 人員手配</h2>
+
+<p>
+工事・製造ロット・作業依頼に対して<b>「いつ・誰を・どれだけ」</b>割り当てるかを決める。
+同じ人が同じ日に重ねて手配されていないかを確かめられるよう、
+1 日の何割をその手配に充てるかを<b>稼働率</b>として持つ。
+</p>
+
+<pre>
+  手配 : 対象 (工事 / 製造ロット / 作業依頼) × 社員 × 期間 × 稼働率 × 予定工数
+
+  予定 → 確定 → 完了
+         取消 (完了以外はいつでも)
+</pre>
+
+<h3>32-1. 重なりの検出</h3>
+<p>
+同じ社員で期間が重なる手配を集め、<b>日ごとの稼働率の合計が最大になる日</b>を求める。
+その合計が上限 (<code>ASSIGN_MAX_RATE</code>、初期値 100%) を超える手配は、一覧で色が変わる。
+</p>
+<p>
+重なっていても<b>保存は止めない</b>。応援や短時間の掛け持ちは実務で起こるため、
+確認のうえ登録できるよう注意にとどめている。
+下の一覧では社員ごとに、期間内の手配件数・予定工数・上限を超える日数を出し、
+手配が 1 件もない人は「この期間の手配なし」と表示して空きを探せるようにしている。
+</p>
+
+<h3>32-2. 予定と実績</h3>
+<p>
+ここで扱うのは<b>予定</b>で、実際にかかった時間は工事なら工数入力 (26 章)、
+製造なら工程実績 (27 章) で記録する。予定工数と実績工数の自動照合は行わない。
+</p>
+
+<h3>32-3. 手配先の指定</h3>
+<p>
+手配先は種別と ID の組で持ち、外部キーは張らない
+(対象の種類を増やしてもテーブル定義を変えずに済むため)。
+代わりに保存時に対象が実在するかを確かめている。
+候補には施工中の工事・取消していないロット・未終了の作業依頼を並べる。
+完成した工事に付いた既存の手配も、名称だけは残して表示する。
+</p>
+
+<h3>32-4. データ構造</h3>
+<table>
+<tr><th style="width:230px">テーブル</th><th>内容</th></tr>
+<tr><td><code>t_assignment</code></td><td>人員手配。対象・社員・期間・稼働率・予定工数・状態</td></tr>
+</table>
+
+<!-- ============================================================ -->
+<h2 id="s33">33. 人事・給与・人員手配の画面</h2>
+<table>
+<tr><th style="width:180px">画面</th><th>できること</th><th style="width:220px">表示するロール</th></tr>
+<tr><td>社員マスタ</td><td>社員の登録・編集、固定手当の設定、人事異動の履歴の確認と追加、CSV 出力</td><td>部門長・経理・役員・管理者</td></tr>
+<tr><td>給与計算</td><td>対象年月の作成、計算、勤怠の入力、給与明細の表示・印刷、確定と仕訳の起票、CSV 出力</td><td>経理・役員・管理者</td></tr>
+<tr><td>源泉徴収票</td><td>年間の集計、源泉徴収票の表示・印刷、確定、CSV 出力</td><td>経理・役員・管理者</td></tr>
+<tr><td>人員手配</td><td>手配の登録・編集・確定・完了・取消、重なりの確認、社員ごとの状況、CSV 出力</td><td>全ロール</td></tr>
+</table>
+
+<!-- ============================================================ -->
+<h2 id="s34">34. 予算</h2>
+
+<p>
+帳簿は「いくら使ったか」しか答えない。
+「いくら使う予定だったか」を並べて初めて、判断に使える数字になる。
+そのために年度 × 部門で予算を持ち、実績と突き合わせられるようにする。
+</p>
+
+<pre>
+  予算 (年度 × 部門) ─── 明細 (勘定科目 × 12 か月)
+        │
+        │  確定
+        ↓
+  予実対比 (35 章) の基準になる
+</pre>
+
+<h3>34-1. 持ち方</h3>
+<p>
+明細は<b>勘定科目 1 つにつき 1 行</b>で、12 か月分を <code>M01</code>〜<code>M12</code> の列に横へ並べる。
+月を縦に持つと 1 科目 12 行になり、画面もクエリも扱いにくくなるためで、
+予算の月数が 12 で固定であることを前提にした割り切りである。
+</p>
+<p>
+部門 <code>*</code> (全社共通) は、どの部門にも配賦しない費用のための予算。
+予算に載せられるのは<b>損益に出る科目だけ</b>で、資産・負債は対象にしない。
+</p>
+
+<h3>34-2. 確定と解除</h3>
+<p>
+確定すると編集できなくなり、予実対比の基準として固定される。
+期中に組み替えるときは<b>理由を入力して確定を解除</b>する。理由は監査ログに残る。
+</p>
+
+<h3>34-3. 複製</h3>
+<p>
+次年度の予算は、前年度を複製して作れる。
+増減率 (%) を渡すと金額だけを増減させ、<b>月ごとの形 (季節性) はそのまま残す</b>。
+水道光熱費が夏と冬に増える、といった形を毎年入力し直さずに済む。
+</p>
+
+<h3>34-4. データ構造</h3>
+<table>
+<tr><th style="width:230px">テーブル</th><th>内容</th></tr>
+<tr><td><code>t_budget</code></td><td>予算。年度 × 部門で 1 件。合計と確定の記録</td></tr>
+<tr><td><code>t_budget_line</code></td><td>予算明細。勘定科目ごとに 12 か月分と年間合計</td></tr>
+</table>
+
+<!-- ============================================================ -->
+<h2 id="s35">35. 管理会計</h2>
+
+<p>
+財務会計 (試算表・財務諸表) が<b>制度に沿って外へ出す数字</b>なのに対し、
+管理会計は<b>社内で判断するための数字</b>を出す。
+本システムでは、予実対比・限界利益・損益分岐点の 3 つを扱う。
+</p>
+
+<h3>35-1. 実績の集め方</h3>
+<p>
+実績は<b>転記済みの仕訳</b>だけを集計する。
+決算振替 (<code>TRANSFER</code>) と繰越 (<code>CARRY</code>) は、期中の損益を二重に数えてしまうため除く。
+符号は財務諸表と同じ考え方で、<b>収益は貸方プラス・費用は借方プラス</b>に揃える。
+</p>
+
+<h3>35-2. 予実対比</h3>
+<p>
+予算は月ごとの列を持つので、指定した期間に当たる列だけを足す。
+予算にしかない科目と実績にしかない科目のどちらも落とさないよう、
+科目コードで突き合わせてから片側が無い分を 0 として扱う。
+</p>
+<p>
+差異の符号は科目の性質で意味が変わる。
+<b>収益は実績が多いほど良く、費用は少ないほど良い</b>ので、
+「望ましい方向か」を判定したうえで、
+望ましくない方向に予算の 10% を超えてずれた行だけ色を変える。
+予算のない科目で実績が出ることはあるため、その行は差異として見せるが警告の対象にしない。
+</p>
+<table>
+<tr><th style="width:150px">値</th><th>求め方</th></tr>
+<tr><td>差異</td><td>実績 − 予算</td></tr>
+<tr><td>達成率</td><td>実績 ÷ 予算 × 100 (予算が 0 なら 0)</td></tr>
+<tr><td>評価</td><td>収益は差異 ≧ 0、費用は差異 ≦ 0 なら「良」</td></tr>
+</table>
+
+<h3>35-3. 限界利益と損益分岐点</h3>
+<p>
+費用を<b>変動費</b> (売上に比例して動く) と<b>固定費</b> (売上と関係なく発生する) に分ける。
+区分は勘定科目マスタの <code>CostBehavior</code> に持たせてあり、マスタ保守で変更できる。
+</p>
+<pre>
+  売上高 − 変動費 = 限界利益
+  限界利益 − 固定費 = 営業利益
+
+  損益分岐点売上高 = 固定費 ÷ 限界利益率
+  安全余裕率 = (売上高 − 損益分岐点売上高) ÷ 売上高
+</pre>
+<p>
+限界利益が出ていない (売上より変動費が多い) ときは損益分岐点を求められないため、
+画面には「−」を表示する。
+変動費にも固定費にも区分していない費用は<b>営業利益からは引くが限界利益には含めない</b>。
+未区分の費用があるときは画面に注意を出し、どの科目が未区分かを一覧で確かめられるようにしている。
+</p>
+
+<h3>35-4. 月次の推移</h3>
+<p>
+年度 12 か月分の収益・費用と、その月の予算を返す。グラフの元データになる。
+月ごとの合計は年度累計と必ず一致する (DB 整合性テストで検証している)。
+</p>
+
+<!-- ============================================================ -->
+<h2 id="s36">36. グラフ表示</h2>
+
+<p>
+外部のグラフライブラリを足さずに済むよう、<code>ChartPanel</code> を GDI+ で自前描画している。
+配布物を増やさないこと、および描画の癖を自分たちで説明できることを優先した。
+</p>
+
+<h3>36-1. 扱う種類</h3>
+<table>
+<tr><th style="width:150px">種類</th><th>使いどころ</th></tr>
+<tr><td>縦棒 (Bar)</td><td>月次の推移。系列が複数あれば横に並べる</td></tr>
+<tr><td>折れ線 (Line)</td><td>利益の推移。棒グラフに 1 本だけ重ねることもできる</td></tr>
+<tr><td>横棒 (HorizontalBar)</td><td>部門別の比較。項目名が長くても読める。マイナスは赤で描く</td></tr>
+<tr><td>円 (Pie)</td><td>費用の構成比。内訳は円の右側に並べる (細い区画に文字を入れると潰れるため)</td></tr>
+</table>
+
+<h3>36-2. 目盛りの決め方</h3>
+<p>
+金額は桁が大きいので、縦軸の単位を<b>千・百万・億</b>から自動で選ぶ。
+上下限には 0 を必ず含め、1 割の余白を取る。
+マイナスがあるときは 0 の線を濃く描き、赤字が下へ抜けることを見せる。
+横棒の値のラベルは、棒ごとに桁が大きく違うことがあるため<b>1 本ずつ桁に合った単位</b>で書く。
+</p>
+
+<h3>36-3. 経営ダッシュボード</h3>
+<p>
+数字そのものは予実対比と管理会計の画面にあるので、
+ダッシュボードは「ひと目で傾向が分かる」ことに寄せ、4 つのグラフを並べている。
+</p>
+<ul>
+  <li>月次の収益と費用 (棒) + 収益の予算 (折れ線)</li>
+  <li>費用の内訳 (円。上位 8 科目とその他)</li>
+  <li>月次の利益の推移 (折れ線。実績と予算)</li>
+  <li>部門別の売上高 (横棒)</li>
+</ul>
+
+<!-- ============================================================ -->
+<h2 id="s37">37. 分析用データのコピー</h2>
+
+<p>
+集計を業務用のデータベースで回すと、日々の入力と取り合いになる。
+そこで、分析に要るテーブルとビューを<b>別のインスタンス</b>
+(または同じインスタンスの別のデータベース) へ写してから集計できるようにする。
+</p>
+
+<pre>
+  業務用 DB                        分析用 DB (別インスタンス可)
+    v_journal_line_ext  ──┐
+    m_account            ──┤
+    m_department         ──┼─ SqlBulkCopy ─→  同名のテーブルとして作り直す
+    t_budget / _line     ──┤
+    v_sales_profit       ──┤
+    v_project_cost       ──┘
+                              ↓
+                         t_bi_snapshot        いつ・どこへ・何行写したか
+                         t_bi_snapshot_table  対象ごとの行数・所要・エラー
+</pre>
+
+<h3>37-1. 設定</h3>
+<table>
+<tr><th style="width:230px">設定キー</th><th>内容</th></tr>
+<tr><td><code>BI_TARGET_SERVER</code></td><td>コピー先のサーバー。別インスタンスにするときはここを変える</td></tr>
+<tr><td><code>BI_TARGET_DATABASE</code></td><td>コピー先のデータベース。無ければ作成する</td></tr>
+<tr><td><code>BI_TARGET_AUTH</code></td><td><code>INTEGRATED</code> = Windows 認証 / <code>SQL</code> = SQL Server 認証</td></tr>
+<tr><td><code>BI_TARGET_USER</code> / <code>BI_TARGET_PASSWORD</code></td><td>SQL Server 認証のときだけ使う</td></tr>
+<tr><td><code>BI_TARGET_TABLES</code></td><td>コピーする対象 (カンマ区切り)。テーブルでもビューでもよい</td></tr>
+</table>
+
+<h3>37-2. コピーの仕方</h3>
+<p>
+コピー先のテーブルは<b>毎回削除して作り直す</b>。
+業務側で列が増えても写した先に古い形が残らず、差分を追う仕組みも要らなくなる。
+コピー先は「作り直してよい」前提で扱い、書き戻しは一切しない。
+</p>
+<p>
+列の型は、読み込んだ内容から決める (文字列は長さに応じて <code>NVARCHAR</code>、
+金額は <code>DECIMAL(18,4)</code>、日付は <code>DATETIME2(0)</code> など)。
+索引や制約は作らない。分析用の読み取り専用の置き場と割り切っている。
+</p>
+<p>
+1 つの対象で失敗しても残りは続け、何が落ちたかを対象ごとの記録に残す。
+年度を指定すると、<code>FiscalYear</code> 列を持つ対象だけその年度に絞る。
+</p>
+
+<h3>37-3. 安全のための決まり</h3>
+<ul>
+  <li>コピー先が業務用のデータベースと同じ場所なら、実行する前に止める</li>
+  <li>対象名に使えるのは英数字とアンダースコアだけ。SQL を組み立てる前に弾く</li>
+  <li>対象が業務側に実在するか (テーブルまたはビューか) を確かめてから読む</li>
+  <li>実行できるのは<b>経理・システム管理者</b>だけ</li>
+</ul>
+
+<h3>37-4. データ構造</h3>
+<table>
+<tr><th style="width:230px">テーブル</th><th>内容</th></tr>
+<tr><td><code>t_bi_snapshot</code></td><td>コピーの実行記録。コピー先・対象年度・件数・行数・結果</td></tr>
+<tr><td><code>t_bi_snapshot_table</code></td><td>対象ごとの行数・所要時間・エラー</td></tr>
+</table>
+
+<!-- ============================================================ -->
+<h2 id="s38">38. BI の画面</h2>
+<table>
+<tr><th style="width:180px">画面</th><th>できること</th><th style="width:220px">表示するロール</th></tr>
+<tr><td>予算入力</td><td>年度・部門ごとの予算の登録・編集、年額の均等割り、複製、確定と解除、CSV 出力</td><td>部門長・経理・役員・管理者</td></tr>
+<tr><td>予実対比</td><td>予算と実績の対比 (部門別・科目別・期間指定)、要注意行の抽出、月次の推移グラフ、CSV 出力</td><td>部門長・経理・役員・管理者</td></tr>
+<tr><td>管理会計</td><td>部門別の限界利益・営業利益・損益分岐点・安全余裕率、費用の区分の確認、CSV 出力</td><td>部門長・経理・役員・管理者</td></tr>
+<tr><td>経営ダッシュボード</td><td>売上・利益の KPI と 4 つのグラフ</td><td>部門長・経理・役員・管理者</td></tr>
+<tr><td>分析用データのコピー</td><td>接続の確認、コピーの実行、実行履歴と対象ごとの結果、CSV 出力</td><td>経理・管理者</td></tr>
+</table>
+
+<h2 id="s39">39. 制約事項</h2>
+
+<h3>39-1. 現時点で実装していない機能</h3>
+<table>
+<tr><th style="width:230px">項目</th><th>補足</th></tr>
+<tr><td>固定資産管理・減価償却の自動計算</td><td>決算整理仕訳として手入力する運用を想定。</td></tr>
+<tr><td>キャッシュ・フロー計算書、株主資本等変動計算書</td><td>損益計算書・貸借対照表のみ実装。</td></tr>
+<tr><td>電子帳簿保存法の要件対応</td><td>証憑は SHA-256 の記録とフォルダのロックで改ざん抑止を図っているが、タイムスタンプ付与・検索要件・訂正削除履歴の各要件を満たすかは未検証。</td></tr>
+<tr><td>承認ルート・申請種別の画面からの編集</td><td>マスタ保守では参照のみ。変更は <code>m_approval_rule</code> / <code>m_request_type</code> / <code>m_request_field</code> を直接更新する。</td></tr>
+<tr><td>汎用申請から仕訳への直接連携</td><td>申請の承認そのものでは仕訳を作らない。支出の計上は、発注の検収 (19 章)・経費精算・仕訳入力のいずれかで行う。</td></tr>
+<tr><td>分割検収・数量の一部検収</td><td>発注は一括で検収する。分納する場合は発注を分けて登録する。</td></tr>
+<tr><td>発注書の帳票出力 (PDF)</td><td>一覧の CSV 出力のみ。取引先へ送る注文書は別途作成し、証憑として添付する運用を想定。</td></tr>
+<tr><td>仕入請求書と発注の照合 (3way マッチ)</td><td>検収で債務を作るところまで。仕入先からの請求書金額との突合は行わない。</td></tr>
+<tr><td>請求書の帳票出力 (PDF)</td><td>一覧の CSV 出力のみ。得意先へ送る請求書は別途作成し、証憑として添付する運用を想定。</td></tr>
+<tr><td>締め請求 (取引ごとの自動集計)</td><td>請求書の明細は手入力または複製で作る。売上取引から締め日単位で自動生成する機能はない。</td></tr>
+<tr><td>入金消込の自動照合 (入金データの取込)</td><td>入金は手入力。全銀入金明細 (入出金明細ファイル) の取込・自動消込は行わない。</td></tr>
+<tr><td>仮受金の充当替え</td><td>過入金は仮受金に残る。後日の請求書への振替は仕訳入力で行う。</td></tr>
+<tr><td>貸倒引当金・売掛金年齢表</td><td>未回収の一覧と期日超過の表示まで。年齢別集計や引当の計算は行わない。</td></tr>
+<tr><td>EDI の送信 (OUTBOUND)</td><td>方向として枠は用意しているが未実装。発注書の送信は CSV 出力と証憑添付で代替する。</td></tr>
+<tr><td>EDI の FTP / SFTP / HTTPS 取得</td><td>取得方法として選べるが未実装。設定は保存でき、実行時に理由を示して止まる。共有フォルダ経由で運用する。</td></tr>
+<tr><td>EDI の全銀 EDI (ZEDI) / 標準 EDI 形式</td><td>汎用の CSV・固定長のみ。業界標準のメッセージ形式は扱わない。</td></tr>
+<tr><td>EDI の取込結果の自動差戻し</td><td>エラー行はログに残るだけで、送信元へ自動で返す仕組みはない。</td></tr>
+<tr><td>申告データの電子提出 (e-Tax / eLTAX)</td><td>申告書の内容を組み立てて保管するところまで。提出は画面・CSV を見ながら別途行う。</td></tr>
+<tr><td>消費税の個別対応方式</td><td>課税売上割合が 95% 未満のときは一括比例配分方式で按分する。用途区分 (課税売上対応・共通対応) の管理は行わない。</td></tr>
+<tr><td>消費税の中間申告・還付申告</td><td>確定申告の 1 年分のみ。中間納付額の控除や還付の様式は扱わない。</td></tr>
+<tr><td>法人税の別表一・別表五</td><td>別表四と税額計算のみ。他の別表、地方税 (法人住民税・事業税) の申告書は作らない。</td></tr>
+<tr><td>繰越欠損金の自動繰越</td><td>別表四の減算項目として手入力する。過年度からの残高管理は行わない。</td></tr>
+<tr><td>税効果会計</td><td>会計と税務の差異は別表四に入力するのみ。繰延税金資産・負債の計算は行わない。</td></tr>
+<tr><td>在庫管理</td><td>商品マスタは持つが在庫数は管理しない。受注のつど発注する取り寄せ型の運用を想定。</td></tr>
+<tr><td>受注残・納品書</td><td>受注は販売見積の状態として持つだけ。受注残の管理や納品書の発行は行わない。</td></tr>
+<tr><td>売価の自動計算 (掛率・値引きルール)</td><td>売価は商品マスタの標準売価か手入力。原価×掛率や得意先別単価の自動適用は行わない。</td></tr>
+<tr><td>得意先別・商品別の単価マスタ</td><td>取引先ごとの売価表は持たない。過去の見積を複製して使う運用を想定。</td></tr>
+<tr><td>販売見積の帳票出力 (PDF)</td><td>一覧の CSV 出力のみ。得意先へ出す見積書は別途作成し、証憑として添付する運用を想定。</td></tr>
+<tr><td>分割請求・分割納品</td><td>受注した見積からは請求書を作れるが、数量を分けた複数回の請求は手作業で調整する。</td></tr>
+<tr><td>発注書の FAX 送信 (実送信)</td><td>送信履歴のテーブル (<code>t_fax_log</code>) は用意しているが、送信そのものは未実装。複合機や FAX ゲートウェイの監視フォルダへ出力する運用を想定。</td></tr>
+<tr><td>工事の出来高請求の自動作成</td><td>出来高査定の金額から請求書を自動生成する機能はない。請求業務で手入力する。</td></tr>
+<tr><td>未成工事受入金 (前受金) の自動処理</td><td>科目は用意しているが、入金時の充当は仕訳入力で行う。</td></tr>
+<tr><td>JV の会計処理 (取込方式・持分法)</td><td>出資比率の記録と自社取り分の按分表示まで。構成員間の精算仕訳は作らない。</td></tr>
+<tr><td>工事の原価要素別の実績集計</td><td>実際原価は工事単位で集計する。材料費・労務費・外注費・経費の区分別実績は、勘定科目か摘要で読み取る運用。</td></tr>
+<tr><td>製造の工程別仕掛品の科目分け</td><td>仕掛品はロット単位で集計し、勘定科目としては 1 つ (仕掛品) にまとめる。</td></tr>
+<tr><td>ロットの分割・統合、追番管理</td><td>1 ロット 1 製品で完結する。分割や親子ロットは扱わない。</td></tr>
+<tr><td>製造の外注加工 (支給・戻り)</td><td>工程は自社作業を前提とする。外注は発注 (購買) として処理する。</td></tr>
+<tr><td>在庫の倉庫・ロケーション管理</td><td>商品と状態の組で 1 つの在庫として持つ。倉庫別の在庫は扱わない。</td></tr>
+<tr><td>在庫の評価方法の選択 (先入先出・総平均)</td><td>移動平均のみ。</td></tr>
+<tr><td>掲示板の添付ファイル</td><td>本文はテキストのみ。資料は証憑管理に登録してパスを本文に書く運用を想定。</td></tr>
+<tr><td>掲示板のコメント・返信</td><td>一方向の掲示のみ。やり取りが要るものは作業依頼を使う。</td></tr>
+<tr><td>掲示・作業依頼のメール/プッシュ通知</td><td>画面を開いたときに未読・担当分が分かる形。外部への通知は行わない。</td></tr>
+<tr><td>作業依頼のガントチャート・工数集計表</td><td>一覧と担当者ごとの未完了件数まで。工程表の描画は行わない。</td></tr>
+<tr><td>作業依頼の繰り返し登録 (定期作業)</td><td>毎月の定型作業は複製して作る。自動生成は行わない。</td></tr>
+<tr><td>作業依頼と工数入力 (工事) の連動</td><td>作業時間は作業依頼の中だけで集計する。工事の労務費には振り替えない。</td></tr>
+<tr><td>源泉徴収税額表 (月額表・甲乙欄) による所得税の計算</td><td>年間の税額を求めて 12 で割る近似で計算する (31-3)。年末調整で精算される前提で、税額表とは 1 円単位では一致しない。乙欄 (扶養控除等申告書の未提出) の区分も持たない。</td></tr>
+<tr><td>年末調整</td><td>源泉徴収票は毎月の徴収額を足し上げるだけ。生命保険料控除・地震保険料控除・住宅借入金等特別控除・配偶者特別控除の入力と過不足の精算は行わない。</td></tr>
+<tr><td>賞与の計算</td><td>月額の給与のみ。賞与の支給と、賞与にかかる社会保険料 (標準賞与額) は扱わない。</td></tr>
+<tr><td>退職金の計算・退職所得の源泉徴収票</td><td>扱わない。</td></tr>
+<tr><td>算定基礎届・月額変更届 (随時改定)</td><td>標準報酬月額はその月の報酬から毎回引き直す。4〜6 月の平均による定時決定や、2 等級差による随時改定の判定は行わない。</td></tr>
+<tr><td>住民税の自治体別税率・特別徴収税額通知の取込</td><td>住民税は社員マスタに月額を手入力する。通知データの取込や自治体ごとの計算は行わない。</td></tr>
+<tr><td>社会保険料率の都道府県別・年度別の管理</td><td>料率はシステム設定の 1 組だけ。都道府県ごと・年度ごとの使い分けはしない。改定時は設定を書き換える。</td></tr>
+<tr><td>子ども・子育て拠出金、労災保険料</td><td>会社負担のみの保険料は給与仕訳に含めない。法定福利費として別途仕訳入力する。</td></tr>
+<tr><td>雇用保険料の事業主負担分</td><td>給与仕訳の会社負担は健康保険・厚生年金の折半分のみ。事業主負担の雇用保険料は仕訳入力で計上する。</td></tr>
+<tr><td>勤怠管理 (打刻・残業申請)</td><td>勤務日数と時間外時間は給与計算の画面で手入力する。打刻データの取込や残業の事前申請は扱わない。</td></tr>
+<tr><td>有給休暇の付与・残日数管理</td><td>休暇は汎用申請として出すところまで。日数の付与と残数の管理は行わない。</td></tr>
+<tr><td>給与振込の全銀データ作成</td><td>差引支給額は未払金として計上するところまで。振込データは支払管理で作る。</td></tr>
+<tr><td>マイナンバーの保持</td><td>取り扱いに別の管理体制が要るため保持しない。源泉徴収票の提出用データも作らない。</td></tr>
+<tr><td>給与明細の本人への配付</td><td>画面表示と印刷のみ。社員本人が自分の明細を見る画面や、電子配付は行わない。</td></tr>
+<tr><td>人員手配のガントチャート</td><td>一覧と社員ごとの状況まで。工程表の描画は行わない。</td></tr>
+<tr><td>人員手配の予定と実績の照合</td><td>予定工数だけを持つ。工数入力 (工事) や工程実績 (製造) との突合は行わない。</td></tr>
+<tr><td>人員手配の資格・技能による割当支援</td><td>資格は社員の固定手当として持つだけ。必要な資格を持つ人を絞り込む機能はない。</td></tr>
+<tr><td>協力会社・外注要員の手配</td><td>手配できるのは社員マスタに登録した人だけ。外注は発注 (購買) として処理する。</td></tr>
+<tr><td>予算の承認ワークフロー</td><td>予算は「編集中 → 確定」の 2 段階のみ。部門から上げて承認するといった多段階の手続きは持たない。</td></tr>
+<tr><td>予算の期中改定 (第2次予算)</td><td>版として複数の予算を持たない。組み替えるときは確定を解除して直接書き換える (理由は監査ログに残る)。</td></tr>
+<tr><td>四半期予算・週次予算</td><td>予算の単位は年度 × 部門 × 勘定科目 × 月に固定。他の粒度は扱わない。</td></tr>
+<tr><td>取引先別・商品別・工事別の予算</td><td>予算の切り口は部門と勘定科目のみ。工事の予算は実行予算 (26 章) が別に持つ。</td></tr>
+<tr><td>予算の配賦 (共通費の部門への振り分け)</td><td>全社共通の予算は <code>*</code> 部門のまま残す。部門別の採算にも配賦しない。工事への配賦は 26 章で行う。</td></tr>
+<tr><td>準変動費の按分</td><td>費用の性質は変動費・固定費の 2 択。水道光熱費のように両方の性質を持つ費用も、実態に近いほうへ寄せる。</td></tr>
+<tr><td>製品別・セグメント別の限界利益</td><td>限界利益は部門単位で求める。製品ごとの採算は物販の粗利管理 (24 章) で見る。</td></tr>
+<tr><td>資金繰り表・キャッシュフローの予測</td><td>予算は損益のみ。入出金の予定に基づく資金繰りは扱わない。</td></tr>
+<tr><td>グラフの印刷・画像出力</td><td>画面表示のみ。数字は CSV で出せるので、資料化は表計算ソフト側で行う想定。</td></tr>
+<tr><td>グラフの拡大・値のツールチップ</td><td>静的な描画のみ。ドリルダウンや対話的な操作は行わない。</td></tr>
+<tr><td>分析用データの差分コピー</td><td>対象ごとに全件を写して作り直す。更新分だけを送る仕組みは持たない。件数が増えたときは年度で絞る。</td></tr>
+<tr><td>分析用データの索引・制約の作成</td><td>コピー先は読み取り専用の置き場と割り切り、索引も制約も作らない。必要なら分析側で作成する。</td></tr>
+<tr><td>分析用データのスケジュール実行</td><td>画面からの手動実行のみ。EDI のようなタスク スケジューラ連携は用意していない。</td></tr>
+<tr><td>BI ツール (Power BI など) への直接接続</td><td>コピー先のデータベースへは各ツールから接続できるが、データセットやレポートの定義は本システムの範囲外。</td></tr>
+<tr><td>メール通知・代理承認</td><td>承認待ちはダッシュボードと承認待ち画面で確認する運用。</td></tr>
+<tr><td>多通貨・外貨建取引</td><td>日本円のみ。</td></tr>
+</table>
+
+<h3>39-2. 運用上の注意</h3>
+<ul>
+  <li>初期パスワードは全アカウント共通のため、本番運用前に必ず変更してください</li>
+  <li>会計期間マスタは 2 年度分のみ初期投入しています。決算確定時に次年度が自動作成されます</li>
+  <li>全銀データの依頼人コード・仕向銀行はサンプル値です。マスタ保守 → システム設定で自社の値に変更してください</li>
+  <li>データベースのバックアップ運用は本システムの範囲外です。SQL Server 側で設定してください</li>
+  <li>証憑フォルダのロックは Windows の ACL を変更します。ネットワーク共有上のフォルダでは、共有側の権限設定が優先される場合があります</li>
+  <li>機能表示設定は導線の制御です。操作の可否はロールで決まるため、権限そのものを変えたい場合は利用者のロールを変更してください</li>
+  <li>発注・請求の単価は税込で入力します。相手先の書類が税抜表示の場合は、税込に換算して入力してください</li>
+  <li>入金の「振込手数料」は当社が負担する (先方が差し引いた) 場合にだけ入力します。先方負担なら 0 のままにしてください</li>
+  <li>EDI の固定長は<b>文字数</b>で切り出します。Shift_JIS のバイト数で桁を数えている相手先の場合は、全角文字の扱いを事前に確認してください</li>
+  <li>EDI をタスク スケジューラで動かす場合、実行するアカウントから取得元フォルダと SQL Server にアクセスできる必要があります</li>
+  <li>SMTP のパスワードは設定ファイルに平文で保存されます。可能なら認証なしの社内リレーを使ってください</li>
+  <li>Entra ID サインインを使う場合も、緊急時に備えて管理者アカウントのパスワードは有効なままにしておくことを推奨します</li>
+</ul>
+
+<footer>
+ワークフロー型基幹システム 設計書 ／ C# (WinForms) + Microsoft SQL Server
+</footer>
+</main>
+</div>
+</body>
+</html>
