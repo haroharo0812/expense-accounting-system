@@ -68,5 +68,8 @@ export/
 # 接続先・Entra の設定 (実行時に作られる)
 appsettings.json
 
-# 納品用にまとめた ZIP と展開先 (docs と dist から作り直せる。1 本 60MB 超)
-package/
+# 納品用にまとめた ZIP と展開先。
+# 展開先と旧版は docs と dist から作り直せるので記録しない。
+# いま配っている版だけは、渡したものと同じ中身を残すために記録する。
+package/*
+!package/ワークフロー型基幹システム_v2.4_一式.zip
