@@ -1,0 +1,44 @@
+@model ExpenseAccounting.Web.Pages.Procurement.EdiFieldRow
+@using ExpenseAccounting.Web.Pages.Procurement
+@{
+    var k = Model.Key;
+    var f = Model.Field;
+    string N(string field) => $"Fields[{k}].{field}";
+}
+<tr data-key="@k">
+    <td>
+        <input type="hidden" name="Fields.Index" value="@k" />
+        <input name="@N("Name")" value="@f.Name" maxlength="100" />
+    </td>
+    <td>
+        <select name="@N("Target")" class="target">
+            <option value=""></option>
+            @foreach (var (field, name, _) in EdiCodes.Target.For(Model.Page.DataType))
+            {
+                <option value="@field" title="@name" selected="@(field == f.Target)">@field</option>
+            }
+        </select>
+    </td>
+    <td class="col-csv"><input name="@N("Col")" value="@f.Col" class="number col" /></td>
+    <td class="col-fixed"><input name="@N("Start")" value="@f.Start" class="number" /></td>
+    <td class="col-fixed"><input name="@N("Len")" value="@f.Len" class="number" /></td>
+    <td>
+        <select name="@N("Type")">
+            @foreach (var t in EdiInterfaceEditModel.FieldTypes)
+            {
+                <option value="@t" selected="@(t == (f.Type ?? EdiCodes.TypeString))">@t</option>
+            }
+        </select>
+    </td>
+    <td><input name="@N("Format")" value="@f.Format" maxlength="50" /></td>
+    <td style="text-align:center">
+        <input type="checkbox" name="@N("Required")" value="true" @(f.Required ? "checked" : "") />
+        <input type="hidden" name="@N("Required")" value="false" />
+    </td>
+    <td><input name="@N("Default")" value="@f.Default" maxlength="100" /></td>
+    <td class="nowrap">
+        <button type="button" class="btn small" data-field="up" title="上へ">↑</button>
+        <button type="button" class="btn small" data-field="down" title="下へ">↓</button>
+        <button type="button" class="btn small" data-field="delete">項目を削除</button>
+    </td>
+</tr>

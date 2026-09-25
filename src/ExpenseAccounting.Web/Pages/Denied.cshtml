@@ -1,0 +1,11 @@
+@page
+@model DeniedModel
+@{
+    ViewData["Title"] = "表示できません";
+}
+<div class="page-header"><h1>この画面は表示できません</h1></div>
+<div class="card">
+    <p>この機能は、あなたのロールまたは表示設定では使えないようになっています。</p>
+    <p class="hint">機能の表示はシステム管理者が「マスタ保守」の機能表示設定で変更できます。</p>
+    <a class="btn" href="/Dashboard">ダッシュボードへ</a>
+</div>

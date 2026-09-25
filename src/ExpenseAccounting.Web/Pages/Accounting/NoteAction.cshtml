@@ -1,0 +1,97 @@
+@page
+@model ExpenseAccounting.Web.Pages.Accounting.NoteActionModel
+@{
+    ViewData["Title"] = Model.Title;
+    ViewData["Feature"] = Codes.Features.FinNote;
+    var n = Model.N;
+}
+<div class="page-header">
+    <h1>@Model.Title</h1>
+    <p>証書に対する操作を行います。やることに必要な項目だけを入力してください。</p>
+</div>
+
+@if (n is not null)
+{
+    <div class="card">
+        <div class="bold text-primary">@n.NoteNo　@(n.KindName)@(n.InstrumentName)　@n.PartnerName　@n.Amount.ToString("N0") 円　期日 @n.DueDate.ToString("yyyy-MM-dd")</div>
+    </div>
+
+    <form method="post" id="action-form">
+        <input type="hidden" asp-for="Id" />
+        <input type="hidden" asp-for="Mode" />
+        <input type="hidden" asp-for="ReturnUrl" />
+
+        <div class="card">
+            <h2>入力</h2>
+            <div class="form-grid">
+                <label asp-for="EventDate">日付</label>
+                <input asp-for="EventDate" type="date" class="w-m" />
+
+                @if (Model.NeedBank)
+                {
+                    <label asp-for="BankAccount">入出金の口座</label>
+                    <select asp-for="BankAccount" class="w-l">
+                        @foreach (var a in Model.BankAccounts) { <option value="@a.AccountCode">@a.AccountCode @a.AccountName</option> }
+                    </select>
+                }
+
+                @if (Model.NeedFee)
+                {
+                    <label asp-for="Fee">@(Model.Mode == ExpenseAccounting.Web.Pages.Accounting.NoteActionModel.ActionMode.Discount ? "割引料" : "手数料")</label>
+                    <input asp-for="Fee" type="text" class="money w-m" value="@(Model.Fee == 0 ? "0" : Model.Fee.ToString("0"))" />
+                }
+
+                @if (Model.NeedCounter)
+                {
+                    <label asp-for="Counter">@(Model.Mode == ExpenseAccounting.Web.Pages.Accounting.NoteActionModel.ActionMode.Endorse ? "裏書の相手先" : "譲渡先")</label>
+                    <select asp-for="Counter" class="w-l" id="counter">
+                        @foreach (var p in Model.Partners) { <option value="@p.PartnerCode">@p.PartnerCode @p.PartnerName</option> }
+                    </select>
+                }
+
+                @if (Model.NeedPayable)
+                {
+                    <label asp-for="PayableId">消し込む債務</label>
+                    <select asp-for="PayableId" class="w-xl">
+                        <option value="0">消し込まない</option>
+                        @foreach (var p in Model.Payables) { <option value="@p.TargetId">@p.TargetNo @p.DueDate.ToString("yyyy-MM-dd") @p.Outstanding.ToString("N0")円</option> }
+                    </select>
+                }
+
+                @if (Model.NeedNewDue)
+                {
+                    <label asp-for="NewDueDate">新しい期日</label>
+                    <input asp-for="NewDueDate" type="date" class="w-m" />
+                }
+
+                <label asp-for="Remarks">備考</label>
+                <input asp-for="Remarks" class="w-xl" />
+            </div>
+        </div>
+
+        <div class="toolbar">
+            <span class="spacer"></span>
+            <button type="submit" class="btn primary">実行</button>
+            <a class="btn" href="@Model.Back">やめる</a>
+        </div>
+    </form>
+}
+
+@section Scripts {
+<script>
+(function () {
+    /* 裏書の相手先を変えたら、消し込む債務を読み直す */
+    var counter = document.getElementById('counter');
+    var form = document.getElementById('action-form');
+    if (!counter || !form || '@Model.NeedPayable' !== 'True') return;
+    counter.addEventListener('change', function () {
+        var btn = document.createElement('button');
+        btn.type = 'submit';
+        btn.formAction = '?handler=Reload';
+        btn.hidden = true;
+        form.appendChild(btn);
+        if (form.requestSubmit) form.requestSubmit(btn); else { form.action = '?handler=Reload'; form.submit(); }
+    });
+})();
+</script>
+}

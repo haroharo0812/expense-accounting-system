@@ -1,0 +1,25 @@
+@page
+@model ExpenseAccounting.Web.Pages.Sales.EbFormatModel
+@{
+    ViewData["Title"] = "EB データ形式設定";
+    var back = Uri.EscapeDataString(Model.CurrentUrl);
+}
+<div class="page-header">
+    <h1>EB データ形式設定</h1>
+    <p>銀行ごとのファイルの並び (固定長の位置・CSV の列) と、日付や入払区分の読み方を決めます。ここで決めた形で、EB 入金取込がファイルを読みます。</p>
+</div>
+
+<div class="card">
+    <partial name="_Grid" model="Model.Grid" />
+</div>
+
+<form method="post" class="toolbar">
+    <a class="btn primary" href="/Sales/EbFormatEdit?returnUrl=@back">新規作成</a>
+    <a class="btn" data-grid="grid" data-need-select="形式を選んでください。" data-nav="/Sales/EbFormatEdit?code={id}&returnUrl=@back">編集</a>
+    <a class="btn" data-grid="grid" data-need-select="形式を選んでください。" data-nav="/Sales/EbFormatEdit?copyFrom={id}&returnUrl=@back">複製</a>
+    <button class="btn" asp-page-handler="Delete" data-grid="grid" data-need-select="形式を選んでください。"
+            data-confirm="{label} を削除します。よろしいですか?">削除</button>
+    <span class="spacer"></span>
+    <span class="summary">@Model.Summary</span>
+</form>
+<p class="hint">行をダブルクリックすると編集を開きます。</p>

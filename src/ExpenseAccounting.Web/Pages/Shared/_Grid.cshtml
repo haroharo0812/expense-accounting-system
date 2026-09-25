@@ -1,0 +1,62 @@
+@model GridModel
+@*
+    一覧表。WinForms 版の DataGridView に当たる。
+    ・行をクリックすると選択 (name="id" のラジオ)。同じ form の中のボタンがその値を送る
+    ・行をダブルクリックすると Href へ
+    ・列見出しをクリックすると並べ替え (画面の中だけ)
+*@
+<div class="grid-wrap" @(Model.MaxHeight > 0 ? Html.Raw($"style=\"max-height:{Model.MaxHeight}px\"") : null)>
+    <table class="grid" id="@Model.Id" data-select-name="@Model.SelectName">
+        <thead>
+            <tr>
+                @if (Model.Selectable)
+                {
+                    <th class="sel"></th>
+                }
+                @foreach (var c in Model.Columns)
+                {
+                    <th style="min-width:@(c.Width)px" class="@(c.RightAlign ? "num" : "")" data-col="@c.Name">@c.Header</th>
+                }
+            </tr>
+        </thead>
+        <tbody>
+            @if (Model.Rows.Count == 0)
+            {
+                <tr class="empty"><td colspan="@(Model.Columns.Count + (Model.Selectable ? 1 : 0))">@Model.EmptyText</td></tr>
+            }
+            @foreach (var r in Model.Rows)
+            {
+                var selected = Model.SelectedKey is not null && r.Key == Model.SelectedKey;
+                <tr class="@r.RowClass @(selected ? "selected" : "")" data-key="@r.Key" data-label="@r.Label" data-href="@r.Href">
+                    @if (Model.Selectable)
+                    {
+                        <td class="sel">
+                            @if (r.Key is not null)
+                            {
+                                <input type="radio" name="@Model.SelectName" value="@r.Key" form="" aria-label="選択" @(selected ? "checked" : "") />
+                            }
+                        </td>
+                    }
+                    @for (var i = 0; i < Model.Columns.Count; i++)
+                    {
+                        var c = Model.Columns[i];
+                        var v = i < r.Values.Length ? r.Values[i] : null;
+                        r.CellClass.TryGetValue(c.Name, out var css);
+                        <td class="@(c.RightAlign ? "num" : "") @css" data-sort="@SortKey(v)">@GridModel.Format(c, v)</td>
+                    }
+                </tr>
+            }
+        </tbody>
+    </table>
+</div>
+@functions {
+    private static string SortKey(object? v) => v switch
+    {
+        null => "",
+        decimal d => d.ToString("0000000000000000.####;-000000000000000.####", System.Globalization.CultureInfo.InvariantCulture),
+        int i => ((decimal)i).ToString("0000000000000000;-000000000000000", System.Globalization.CultureInfo.InvariantCulture),
+        long l => ((decimal)l).ToString("0000000000000000;-000000000000000", System.Globalization.CultureInfo.InvariantCulture),
+        DateTime t => t.ToString("yyyyMMddHHmmss"),
+        _ => v.ToString() ?? "",
+    };
+}

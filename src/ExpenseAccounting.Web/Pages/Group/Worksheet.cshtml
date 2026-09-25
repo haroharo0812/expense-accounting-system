@@ -1,0 +1,44 @@
+@page
+@model ExpenseAccounting.Web.Pages.Group.WorksheetModel
+@{
+    ViewData["Title"] = "連結精算表";
+}
+<div class="page-header">
+    <h1>連結精算表</h1>
+    <p>個別の合算 → 消去仕訳 → 連結 の順に並べます。会社ごとの残高も一緒に出します。</p>
+</div>
+
+<form method="get" class="filter">
+    <label>連結
+        <select asp-for="Package" class="w-xl" data-autosubmit>
+            @foreach (var c in Model.Packages)
+            {
+                <option value="@c.ConsolidationId">@c.ConsolNo  @c.PeriodText  @c.Title</option>
+            }
+        </select>
+    </label>
+    <label>対象
+        <select asp-for="Statement" class="w-s" data-autosubmit>
+            @for (var i = 0; i < ExpenseAccounting.Web.Pages.Group.WorksheetModel.Statements.Length; i++)
+            {
+                <option value="@i">@ExpenseAccounting.Web.Pages.Group.WorksheetModel.Statements[i]</option>
+            }
+        </select>
+    </label>
+</form>
+
+<div class="card">
+    <h2>精算表</h2>
+    <partial name="_Grid" model="Model.Grid" />
+</div>
+
+<div class="card">
+    <h2>連結損益</h2>
+    <div class="pre @(Model.ProfitNegative ? "text-danger" : "")">@Model.ProfitText</div>
+</div>
+
+<div class="toolbar">
+    <a class="btn primary" href="@Model.CurrentUrl">再集計</a>
+    <a class="btn" href="@Model.HandlerUrl("Csv")">CSV出力</a>
+    <span class="summary" style="margin-left:12px">@Model.Summary</span>
+</div>

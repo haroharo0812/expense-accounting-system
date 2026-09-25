@@ -1,0 +1,31 @@
+@page
+@model ExpenseAccounting.Web.Pages.Reports.ExpenseSummaryModel
+@{
+    ViewData["Title"] = "経費集計";
+}
+<div class="page-header">
+    <h1>経費集計</h1>
+    <p>申請日を基準に、費目別・部門別の経費を集計します。下書き・却下・取下げの申請は含みません。</p>
+</div>
+
+<form method="get" class="filter">
+    <label>申請日 <input asp-for="From" type="date" /> 〜 <input asp-for="To" type="date" /></label>
+    <button type="submit" class="btn primary">集計</button>
+    <a class="btn" href="@ExpenseAccounting.Web.Pages.Reports.ExpenseSummaryModel.ThisMonthUrl">今月</a>
+    <span class="bold" style="color:var(--primary-dark)">@Model.Summary</span>
+</form>
+
+<div class="split" style="grid-template-columns: minmax(0, 58fr) minmax(0, 42fr)">
+    <div class="card">
+        <h2>費目別</h2>
+        <partial name="_Grid" model="Model.ByCategory" />
+    </div>
+    <div class="card">
+        <h2>部門別</h2>
+        <partial name="_Grid" model="Model.ByDept" />
+    </div>
+</div>
+
+<div class="toolbar">
+    <a class="btn" href="@Model.HandlerUrl("Csv")">CSV出力 (費目別)</a>
+</div>

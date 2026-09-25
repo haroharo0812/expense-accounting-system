@@ -1,0 +1,322 @@
+@page
+@model ExpenseAccounting.Web.Pages.Construction.EstimateEditModel
+@{
+    ViewData["Title"] = Model.Id > 0 ? $"積算 - {Model.EstimateNo}" : "積算の新規作成";
+    ViewData["Feature"] = Codes.Features.ConstEstimate;
+}
+@section Head {
+<style>
+    #est-lines tr.level-1 td input.nm { font-weight: bold; }
+    #est-lines tr.level-2 td input.nm { padding-left: 16px; }
+    #est-lines tr.level-3 td input.nm { padding-left: 32px; }
+    table.pick { border-collapse: collapse; width: 100%; }
+    table.pick th { background: var(--primary-light); color: var(--primary-dark); padding: 5px 6px; text-align: left; white-space: nowrap; position: sticky; top: 0; }
+    table.pick td { padding: 4px 6px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+    table.pick tbody.list tr { cursor: pointer; }
+    table.pick tbody.list tr.selected { background: var(--primary-light); }
+    dialog.picker { width: 960px; max-width: 96vw; padding: 16px; }
+    dialog.picker .pick-wrap { max-height: 320px; overflow: auto; border: 1px solid var(--border); }
+</style>
+}
+<div class="page-header">
+    <h1>@(Model.Id > 0 ? $"積算 - {Model.EstimateNo}" : "積算の新規作成")</h1>
+    <p>内訳書を作って工事価格を求めます。明細は階層 (大科目 / 中科目 / 細目) を持ち、細目だけが金額を持ちます。</p>
+</div>
+
+<form method="post" id="est-form">
+    <input type="hidden" asp-for="Id" />
+    <input type="hidden" asp-for="ReturnUrl" />
+    <input type="hidden" asp-for="EstimateNo" />
+    <input type="hidden" asp-for="EstStatus" />
+    <input type="hidden" asp-for="TaxCode" />
+    <input type="hidden" asp-for="EstRemarks" />
+
+    <div class="card">
+        <div class="form-grid two">
+            <label asp-for="EstTitle" class="req">件名</label>
+            <input asp-for="EstTitle" class="w-xl" maxlength="200" />
+            <label asp-for="EstimateDate">積算日</label>
+            <input asp-for="EstimateDate" type="date" class="w-m" />
+
+            <label asp-for="PartnerCode">発注者</label>
+            <div><input asp-for="PartnerCode" list="dl-partner" data-picker id="partner" class="w-s" placeholder="発注者" /> <span data-picker-name-for="partner"></span></div>
+            <label asp-for="DeptCode" class="req">部門</label>
+            <div><input asp-for="DeptCode" list="dl-dept" data-picker id="dept" class="w-s" placeholder="部門" /> <span data-picker-name-for="dept"></span></div>
+
+            <label asp-for="ProjectCode">工事</label>
+            <div><input asp-for="ProjectCode" list="dl-project" data-picker id="project" class="w-s" placeholder="工事 (任意)" /> <span data-picker-name-for="project"></span></div>
+            <label asp-for="ConstTypeCode">工事種別</label>
+            <select asp-for="ConstTypeCode" class="w-l">
+                <option value="">(指定しない)</option>
+                @foreach (var t in Model.Types)
+                {
+                    <option value="@t.ConstTypeCode">@t.Display</option>
+                }
+            </select>
+
+            <label asp-for="SiteAddress">現場</label>
+            <input asp-for="SiteAddress" class="w-xl" style="grid-column: 2 / -1" maxlength="200" />
+        </div>
+        <div class="toolbar" style="margin-top:8px">
+            <label class="field-inline">共通仮設費% <input asp-for="CommonTempRate" type="number" min="0" max="100" step="0.01" class="w-xs rate" /></label>
+            <label class="field-inline">現場管理費% <input asp-for="SiteMgmtRate" type="number" min="0" max="100" step="0.01" class="w-xs rate" /></label>
+            <label class="field-inline">一般管理費% <input asp-for="GeneralAdminRate" type="number" min="0" max="100" step="0.01" class="w-xs rate" /></label>
+            <label class="field-inline">提出金額 <input asp-for="QuotedAmount" class="money w-m" id="quoted" /></label>
+        </div>
+        <p class="hint">提出金額は値引き後の税込金額です。0 のままなら値引きなしとして扱います。</p>
+    </div>
+
+    <div class="card">
+        <h2>内訳 (大科目 / 中科目 / 細目)</h2>
+        <div class="grid-wrap">
+            <table class="edit" id="est-lines">
+                <thead>
+                    <tr>
+                        <th style="width:90px">階層</th>
+                        <th style="width:260px">名称</th>
+                        <th style="width:180px">規格</th>
+                        <th style="width:100px">原価区分</th>
+                        <th style="width:60px">単位</th>
+                        <th style="width:90px">数量</th>
+                        <th style="width:110px">単価</th>
+                        <th style="width:130px">金額</th>
+                        <th>備考</th>
+                        <th style="width:80px"></th>
+                    </tr>
+                </thead>
+                <tbody id="est-rows">
+                    @for (var i = 0; i < Model.Lines.Count; i++)
+                    {
+                        @await Html.PartialAsync("_EstimateLine", ("k" + i, Model.Lines[i]))
+                    }
+                </tbody>
+            </table>
+        </div>
+        <template id="est-template">
+            @await Html.PartialAsync("_EstimateLine", ("__i__", new ExpenseAccounting.Web.Pages.Construction.EstimateEditModel.LineInput { Level = 3, CostType = Codes.CostMaterial }))
+        </template>
+        <div class="toolbar">
+            <button type="button" class="btn" data-add-row="est-template" data-target="est-rows">行を追加</button>
+            <button type="button" class="btn" id="open-price">単価マスタから</button>
+            <button type="button" class="btn" id="open-composite">複合単価から</button>
+        </div>
+        <div id="totals" class="flash info pre @(Model.TotalsBad ? "text-danger" : "")" style="margin:0">@Model.TotalsText</div>
+    </div>
+
+    <div class="toolbar">
+        <span class="spacer"></span>
+        <button type="submit" class="btn primary" asp-page-handler="Save">保存</button>
+        <a class="btn" href="@Model.Back">キャンセル</a>
+    </div>
+
+    @* 単価マスタ (WinForms 版 UnitPricePickerForm) *@
+    <dialog class="picker" id="price-dialog">
+        <h3>単価マスタ</h3>
+        <div class="toolbar">
+            <input asp-for="PriceKeyword" placeholder="名称・コード・規格" class="w-l" id="price-keyword" />
+            <button type="submit" class="btn primary" asp-page-handler="SearchPrice" id="price-search">検索</button>
+        </div>
+        <div class="pick-wrap">
+            <table class="pick" id="price-table">
+                <thead><tr><th>コード</th><th>名称</th><th>規格</th><th>原価区分</th><th>単位</th><th class="num">単価</th><th>出典</th></tr></thead>
+                <tbody class="list">
+                    @foreach (var p in Model.UnitPrices)
+                    {
+                        <tr data-name="@p.PriceName" data-spec="@p.Spec" data-type="@p.CostType" data-unit="@p.UnitName"
+                            data-price="@p.Price.ToString(System.Globalization.CultureInfo.InvariantCulture)" data-remarks="">
+                            <td>@p.PriceCode</td><td>@p.PriceName</td><td>@p.Spec</td><td>@p.CostTypeName</td>
+                            <td>@p.UnitName</td><td class="num">@GridModel.Yen(p.Price)</td><td>@p.SourceName</td>
+                        </tr>
+                    }
+                    @if (Model.UnitPrices.Count == 0)
+                    {
+                        <tr class="empty"><td colspan="7" class="text-sub">該当する単価がありません。</td></tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        <div class="dialog-buttons">
+            <button type="button" class="btn primary" data-choose="price-table">選択</button>
+            <button type="button" class="btn" data-close="price-dialog">キャンセル</button>
+        </div>
+    </dialog>
+
+    @* 複合単価 (歩掛) (WinForms 版 CompositePickerForm) *@
+    <dialog class="picker" id="composite-dialog">
+        <h3>複合単価 (歩掛)</h3>
+        <div class="pick-wrap">
+            <table class="pick" id="composite-table">
+                <thead><tr><th>コード</th><th>名称</th><th>規格</th><th>単位</th><th class="num">材料</th><th class="num">労務</th><th class="num">機械</th><th class="num">合計単価</th></tr></thead>
+                <tbody class="list">
+                    @foreach (var c in Model.Composites)
+                    {
+                        var x = Model.Expanded[c.CompositeId];
+                        <tr data-id="@c.CompositeId" data-name="@x.ItemName" data-spec="@x.Spec" data-type="@x.CostType" data-unit="@x.UnitName"
+                            data-price="@x.UnitPrice.ToString(System.Globalization.CultureInfo.InvariantCulture)" data-remarks="@x.Remarks">
+                            <td>@c.CompositeCode</td><td>@c.CompositeName</td><td>@c.Spec</td><td>@c.UnitName</td>
+                            <td class="num">@GridModel.Yen(c.MaterialCost)</td><td class="num">@GridModel.Yen(c.LaborCost)</td>
+                            <td class="num">@GridModel.Yen(c.MachineCost)</td><td class="num">@GridModel.Yen(c.TotalCost)</td>
+                        </tr>
+                    }
+                    @if (Model.Composites.Count == 0)
+                    {
+                        <tr class="empty"><td colspan="8" class="text-sub">複合単価が登録されていません。</td></tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        <h3 style="margin-top:10px">内訳 (1 単位あたり)</h3>
+        <div class="pick-wrap" style="max-height:200px">
+            <table class="pick">
+                <thead><tr><th>内訳</th><th>区分</th><th>単位</th><th class="num">歩掛</th><th class="num">単価</th><th class="num">金額</th></tr></thead>
+                @foreach (var c in Model.Composites)
+                {
+                    <tbody class="comp-lines" data-for="@c.CompositeId" hidden>
+                        @foreach (var l in c.Lines)
+                        {
+                            <tr><td>@l.ItemName</td><td>@l.CostTypeName</td><td>@l.UnitName</td><td class="num">@l.Quantity.ToString("0.####")</td>
+                                <td class="num">@GridModel.Yen(l.UnitPrice)</td><td class="num">@GridModel.Yen(l.Amount)</td></tr>
+                        }
+                    </tbody>
+                }
+            </table>
+        </div>
+        <div class="dialog-buttons">
+            <button type="button" class="btn primary" data-choose="composite-table">選択</button>
+            <button type="button" class="btn" data-close="composite-dialog">キャンセル</button>
+        </div>
+    </dialog>
+</form>
+
+<datalist id="dl-partner">@foreach (var p in Model.Partners) { <option value="@p.PartnerCode" label="@p.PartnerName"></option> }</datalist>
+<datalist id="dl-dept">@foreach (var d in Model.Departments) { <option value="@d.DeptCode" label="@d.DeptName"></option> }</datalist>
+<datalist id="dl-project">@foreach (var p in Model.Projects) { <option value="@p.ProjectCode" label="@p.ProjectName"></option> }</datalist>
+
+@section Scripts {
+<script>
+(function () {
+    var form = document.getElementById('est-form');
+    var body = document.getElementById('est-rows');
+    var MAT = '@Codes.CostMaterial', LAB = '@Codes.CostLabor', SUB = '@Codes.CostSubcon', MAC = '@Codes.CostMachine', EXP = '@Codes.CostExpense';
+
+    function r0(x) { return Math.sign(x) * Math.round(Math.abs(x)); }
+    function n0(x) { return Math.round(x).toLocaleString('ja-JP'); }
+    function rateOf(name) { var el = form.querySelector('[name="' + name + '"]'); return el ? kikan.num(el.value) : 0; }
+
+    /* WinForms 版と同じ計算 (Estimate.Recalculate、税率 10%) */
+    function recalc() {
+        var rows = Array.prototype.slice.call(body.querySelectorAll(':scope > tr'));
+        var named = [];
+        rows.forEach(function (tr) {
+            var lv = parseInt(tr.querySelector('.lv').value, 10) || 3;
+            tr.className = 'level-' + lv;
+            var cell = tr.querySelector('.amount');
+            if (!tr.querySelector('.nm').value.trim()) { cell.textContent = ''; return; }
+            var item = { tr: tr, level: lv, type: tr.querySelector('.ty').value, amount: 0 };
+            if (lv >= 3) item.amount = r0(kikan.num(tr.querySelector('.qty').value) * kikan.num(tr.querySelector('.price').value));
+            named.push(item);
+        });
+        var sum = {}; sum[MAT] = 0; sum[LAB] = 0; sum[SUB] = 0; sum[MAC] = 0; sum[EXP] = 0;
+        named.forEach(function (x) { if (x.level >= 3 && sum.hasOwnProperty(x.type)) sum[x.type] += x.amount; });
+        var direct = sum[MAT] + sum[LAB] + sum[SUB] + sum[MAC] + sum[EXP];
+        var ct = r0(direct * rateOf('CommonTempRate') / 100);
+        var sm = r0((direct + ct) * rateOf('SiteMgmtRate') / 100);
+        var cc = direct + ct + sm;
+        var ga = r0(cc * rateOf('GeneralAdminRate') / 100);
+        var net = cc + ga;
+        var tax = r0(net * 0.10);
+        var total = net + tax;
+        /* 上位の階層には配下の合計を入れる */
+        for (var i = 0; i < named.length; i++) {
+            if (named[i].level >= 3) continue;
+            var s = 0;
+            for (var j = i + 1; j < named.length; j++) {
+                if (named[j].level <= named[i].level) break;
+                if (named[j].level >= 3) s += named[j].amount;
+            }
+            named[i].amount = s;
+        }
+        named.forEach(function (x) { x.tr.querySelector('.amount').textContent = kikan.yen(x.amount); });
+
+        var quoted = kikan.num(document.getElementById('quoted').value);
+        var discount = quoted > 0 ? total - quoted : 0;
+        var submit = quoted > 0 ? quoted : total;
+        var margin = net === 0 ? 0 : Math.round((net - cc) * 1000 / net) / 10;
+        var el = document.getElementById('totals');
+        el.textContent =
+            '直接工事費 ' + n0(direct) + '　(材料 ' + n0(sum[MAT]) + ' / 労務 ' + n0(sum[LAB]) + ' / 外注 ' + n0(sum[SUB]) +
+            ' / 機械 ' + n0(sum[MAC]) + ' / 経費 ' + n0(sum[EXP]) + ')\n' +
+            '共通仮設費 ' + n0(ct) + '　現場管理費 ' + n0(sm) + '　工事原価 ' + n0(cc) + '　一般管理費等 ' + n0(ga) + '\n' +
+            '工事価格 (税抜) ' + n0(net) + '　消費税 ' + n0(tax) + '　工事費 (税込) ' + n0(total) +
+            (discount > 0 ? '　値引 ' + n0(discount) + ' → 提出 ' + n0(submit) : '') +
+            '　予定粗利率 ' + margin.toFixed(1) + '%';
+        el.classList.toggle('text-danger', margin < 5 && net > 0);
+    }
+    form.addEventListener('input', recalc);
+    form.addEventListener('change', recalc);
+    form.addEventListener('row-added', recalc);
+    form.addEventListener('row-removed', recalc);
+
+    /* 細目 1 行を足す (単価マスタ・複合単価から) */
+    function addLine(d) {
+        document.querySelector('[data-add-row="est-template"]').click();
+        var tr = body.lastElementChild;
+        tr.querySelector('.lv').value = '3';
+        tr.querySelector('.nm').value = d.name || '';
+        tr.querySelector('.sp').value = d.spec || '';
+        if (d.type) tr.querySelector('.ty').value = d.type;
+        tr.querySelector('.un').value = d.unit || '';
+        tr.querySelector('.qty').value = '1';
+        tr.querySelector('.price').value = kikan.withComma(d.price || '');
+        tr.querySelector('.rm').value = d.remarks || '';
+        recalc();
+    }
+
+    /* 小窓 */
+    function setupPicker(tableId) {
+        var table = document.getElementById(tableId);
+        table.addEventListener('click', function (e) {
+            var tr = e.target.closest('tbody.list tr');
+            if (!tr || tr.classList.contains('empty')) return;
+            table.querySelectorAll('tbody.list tr.selected').forEach(function (r) { r.classList.remove('selected'); });
+            tr.classList.add('selected');
+            if (tr.dataset.id) {
+                document.querySelectorAll('tbody.comp-lines').forEach(function (b) { b.hidden = b.dataset.for !== tr.dataset.id; });
+            }
+        });
+        table.addEventListener('dblclick', function (e) {
+            var tr = e.target.closest('tbody.list tr');
+            if (tr && !tr.classList.contains('empty')) choose(tableId);
+        });
+    }
+    function choose(tableId) {
+        var tr = document.querySelector('#' + tableId + ' tbody.list tr.selected');
+        if (!tr) return;
+        addLine(tr.dataset);
+        tr.closest('dialog').close();
+    }
+    setupPicker('price-table');
+    setupPicker('composite-table');
+    document.querySelectorAll('[data-choose]').forEach(function (b) { b.addEventListener('click', function () { choose(b.dataset.choose); }); });
+    document.querySelectorAll('[data-close]').forEach(function (b) { b.addEventListener('click', function () { document.getElementById(b.dataset.close).close(); }); });
+    document.getElementById('open-price').addEventListener('click', function () { document.getElementById('price-dialog').showModal(); });
+    document.getElementById('open-composite').addEventListener('click', function () {
+        var d = document.getElementById('composite-dialog');
+        var first = d.querySelector('tbody.list tr:not(.empty)');
+        if (first && !d.querySelector('tbody.list tr.selected')) first.click();
+        d.showModal();
+    });
+    /* Enter で保存しない (WinForms 版にも既定のボタンは無い)。単価マスタのキーワードだけは検索する */
+    form.addEventListener('keydown', function (e) {
+        if (e.key !== 'Enter' || e.target.tagName !== 'INPUT') return;
+        e.preventDefault();
+        if (e.target.id === 'price-keyword') document.getElementById('price-search').click();
+    });
+    @if (Model.OpenPicker == "price")
+    {
+        <text>document.getElementById('price-dialog').showModal();</text>
+    }
+    recalc();
+})();
+</script>
+}

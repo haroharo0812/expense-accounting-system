@@ -67,3 +67,6 @@ export/
 
 # 接続先・Entra の設定 (実行時に作られる)
 appsettings.json
+
+# 納品用にまとめた ZIP と展開先 (docs と dist から作り直せる。1 本 60MB 超)
+package/

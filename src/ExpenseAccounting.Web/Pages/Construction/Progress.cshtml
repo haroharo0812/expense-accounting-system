@@ -1,0 +1,77 @@
+@page
+@model ExpenseAccounting.Web.Pages.Construction.ProgressModel
+@{
+    ViewData["Title"] = "出来高査定";
+    var back = Uri.EscapeDataString(Model.CurrentUrl);
+}
+<div class="page-header">
+    <h1>出来高査定</h1>
+    <p>月ごとに累計の出来高を査定して確定します。工事進行基準の工事は、確定した進捗率から当期の収益と原価を計上できます。</p>
+</div>
+
+<form method="get" class="filter" id="filter-form">
+    <label>工事
+        <select asp-for="ProjectId" class="w-l" data-autosubmit>
+            <option value="">すべて</option>
+            @foreach (var p in Model.Projects)
+            {
+                <option value="@p.ProjectId">@p.DisplayName</option>
+            }
+        </select>
+    </label>
+    <label>対象年月 <input asp-for="Period" placeholder="yyyyMM" class="w-s" maxlength="6" /></label>
+    <button type="submit" class="btn primary">表示</button>
+</form>
+
+@if (Model.RevenueRow is { } rv)
+{
+    <form method="post" class="card">
+        <h2>確認</h2>
+        <input type="hidden" name="id" value="@rv.ProgressId" />
+        <div class="pre">@Model.RevenueText</div>
+        <div class="toolbar">
+            <button type="submit" class="btn primary" asp-page-handler="Revenue">計上する</button>
+            <a class="btn" href="@Model.FilterUrl">キャンセル</a>
+        </div>
+    </form>
+}
+
+<div class="card">
+    <h2>出来高査定</h2>
+    <partial name="_Grid" model="Model.Grid" />
+</div>
+
+<form method="post" class="toolbar">
+    <button type="submit" class="btn primary" form="filter-form" name="handler" value="New">査定を作成</button>
+    <a class="btn" data-grid="grid" data-need-select="対象の査定を選択してください。" data-nav="/Construction/ProgressEdit?id={id}&returnUrl=@back">編集</a>
+    <button class="btn" asp-page-handler="Fix" data-grid="grid" data-need-select="対象の査定を選択してください。" data-confirm-map="fix" data-confirm="確定します。よろしいですか?">確定</button>
+    <a class="btn" data-grid="grid" data-need-select="対象の査定を選択してください。" data-nav="@Model.FilterUrl&Revenue={id}">収益を計上</a>
+    <button class="btn" asp-page-handler="Delete" data-grid="grid" data-need-select="対象の査定を選択してください。" data-confirm-map="delete" data-confirm="{label} の査定を削除します。よろしいですか?">削除</button>
+    <span class="spacer"></span>
+    <span class="bold text-primary">@Model.SummaryText</span>
+</form>
+<p class="hint">行をダブルクリックすると査定を編集します。「査定を作成」は、上で選んだ工事と対象年月で作ります。</p>
+
+<div class="card">
+    <h2>工事進行基準の計上</h2>
+    <partial name="_Grid" model="Model.RevenueGrid" />
+</div>
+
+@section Scripts {
+<script>
+(function () {
+    /* 選んだ行に合わせて確認文を差し替える (WinForms 版の確認文は行の内容を含むため) */
+    var map = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.ConfirmMap));
+    window.addEventListener('click', function (e) {
+        var b = e.target.closest('[data-confirm-map]');
+        if (!b) return;
+        var row = kikan.selectedRow(b.dataset.grid);
+        if (!row) return;
+        var m = map[row.dataset.key];
+        if (!m) return;
+        var text = m[b.dataset.confirmMap];
+        if (text) b.dataset.confirm = text; else delete b.dataset.confirm;
+    }, true);
+})();
+</script>
+}

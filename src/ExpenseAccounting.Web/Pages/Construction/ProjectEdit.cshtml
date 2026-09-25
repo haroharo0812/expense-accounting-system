@@ -1,0 +1,185 @@
+@page
+@model ExpenseAccounting.Web.Pages.Construction.ProjectEditModel
+@{
+    ViewData["Title"] = Model.IsNew ? "工事の登録" : $"工事の編集 - {Model.HeadName}";
+    ViewData["Feature"] = Codes.Features.ConstProject;
+    var jv = Model.JvInfo;
+}
+<div class="page-header">
+    <h1>@(Model.IsNew ? "工事の登録" : "工事の編集")</h1>
+    <p>工事番号は後から変更できません。JV の場合は構成員と出資比率を登録してください。</p>
+</div>
+
+<form method="post" id="project-form">
+    <input type="hidden" asp-for="Id" />
+    <input type="hidden" asp-for="ReturnUrl" />
+    <input type="hidden" asp-for="RowVer" />
+
+    <div class="card">
+        <div class="form-grid two">
+            <label asp-for="ProjectCode" class="req">工事番号</label>
+            <div>
+                @if (Model.IsNew)
+                {
+                    <input asp-for="ProjectCode" class="w-m" maxlength="30" />
+                }
+                else
+                {
+                    <input asp-for="ProjectCode" class="w-m" disabled />
+                }
+            </div>
+            <label>状態</label>
+            <div>
+                <span class="bold">@Model.StatusName</span>
+                <label class="field-inline" style="margin-left:24px"><input asp-for="IsActive" /> 有効</label>
+            </div>
+
+            <label asp-for="ProjectName" class="req">工事名</label>
+            <input asp-for="ProjectName" class="w-full" style="grid-column: 2 / -1" maxlength="200" />
+
+            <label asp-for="ProjectKana">カナ</label>
+            <input asp-for="ProjectKana" class="w-xl" style="grid-column: 2 / -1" maxlength="200" />
+
+            <label asp-for="PartnerCode" class="req">発注者</label>
+            <select asp-for="PartnerCode" class="w-l">
+                <option value="">(選択)</option>
+                @foreach (var p in Model.Partners)
+                {
+                    <option value="@p.PartnerCode">@p.PartnerCode @p.PartnerName</option>
+                }
+            </select>
+            <label asp-for="DeptCode">施工部門</label>
+            <select asp-for="DeptCode" class="w-m">
+                @foreach (var d in Model.Departments)
+                {
+                    <option value="@d.DeptCode">@d.DeptName</option>
+                }
+            </select>
+
+            <label asp-for="ManagerUserId">工事責任者</label>
+            <select asp-for="ManagerUserId" class="w-m">
+                <option value="">(未設定)</option>
+                @foreach (var u in Model.Users)
+                {
+                    <option value="@u.UserId">@u.UserName</option>
+                }
+            </select>
+            <label asp-for="SiteAddress">現場</label>
+            <input asp-for="SiteAddress" class="w-full" maxlength="200" />
+
+            <label asp-for="ContractAmount">請負金額</label>
+            <div><input asp-for="ContractAmount" class="money w-m" id="contract" type="text" /> 円</div>
+            <label asp-for="ContractDate">契約日</label>
+            <input asp-for="ContractDate" type="date" class="w-m" />
+
+            <label asp-for="RecognitionMethod">収益認識</label>
+            <select asp-for="RecognitionMethod" class="w-m">
+                <option value="@Codes.RecogCompleted">@Codes.RecognitionName(Codes.RecogCompleted)</option>
+                <option value="@Codes.RecogPercentage">@Codes.RecognitionName(Codes.RecogPercentage)</option>
+            </select>
+            <label>工期</label>
+            <div><input asp-for="StartDate" type="date" class="w-m" /> 〜 <input asp-for="EndDate" type="date" class="w-m" /></div>
+
+            <label></label>
+            <div style="grid-column: 2 / -1">
+                <label class="field-inline"><input asp-for="IsJv" id="is-jv" /> JV (共同企業体)</label>
+                <span class="field-inline" style="margin-left:24px">自社の比率 <input asp-for="JvShareRate" id="jv-rate" class="w-xs" style="text-align:right" /> %</span>
+                <label class="field-inline" style="margin-left:24px"><input asp-for="IsSponsor" id="is-sponsor" /> 幹事会社</label>
+            </div>
+
+            <label asp-for="Remarks">備考</label>
+            <input asp-for="Remarks" class="w-full" style="grid-column: 2 / -1" maxlength="500" />
+        </div>
+    </div>
+
+    <div class="card">
+        <h2>JV の構成員 (出資比率の合計を 100% にします)</h2>
+        <fieldset id="jv-box" style="border:0;padding:0;margin:0">
+            <div class="grid-wrap">
+                <table class="edit">
+                    <thead>
+                        <tr>
+                            <th style="width:260px">構成員名</th>
+                            <th style="width:220px">取引先</th>
+                            <th style="width:100px">出資比率(%)</th>
+                            <th style="width:60px">自社</th>
+                            <th style="width:60px">幹事</th>
+                            <th>備考</th>
+                            <th style="width:60px"></th>
+                        </tr>
+                    </thead>
+                    <tbody id="jv-rows">
+                        @for (var i = 0; i < Model.Members.Count; i++)
+                        {
+                            @await Html.PartialAsync("_JvMember", new ExpenseAccounting.Web.Pages.Construction.JvMemberRow(Model, "k" + i, Model.Members[i]))
+                        }
+                    </tbody>
+                </table>
+            </div>
+            <template id="jv-template">
+                @await Html.PartialAsync("_JvMember", new ExpenseAccounting.Web.Pages.Construction.JvMemberRow(Model, "__i__", new ExpenseAccounting.Web.Pages.Construction.ProjectEditModel.JvInput()))
+            </template>
+            <div class="toolbar">
+                <button type="button" class="btn" data-add-row="jv-template" data-target="jv-rows">構成員を追加</button>
+            </div>
+        </fieldset>
+        <p id="jv-info" class="@(jv.Bad ? "text-danger" : "text-sub")">@jv.Text</p>
+    </div>
+
+    @if (Model.PendingWarnings is { Count: > 0 } warns)
+    {
+        <div class="flash warn pre">@string.Join("\n", warns.Select(w => $"[{w.Target}] {w.Message}"))
+
+このまま保存しますか?</div>
+        <input type="hidden" name="WarningsConfirmed" value="true" />
+    }
+
+    <div class="toolbar">
+        <span class="spacer"></span>
+        <button type="submit" class="btn primary" asp-page-handler="Save">@(Model.PendingWarnings is { Count: > 0 } ? "警告を確認して保存する" : "保存")</button>
+        <a class="btn" href="@Model.Back">閉じる</a>
+    </div>
+</form>
+
+@section Scripts {
+<script>
+(function () {
+    var isJv = document.getElementById('is-jv');
+    var rate = document.getElementById('jv-rate');
+    var sponsor = document.getElementById('is-sponsor');
+    var box = document.getElementById('jv-box');
+    var info = document.getElementById('jv-info');
+    var contract = document.getElementById('contract');
+    var form = document.getElementById('project-form');
+
+    /* WinForms 版 UpdateJvState / UpdateJvInfo と同じ */
+    function updateInfo() {
+        if (!isJv.checked) {
+            info.textContent = '単独施工です。JV にする場合はチェックしてください。';
+            info.className = 'text-sub';
+            return;
+        }
+        var total = 0;
+        box.querySelectorAll('input.jv-rate').forEach(function (i) { total += kikan.num(i.value); });
+        var c = kikan.num(contract.value), r = kikan.num(rate.value);
+        var share = Math.round(c * r / 100);
+        function fmt(n) { return (Math.round(n * 100) / 100).toString(); }
+        info.textContent = '構成員の比率合計 ' + fmt(total) + '%   自社の取り分 ' + kikan.yen(share) +
+            ' 円 (請負 ' + kikan.yen(c) + ' 円 × ' + fmt(r) + '%)';
+        info.className = Math.abs(total - 100) > 0.01 ? 'text-danger' : 'text-sub';
+    }
+    function updateState() {
+        box.disabled = !isJv.checked;
+        rate.disabled = !isJv.checked;
+        sponsor.disabled = !isJv.checked;
+        updateInfo();
+    }
+    isJv.addEventListener('change', updateState);
+    form.addEventListener('input', updateInfo);
+    form.addEventListener('row-added', updateInfo);
+    form.addEventListener('row-removed', updateInfo);
+    form.addEventListener('submit', function () { rate.disabled = false; sponsor.disabled = false; });
+    updateState();
+})();
+</script>
+}

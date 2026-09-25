@@ -1,0 +1,63 @@
+@page
+@model ExpenseAccounting.Web.Pages.Procurement.QuotationsModel
+@{
+    ViewData["Title"] = "見積管理";
+    var back = Uri.EscapeDataString(Model.CurrentUrl);
+}
+<div class="page-header">
+    <h1>見積管理</h1>
+    <p>購買・稟議などの申請に紐づけて相見積を登録し、比較したうえで採用します。採用した見積から発注を作成できます。</p>
+</div>
+
+@if (Model.CompareWarn is not null)
+{
+    <div class="flash warn pre" role="alert">@Model.CompareWarn<button type="button" class="flash-close" aria-label="閉じる">×</button></div>
+}
+
+<form method="get" class="filter">
+    <label>状態
+        <select asp-for="Status" class="w-s">
+            @foreach (var s in ExpenseAccounting.Web.Pages.Procurement.QuotationsModel.Statuses)
+            {
+                <option value="@s.Code">@s.Name</option>
+            }
+        </select>
+    </label>
+    <label>取引先
+        <select asp-for="PartnerCode" class="w-l">
+            <option value="">すべて</option>
+            @foreach (var p in Model.Partners)
+            {
+                <option value="@p.PartnerCode">@p.ToString()</option>
+            }
+        </select>
+    </label>
+    <label>見積日 <input asp-for="From" type="date" /> 〜 <input asp-for="To" type="date" /></label>
+    <label>キーワード <input asp-for="Keyword" placeholder="件名・見積番号" class="w-m" /></label>
+    <label class="field-inline"><input type="checkbox" name="Mine" value="true" @(Model.Mine ? "checked" : "") /> 自分が登録したもののみ</label>
+    <button type="submit" class="btn primary">検索</button>
+</form>
+
+<partial name="_Grid" model="Model.Grid" />
+
+<form method="post" class="toolbar">
+    <a class="btn primary" href="/Procurement/QuotationEdit?returnUrl=@back">見積を登録</a>
+    <a class="btn" data-grid="grid" data-need-select="対象の見積を選択してください。" data-nav="/Procurement/QuotationEdit?id={id}&returnUrl=@back">編集</a>
+    <a class="btn" data-grid="grid" data-need-select="対象の見積を選択してください。" data-nav="@(Model.CompareUrlBase){id}">申請内で比較</a>
+    <button class="btn" asp-page-handler="Adopt" data-grid="grid" data-need-select="対象の見積を選択してください。"
+            data-prompt="" data-prompt-title="見積の採用" data-row-attrs="prompt=adopt;prompt-required=adoptReq">採用</button>
+    <button class="btn" asp-page-handler="Reject" data-grid="grid" data-need-select="対象の見積を選択してください。"
+            data-prompt="{label}&#10;&#10;不採用の理由を入力してください。" data-prompt-title="見積の不採用" data-prompt-required>不採用</button>
+    <button class="btn" asp-page-handler="Reset" data-grid="grid" data-need-select="対象の見積を選択してください。"
+            data-confirm="" data-row-attrs="confirm=reset">判断を取消</button>
+    <a class="btn" data-grid="grid" data-need-select="対象の見積を選択してください。"
+       data-nav="/Procurement/OrderEdit?fromQuotation={id}&returnUrl=@back">発注を作成</a>
+    <button class="btn" asp-page-handler="Delete" data-grid="grid" data-need-select="対象の見積を選択してください。"
+            data-confirm="" data-row-attrs="confirm=del">削除</button>
+    <a class="btn" href="@Model.HandlerUrl("Csv")">CSV出力</a>
+    <span class="spacer"></span>
+    <span class="summary">@Model.Summary</span>
+</form>
+<p class="hint">行をダブルクリックすると編集します。</p>
+
+<partial name="_RowAttrs" model="Model.Attrs" />

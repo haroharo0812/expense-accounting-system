@@ -1,0 +1,140 @@
+@page
+@model ExpenseAccounting.Web.Pages.Accounting.NoteEditModel
+@using ExpenseAccounting.Web.Pages.Accounting
+@{
+    var title = Model.IsReceive ? "受取の登録" : "振出の登録";
+    ViewData["Title"] = title;
+    ViewData["Feature"] = Codes.Features.FinNote;
+}
+<div class="page-header">
+    <h1>@title</h1>
+    <p>上に券面の内容、下に消し込む@(Model.IsReceive ? "請求書" : "債務")を出します。消し込む額は一覧の中で直接入れます。</p>
+</div>
+
+<form method="post" id="note-form">
+    <input type="hidden" asp-for="Kind" />
+    <input type="hidden" asp-for="ReturnUrl" />
+
+    <div class="card">
+        <h2>券面の内容</h2>
+        <div class="form-grid two">
+            <label asp-for="Instrument">種類</label>
+            <select asp-for="Instrument" class="w-l">
+                @for (var i = 0; i < NoteEditModel.Instruments.Length; i++) { <option value="@i">@NoteEditModel.Instruments[i]</option> }
+            </select>
+            <label asp-for="PartnerCode" class="req">@(Model.IsReceive ? "振出人 (得意先)" : "受取人 (仕入先)")</label>
+            <select asp-for="PartnerCode" class="w-l" id="partner">
+                @foreach (var p in Model.Partners) { <option value="@p.PartnerCode">@p.PartnerCode @p.PartnerName</option> }
+            </select>
+
+            <label asp-for="DraftNo">手形番号</label>
+            <input asp-for="DraftNo" class="w-m" placeholder="券面の番号・記録番号" />
+            <label asp-for="IssueDate">@(Model.IsReceive ? "受取日" : "振出日")</label>
+            <div>
+                <input asp-for="IssueDate" type="date" class="w-m" />
+                <span class="text-sub" style="margin:0 8px 0 16px">支払期日</span>
+                <input asp-for="DueDate" type="date" class="w-m" />
+            </div>
+
+            <label asp-for="Amount">金額</label>
+            <input asp-for="Amount" type="text" class="money w-m" id="face" value="@(Model.Amount == 0 ? "" : Model.Amount.ToString("0"))" />
+            @if (Model.IsReceive)
+            {
+                <label asp-for="DrawerName">振出人名</label>
+                <input asp-for="DrawerName" class="w-l" />
+
+                <label>支払場所</label>
+                <div>
+                    <input asp-for="BankName" class="w-m" placeholder="銀行名" />
+                    <input asp-for="BranchName" class="w-m" placeholder="支店名" />
+                </div>
+            }
+            else
+            {
+                <span></span><span></span>
+            }
+            <label asp-for="Remarks">備考</label>
+            <input asp-for="Remarks" class="w-full" />
+        </div>
+    </div>
+
+    <div class="card">
+        <h2>@(Model.IsReceive ? "消し込む請求書" : "消し込む債務")</h2>
+        <div class="grid-wrap">
+            <table class="edit" id="targets">
+                <thead>
+                    <tr>
+                        <th style="width:150px">伝票番号</th>
+                        <th style="width:190px">取引先</th>
+                        <th style="width:100px">期日</th>
+                        <th style="width:120px" class="num">金額</th>
+                        <th style="width:120px" class="num">残額</th>
+                        <th style="width:140px" class="num">充当額</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (Model.Targets.Count == 0)
+                    {
+                        <tr><td colspan="6" class="text-sub">消し込める@(Model.IsReceive ? "請求書" : "債務")はありません。</td></tr>
+                    }
+                    @for (var i = 0; i < Model.Targets.Count; i++)
+                    {
+                        var t = Model.Targets[i];
+                        var applied = Model.AppliedOf(t);
+                        <tr>
+                            <td>@t.TargetNo
+                                <input type="hidden" name="Apps.Index" value="t@(i)" />
+                                <input type="hidden" name="Apps[t@(i)].TargetType" value="@t.TargetType" />
+                                <input type="hidden" name="Apps[t@(i)].TargetId" value="@t.TargetId" />
+                            </td>
+                            <td>@t.PartnerName</td>
+                            <td>@t.DueDate.ToString("yyyy-MM-dd")</td>
+                            <td class="num">@GridModel.Yen(t.Amount)</td>
+                            <td class="num">@GridModel.Yen(t.Outstanding)</td>
+                            <td><input name="Apps[t@(i)].Applied" class="money applied" value="@(applied is > 0 ? applied.Value.ToString("0") : "")" /></td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        <p id="picked-total" class="text-sub" style="margin:8px 0 0">充当の合計 0 円 / 券面 0 円</p>
+    </div>
+
+    <div class="toolbar">
+        <span class="spacer"></span>
+        <button type="submit" class="btn primary">登録</button>
+        <a class="btn" href="@Model.Back">やめる</a>
+    </div>
+</form>
+
+@section Scripts {
+<script>
+(function () {
+    var form = document.getElementById('note-form');
+    var face = document.getElementById('face');
+    var out = document.getElementById('picked-total');
+
+    /* 充当の合計と券面 (WinForms 版 UpdateTotal) */
+    function update() {
+        var total = 0;
+        form.querySelectorAll('input.applied').forEach(function (i) { var v = window.kikan.num(i.value); if (v > 0) total += v; });
+        var f = window.kikan.num(face.value);
+        out.textContent = '充当の合計 ' + total.toLocaleString('ja-JP') + ' 円 / 券面 ' + f.toLocaleString('ja-JP') + ' 円';
+        out.className = total > f ? 'text-danger' : 'text-sub';
+    }
+    form.addEventListener('input', update);
+    form.addEventListener('focusout', function () { setTimeout(update, 0); });
+    update();
+
+    /* 取引先を変えたら、消し込む対象を読み直す */
+    document.getElementById('partner').addEventListener('change', function () {
+        var btn = document.createElement('button');
+        btn.type = 'submit';
+        btn.formAction = '?handler=Reload';
+        btn.hidden = true;
+        form.appendChild(btn);
+        if (form.requestSubmit) form.requestSubmit(btn); else { form.action = '?handler=Reload'; form.submit(); }
+    });
+})();
+</script>
+}

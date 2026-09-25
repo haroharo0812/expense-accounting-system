@@ -1,0 +1,78 @@
+@page
+@model ExpenseAccounting.Web.Pages.Sales.EbCandidateModel
+@{
+    ViewData["Title"] = "取引先を選ぶ";
+    ViewData["Feature"] = Codes.Features.ArEbImport;
+    var l = Model.Line;
+}
+<div class="page-header">
+    <h1>取引先を選ぶ</h1>
+    <p>相手の分からない入金に、取引先を割り当てます。候補は名義・取引先名・同じ金額の未入金から、似ている順に並べます。</p>
+</div>
+
+<div class="card">
+    <div style="display:flex;gap:40px;flex-wrap:wrap;align-items:flex-start">
+        <div><div class="text-sub">勘定日</div><div>@(l.ValueDate?.ToString("yyyy/MM/dd") ?? "—")</div></div>
+        <div><div class="text-sub">入金額</div><div class="bold" style="font-size:22px;color:var(--primary)">@l.Amount.ToString("N0") 円</div></div>
+        <div>
+            <div class="text-sub">振込依頼人名</div>
+            <div class="bold">@(l.PayerName ?? "—")</div>
+            <div class="hint">突合に使う形 : @l.NormalizedName</div>
+        </div>
+        <div><div class="text-sub">仕向銀行</div><div>@($"{l.RemitBankName} {l.RemitBranchName}".Trim())</div></div>
+    </div>
+</div>
+
+<div class="card">
+    <h2>候補 (似ている順)</h2>
+    <partial name="_Grid" model="Model.Grid" />
+</div>
+
+<form method="post" id="accept-form">
+    <div class="toolbar">
+        <span class="text-sub">取引先</span>
+        <input name="PartnerCode" id="partner" value="@Model.PartnerCode" list="dl-partner" data-picker class="w-s" autocomplete="off" />
+        <span data-picker-name-for="partner" style="min-width:200px"></span>
+        <label><input type="checkbox" name="Learn" value="true" checked="@Model.Learn" /> 次回から自動で一致させる (この名義を取引先に覚える)</label>
+    </div>
+    <p class="hint">候補に無い場合は、上の欄から直接選べます。覚えさせると、次回以降は同じ名義の入金が自動で一致します。</p>
+    <div class="toolbar">
+        <button type="submit" class="btn primary">この取引先で確定</button>
+        <a class="btn" href="@Model.Back">閉じる</a>
+    </div>
+    <input type="hidden" name="Learn" value="false" />
+</form>
+<datalist id="dl-partner">
+    @foreach (var p in Model.Partners)
+    {
+        <option value="@p.PartnerCode" label="@p.PartnerName"></option>
+    }
+</datalist>
+
+@section Scripts {
+<script>
+(function () {
+    var partner = document.getElementById('partner');
+    var grid = document.getElementById('grid');
+
+    function setPartner(code) {
+        partner.value = code;
+        partner.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+
+    /* 候補を選ぶと、下の欄にその取引先を入れる */
+    grid.addEventListener('grid-select', function (e) { setPartner(e.detail.key); });
+
+    /* 候補をダブルクリックすると、その取引先で確定 */
+    grid.addEventListener('dblclick', function (e) {
+        var tr = e.target.closest('tbody tr[data-key]');
+        if (!tr || !tr.dataset.key) return;
+        setPartner(tr.dataset.key);
+        var form = document.getElementById('accept-form');
+        if (typeof form.requestSubmit === 'function') form.requestSubmit(); else form.submit();
+    });
+
+    if (!grid.querySelector('tbody tr[data-key]:not([data-key=""])')) partner.focus();
+})();
+</script>
+}

@@ -1,0 +1,1064 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ワークフロー型基幹システム Web版 設計書</title>
+<style>
+/*====================================================================
+ * 配色は WinForms アプリ (Ui クラス) と同じものを引き継ぐ。
+ * 明暗どちらのテーマでも読めるよう、色はすべてトークンにしてある。
+ *   :root                       … 明るいテーマ (既定)
+ *   prefers-color-scheme: dark  … 端末が暗いテーマのとき
+ *   [data-theme]                … 閲覧者が明暗を選んだとき
+ *==================================================================*/
+:root{
+  --ground:#ffffff;
+  --surface:#f8f9fb;
+  --panel:#ffffff;
+  --border:#d6dbe2;
+  --text:#20262e;
+  --sub:#68707a;
+
+  --primary:#174e80;
+  --primary-dark:#0f375c;
+  --primary-light:#e8f0f8;
+
+  --accent:#008272;
+  --accent-soft:#e6f5f2;
+  --warning:#b87600;
+  --warning-soft:#fdf4e3;
+  --danger:#b22828;
+  --danger-soft:#fdecec;
+
+  --code-bg:#f2f4f7;
+  --pre-bg:#1e2b38;
+  --pre-text:#e6edf3;
+  --pre-comment:#8aa2b8;
+
+  --dr-bg:#fbfcfd;
+  --cr-bg:#fdfcfb;
+
+  color-scheme:light;
+}
+
+/* 端末が暗いテーマのとき。閲覧者が明るいテーマを選んでいれば適用しない */
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --ground:#0e1620;
+    --surface:#14202b;
+    --panel:#16222e;
+    --border:#2b3a49;
+    --text:#dde5ee;
+    --sub:#94a3b4;
+
+    --primary:#6fa8dc;
+    --primary-dark:#a7cbec;
+    --primary-light:#1c2b3b;
+
+    --accent:#4cc2ae;
+    --accent-soft:#16302c;
+    --warning:#e0a54a;
+    --warning-soft:#33280f;
+    --danger:#e08080;
+    --danger-soft:#351a1a;
+
+    --code-bg:#1b2733;
+    --pre-bg:#091018;
+    --pre-text:#dfe8f1;
+    --pre-comment:#8399ad;
+
+    --dr-bg:#16222e;
+    --cr-bg:#182430;
+
+    color-scheme:dark;
+  }
+}
+
+/* 閲覧者が暗いテーマを選んだとき */
+:root[data-theme="dark"]{
+  --ground:#0e1620;
+  --surface:#14202b;
+  --panel:#16222e;
+  --border:#2b3a49;
+  --text:#dde5ee;
+  --sub:#94a3b4;
+
+  --primary:#6fa8dc;
+  --primary-dark:#a7cbec;
+  --primary-light:#1c2b3b;
+
+  --accent:#4cc2ae;
+  --accent-soft:#16302c;
+  --warning:#e0a54a;
+  --warning-soft:#33280f;
+  --danger:#e08080;
+  --danger-soft:#351a1a;
+
+  --code-bg:#1b2733;
+  --pre-bg:#091018;
+  --pre-text:#dfe8f1;
+  --pre-comment:#8399ad;
+
+  --dr-bg:#16222e;
+  --cr-bg:#182430;
+
+  color-scheme:dark;
+}
+
+*{box-sizing:border-box}
+body{
+  margin:0;
+  font-family:"Yu Gothic UI","Yu Gothic","Hiragino Sans","Noto Sans JP",
+              "Meiryo",system-ui,sans-serif;
+  color:var(--text); background:var(--ground); line-height:1.8; font-size:15px;
+}
+
+#layout{display:flex; align-items:flex-start}
+
+/*--- 目次 ---------------------------------------------------------*/
+nav{
+  position:sticky; top:0; width:270px; flex:0 0 270px; height:100vh; overflow-y:auto;
+  background:var(--surface); border-right:1px solid var(--border); padding:24px 0;
+}
+nav h2{
+  font-size:13px; color:var(--sub); margin:0 0 12px 20px; letter-spacing:.08em;
+  padding:0; border:none; background:none;
+}
+nav a{
+  display:block; padding:7px 20px; color:var(--text); text-decoration:none; font-size:13.5px;
+  border-left:3px solid transparent;
+}
+nav a:hover{background:var(--primary-light); border-left-color:var(--primary); color:var(--primary-dark)}
+nav a:focus-visible{outline:2px solid var(--primary); outline-offset:-2px}
+
+main{flex:1; min-width:0; padding:36px 48px 96px; max-width:1080px}
+
+/*--- 見出し -------------------------------------------------------*/
+header.doc{border-bottom:3px solid var(--primary); padding-bottom:18px; margin-bottom:32px}
+header.doc h1{
+  margin:0 0 6px; font-size:27px; color:var(--primary-dark); letter-spacing:.02em;
+  text-wrap:balance;
+}
+header.doc .meta{color:var(--sub); font-size:13px}
+h2{
+  font-size:20px; color:var(--primary-dark); margin:48px 0 14px; padding:8px 0 8px 14px;
+  border-left:5px solid var(--primary);
+  background:linear-gradient(90deg,var(--primary-light),transparent);
+  text-wrap:balance; scroll-margin-top:12px;
+}
+h3{
+  font-size:16px; color:var(--primary); margin:28px 0 10px;
+  padding-bottom:4px; border-bottom:1px solid var(--border); text-wrap:balance;
+}
+h4{font-size:14.5px; margin:20px 0 6px; color:var(--text)}
+p{margin:10px 0}
+
+/*--- 表 -----------------------------------------------------------*/
+.table-scroll{overflow-x:auto; margin:14px 0}
+table{border-collapse:collapse; width:100%; font-size:13.5px; font-variant-numeric:tabular-nums}
+.table-scroll table{margin:0}
+th,td{border:1px solid var(--border); padding:7px 10px; text-align:left; vertical-align:top}
+th{background:var(--primary-light); color:var(--primary-dark); font-weight:600; white-space:nowrap}
+td.num,th.num{text-align:right; font-family:Consolas,"MS Gothic",monospace}
+
+/*--- コード -------------------------------------------------------*/
+code{
+  background:var(--code-bg); color:var(--text); padding:2px 5px; border-radius:3px;
+  font-family:Consolas,"MS Gothic",monospace; font-size:.92em;
+}
+pre{
+  background:var(--pre-bg); color:var(--pre-text); padding:14px 18px; border-radius:5px;
+  overflow-x:auto; font-family:Consolas,"MS Gothic",monospace; font-size:12.5px; line-height:1.65;
+}
+pre code{background:none; color:inherit; padding:0}
+pre .c{color:var(--pre-comment)}
+
+/*--- 注記 ---------------------------------------------------------*/
+.note,.warn,.ok{
+  border-left:4px solid var(--primary); background:var(--primary-light);
+  padding:12px 16px; margin:14px 0; border-radius:0 4px 4px 0; font-size:14px;
+}
+.warn{border-left-color:var(--warning); background:var(--warning-soft)}
+.ok{border-left-color:var(--accent); background:var(--accent-soft)}
+.note b,.warn b,.ok b{display:block; margin-bottom:4px}
+
+/*--- 流れ図 -------------------------------------------------------*/
+.flow{display:flex; flex-wrap:wrap; align-items:stretch; gap:0; margin:18px 0}
+.flow .step{
+  background:var(--panel); border:1px solid var(--border); border-top:3px solid var(--primary);
+  padding:10px 14px; min-width:132px; font-size:13px; border-radius:3px;
+}
+.flow .step b{display:block; color:var(--primary-dark); font-size:13.5px}
+.flow .step span{color:var(--sub); font-size:12px}
+.flow .arrow{display:flex; align-items:center; color:var(--primary); padding:0 8px; font-size:18px}
+
+/*--- 構成図 -------------------------------------------------------*/
+.arch{display:grid; gap:10px; margin:18px 0}
+.arch .layer{border:1px solid var(--border); border-radius:4px; padding:12px 16px; background:var(--panel)}
+.arch .layer h4{margin:0 0 6px; color:var(--primary-dark)}
+.arch .layer.ui{border-top:3px solid var(--primary)}
+.arch .layer.svc{border-top:3px solid var(--accent)}
+.arch .layer.data{border-top:3px solid var(--warning)}
+.arch .layer.db{border-top:3px solid var(--sub); background:var(--surface)}
+.arch .items{display:flex; flex-wrap:wrap; gap:6px; margin-top:6px}
+.arch .items span{
+  background:var(--surface); border:1px solid var(--border); border-radius:3px;
+  padding:3px 9px; font-size:12.5px;
+}
+
+/*--- 仕訳の表 -----------------------------------------------------*/
+.journal{width:auto; min-width:560px}
+.journal th{text-align:center}
+.journal td.dr{background:var(--dr-bg)}
+.journal td.cr{background:var(--cr-bg)}
+
+/*--- 記号 ---------------------------------------------------------*/
+.badge{display:inline-block; padding:1px 8px; border-radius:10px; font-size:11.5px; border:1px solid}
+.badge.a{color:var(--accent); border-color:var(--accent); background:var(--accent-soft)}
+.badge.b{color:var(--primary); border-color:var(--primary); background:var(--primary-light)}
+.badge.c{color:var(--warning); border-color:var(--warning); background:var(--warning-soft)}
+.badge.d{color:var(--danger); border-color:var(--danger); background:var(--danger-soft)}
+
+ul,ol{margin:8px 0; padding-left:24px}
+li{margin:3px 0}
+footer{
+  margin-top:64px; padding-top:18px; border-top:1px solid var(--border);
+  color:var(--sub); font-size:12.5px;
+}
+
+/*--- 画面が狭いとき : 目次を上に畳む -------------------------------*/
+@media (max-width:900px){
+  #layout{display:block}
+  nav{
+    position:static; width:auto; height:auto; max-height:250px;
+    border-right:none; border-bottom:1px solid var(--border);
+  }
+  main{padding:24px 20px 72px}
+}
+
+@media (prefers-reduced-motion: reduce){
+  *{animation:none !important; transition:none !important}
+}
+
+/*--- 印刷 (PDF はこの指定で組む) --------------------------------*/
+@media print{
+  @page{size:A4; margin:14mm 12mm}
+  body{font-size:10.5pt; line-height:1.6}
+  #layout{display:block}
+  nav{display:none}
+  main{max-width:none; padding:0}
+  h2{page-break-after:avoid; break-after:avoid}
+  h3,h4{page-break-after:avoid; break-after:avoid}
+  table,pre,.note,.warn,.ok,.flow,.arch{page-break-inside:avoid; break-inside:avoid}
+  tr{page-break-inside:avoid; break-inside:avoid}
+  pre{background:#f2f4f7; color:#1e2b38; border:1px solid var(--border); font-size:8.5pt}
+  pre .c{color:#5a6b7c}
+  a{color:inherit; text-decoration:none}
+}
+</style>
+</head>
+<body>
+<div id="layout">
+<nav>
+  <h2>目次</h2>
+  <a href="#s1">1. 概要と方針</a>
+  <a href="#s2">2. 全体構成</a>
+  <a href="#s3">3. 1 回の要求の流れ</a>
+  <a href="#s4">4. ログインとセッション</a>
+  <a href="#s5">5. Entra ID サインイン</a>
+  <a href="#s6">6. 機能の出し分けと権限</a>
+  <a href="#s7">7. 画面の共通の作り</a>
+  <a href="#s8">8. 一覧と行の操作</a>
+  <a href="#s9">9. 帳票 (Excel・印刷・レイアウト)</a>
+  <a href="#s10">10. 明細行のある入力画面</a>
+  <a href="#s11">11. 証憑</a>
+  <a href="#s12">12. グラフ</a>
+  <a href="#s13">13. 裏で動く処理</a>
+  <a href="#s14">14. 設定</a>
+  <a href="#s15">15. 配置と起動</a>
+  <a href="#s16">16. 機能と画面の対応 (70 機能)</a>
+  <a href="#s17">17. 全ページ一覧 (125 ページ)</a>
+  <a href="#s18">18. WinForms 版との違い</a>
+  <a href="#s19">19. セキュリティ</a>
+  <a href="#s20">20. テスト</a>
+  <a href="#s21">21. 変更履歴</a>
+  <a href="#s22">22. 制約事項と未確認事項</a>
+</nav>
+<main>
+<header class="doc">
+  <h1>ワークフロー型基幹システム Web版 (ASP.NET Core) 設計書</h1>
+  <div class="meta">C# (ASP.NET Core Razor Pages / .NET 10) + Microsoft SQL Server ／
+  WinForms 版と業務ロジック・データベースを共有 ／ 2026年9月</div>
+</header>
+
+<!-- ============================================================ -->
+<h2 id="s1">1. 概要と方針</h2>
+
+<p>
+WinForms 版「ワークフロー型基幹システム」(設計書 : <code>docs/設計書.html</code>) と
+<b>同じ仕様</b>のシステムを、ブラウザから使える ASP.NET Core の Web アプリケーションとして作ったものです。
+対象の業務 (申請・承認・購買・販売・経費精算・会計・決算・グループ会社・工事・製造・人事・BI など) と、
+その規則 (消費税・承認ルート・仕訳・連結など) の説明は WinForms 版の設計書に譲り、
+本書は <b>Web 版として作り直した部分</b> — 画面・認証・セッション・共通部品・配置 — を説明します。
+</p>
+
+<h3>1-1. 方針 : 作り直すのは画面だけ</h3>
+<div class="table-scroll"><table>
+<tr><th style="width:170px">項目</th><th>方針</th><th style="width:260px">理由</th></tr>
+<tr><td>業務ロジック</td><td>WinForms 版の <code>ExpenseAccounting.Core</code> を <b>ProjectReference でそのまま参照</b>する。Web 版では SQL を書かず、計算もしない</td>
+    <td>2 つの版で計算がずれる余地をなくす。どちらで登録したデータも、もう一方でそのまま扱える</td></tr>
+<tr><td>データベース</td><td>WinForms 版と<b>同じ</b>統制データベース (<code>ExpenseAccountingCtlDb</code>) と会社ごとの業務データベースを使う。スキーマの変更なし</td>
+    <td>移行作業が要らない。2 つの版を同時に使える</td></tr>
+<tr><td>画面</td><td>WinForms の画面 (<code>src/ExpenseAccounting.App/Forms/*.cs</code>) を仕様とし、<b>項目・ボタン・確認文言・入力チェック・色分け・権限による出し分け</b>を同じにする</td>
+    <td>利用者が版を行き来しても迷わない。操作説明を共用できる</td></tr>
+<tr><td>形の違い</td><td>ダイアログ・ファイル選択・印刷プレビューなど、ブラウザに無いものだけを置き換える (18 章)</td>
+    <td>置き換えは「形」に限り、業務の流れは変えない</td></tr>
+<tr><td>外部ライブラリ</td><td>画面側は使わない (JavaScript・CSS ともに自作)。サーバー側は OpenID Connect の認証部品 1 つだけを足す</td>
+    <td>WinForms 版と同じく、部品の更新に振り回されない</td></tr>
+</table></div>
+
+<div class="note"><b>Node.js 版との関係</b>
+Node.js + React で作ったブラウザ版 (<code>workflow-kikan-web</code>) とは別物です。
+あちらは業務ロジックを JavaScript で書き直していますが、本書の Web 版は C# の Core をそのまま使うので、
+計算の一致をテストで突き合わせる必要がありません。ポートは Node 版 (5180) と重ならない 5190 を使います。
+</div>
+
+<h3>1-2. 規模</h3>
+<div class="table-scroll"><table>
+<tr><th>対象</th><th class="num">ファイル数</th><th class="num">行数</th><th>内容</th></tr>
+<tr><td>C# (<code>.cs</code>)</td><td class="num">141</td><td class="num">21,375</td><td>PageModel (画面の処理)・共通部品 (<code>Infrastructure</code>)・起動処理</td></tr>
+<tr><td>Razor (<code>.cshtml</code>)</td><td class="num">148</td><td class="num">13,174</td><td>画面 120 ページと部分ビュー</td></tr>
+<tr><td>JavaScript</td><td class="num">1</td><td class="num">282</td><td><code>wwwroot/js/site.js</code> (共通の動き。画面固有の小さなスクリプトは各ページに置く)</td></tr>
+<tr><td>CSS</td><td class="num">1</td><td class="num">309</td><td><code>wwwroot/css/site.css</code> (色は WinForms 版の <code>Ui</code> クラスと同じ値)</td></tr>
+<tr><td>テスト</td><td class="num">7</td><td class="num">—</td><td><code>tests/ExpenseAccounting.Web.Tests</code> 44 件 (20 章)</td></tr>
+</table></div>
+
+<!-- ============================================================ -->
+<h2 id="s2">2. 全体構成</h2>
+
+<div class="arch">
+  <div class="layer ui">
+    <h4>ブラウザ</h4>
+    HTML + 共通の <code>site.js</code> / <code>site.css</code>。画面の状態は持たず、操作はすべてフォームの送信 (GET/POST) でサーバーに渡す
+  </div>
+  <div class="layer ui">
+    <h4>ExpenseAccounting.Web (ASP.NET Core Razor Pages) — 本書の対象</h4>
+    <div class="items">
+      <span>Pages/* (120 ページ)</span><span>KikanPageModel (画面の基底)</span><span>KikanPageFilter (復元・出し分け)</span>
+      <span>KikanSession (業務サービスの入れ物)</span><span>GridModel / _Grid</span><span>ReportExport / _PrintReport</span>
+      <span>ChartSvg</span><span>EvidenceUpload / _Evidence</span><span>EdiSchedulerService</span><span>Cookie 認証 + OpenID Connect</span>
+    </div>
+  </div>
+  <div class="layer svc">
+    <h4>ExpenseAccounting.Core (WinForms 版と共通・変更なし)</h4>
+    <div class="items">
+      <span>Services (業務ロジック)</span><span>Models</span><span>Data/Database</span><span>XlsxWriter</span><span>ZenginWriter</span>
+    </div>
+  </div>
+  <div class="layer db">
+    <h4>Microsoft SQL Server (WinForms 版と共通)</h4>
+    <div class="items">
+      <span>ExpenseAccountingCtlDb (統制 : 会社・分散処理)</span><span>ExpenseAccountingDb (親会社 C001)</span>
+      <span>ExpenseAccountingDb_C002 / _C003 / …</span>
+    </div>
+  </div>
+</div>
+
+<h3>2-1. ソリューションの中の位置</h3>
+<div class="table-scroll"><table>
+<tr><th>プロジェクト</th><th>役割</th></tr>
+<tr><td><code>src/ExpenseAccounting.Core</code></td><td>業務ロジック。WinForms 版・Web 版・DbSetup・EdiRunner が共有する</td></tr>
+<tr><td><code>src/ExpenseAccounting.App</code></td><td>WinForms 版の画面</td></tr>
+<tr><td><code>src/ExpenseAccounting.Web</code></td><td><b>Web 版の画面 (本書)</b></td></tr>
+<tr><td><code>src/ExpenseAccounting.DbSetup</code></td><td>データベースの作成・デモデータ・接続確認 (<code>--check</code>)。Web 版の起動スクリプトも使う</td></tr>
+<tr><td><code>src/ExpenseAccounting.EdiRunner</code></td><td>EDI のコンソール実行</td></tr>
+<tr><td><code>tests/ExpenseAccounting.Tests</code></td><td>Core のテスト</td></tr>
+<tr><td><code>tests/ExpenseAccounting.Web.Tests</code></td><td><b>Web 版のテスト (20 章)</b></td></tr>
+</table></div>
+
+<h3>2-2. Web プロジェクトのフォルダ</h3>
+<pre><code>src/ExpenseAccounting.Web/
+├─ Program.cs                  <span class="c">起動・認証・Razor Pages・裏の処理の登録</span>
+├─ appsettings.json            <span class="c">設定 (kikan / web セクション。Git の管理外)</span>
+├─ PORTING.md                  <span class="c">WinForms 画面を移すときの決まりごと</span>
+├─ Infrastructure/             <span class="c">共通部品</span>
+│   ├─ KikanSession.cs         <span class="c">業務サービス一式。WinForms 版 Session に当たる</span>
+│   ├─ KikanPageModel.cs       <span class="c">画面の基底 (TryRun・メッセージ・戻り先・Excel/印刷)</span>
+│   ├─ KikanPageFilter.cs      <span class="c">全画面の前で利用者を復元し、機能の出し分けを見る</span>
+│   ├─ FeatureRoutes.cs        <span class="c">機能キー → URL (メニューの元)</span>
+│   ├─ GridModel.cs / ReportExport.cs / ReportButtons.cs / ChartSvg.cs
+│   ├─ EntraAuth.cs / Settings.cs / StatusBar.cs
+│   ├─ EvidenceUpload.cs / EvidenceBox.cs
+│   └─ EdiSchedulerService.cs
+├─ Pages/                      <span class="c">画面。フォルダ名 = URL</span>
+│   ├─ Shared/_Layout / _Grid / _Flash / _ReportButtons / _PrintReport / _Evidence
+│   ├─ Login / EntraLink / Logout / ChangePassword / Dashboard / Evidence / Denied / Error
+│   └─ Expense/ General/ Approval/ Tasks/ Board/ Procurement/ Sales/ Construction/ Accounting/
+│      Manufacturing/ Hr/ Reports/ Bi/ Closing/ Admin/ Group/ System/
+└─ wwwroot/css/site.css, js/site.js, favicon.svg</code></pre>
+
+<!-- ============================================================ -->
+<h2 id="s3">3. 1 回の要求の流れ</h2>
+
+<p>
+WinForms 版はアプリを開いている間ずっと 1 つの <code>Session</code> を使い回しますが、
+Web 版は <b>要求 (リクエスト) のたびに Cookie から会社と利用者を復元し、業務サービスを組み直します</b>。
+サービスは会社のデータベースを指す <code>Database</code> を受け取るだけの軽いオブジェクトなので、毎回作っても負担になりません。
+</p>
+
+<div class="flow">
+  <div class="step"><b>Cookie 認証</b><span>kikan.auth を検証</span></div><div class="arrow">→</div>
+  <div class="step"><b>KikanPageFilter</b><span>会社・利用者を復元</span></div><div class="arrow">→</div>
+  <div class="step"><b>機能の判定</b><span>[Feature] × 見える機能</span></div><div class="arrow">→</div>
+  <div class="step"><b>ハンドラ</b><span>OnGet / OnPostXxx</span></div><div class="arrow">→</div>
+  <div class="step"><b>Core のサービス</b><span>WinForms 版と同じ</span></div><div class="arrow">→</div>
+  <div class="step"><b>SQL Server</b><span>会社のデータベース</span></div>
+</div>
+
+<ol>
+  <li><b>Cookie 認証</b> : ログインしていなければログイン画面へ回す (<code>AuthorizeFolder("/")</code>)。</li>
+  <li><b>復元</b> (<code>KikanSession.Restore</code>) : Cookie の会社コードで統制データベースから会社を引き、
+      <code>SwitchCompany</code> で接続を切り替える。次に利用者 ID で <code>MasterService.GetUser</code> を読み、
+      <b>無効になっていれば締め出す</b> (Cookie を消してログイン画面へ)。</li>
+  <li><b>機能の判定</b> : 画面の <code>[Feature]</code> に書いた機能キーのどれも見えていなければ <code>/Denied</code> へ (6 章)。</li>
+  <li><b>ハンドラ</b> : 表示は <code>OnGet</code>、操作は <code>OnPostXxx</code>。操作のあとは必ずリダイレクトして GET に戻す (7 章)。</li>
+  <li><b>サービス</b> : WinForms 版と同じメソッドを同じ引数で呼ぶ。権限の最終判定・入力チェック・計算はここで行う。</li>
+</ol>
+
+<div class="ok"><b>利用者の状態がすぐ効く</b>
+要求のたびに利用者を読み直すので、管理者が利用者を無効にしたり、ロールや機能の表示設定を変えたりすると、
+その利用者の<b>次の操作から</b>反映されます (ログインし直してもらう必要がありません)。
+</div>
+
+<!-- ============================================================ -->
+<h2 id="s4">4. ログインとセッション</h2>
+
+<h3>4-1. ログイン画面</h3>
+<ol>
+  <li>統制データベースから会社の一覧を読み、選べるようにする (<code>CompanyService.ListCompanies</code>)。
+      読めない場合は「単独のデータベースとして開きます」と出し、既定の接続で動く (WinForms 版と同じ)。</li>
+  <li>選んだ会社のデータベースへつながるかを確かめる (<code>TestCompany</code>)。つながらなければ理由を出して止める。</li>
+  <li>その会社のデータベースで認証する (<code>AuthService.Login</code>)。
+      PBKDF2-HMAC-SHA256 10 万回・5 回失敗で 15 分ロック・存在しない ID も同じ所要時間と文言、は<b>サービス側の規則</b>なので WinForms 版とまったく同じ。</li>
+  <li>成功したら Cookie を発行してダッシュボードへ。</li>
+</ol>
+
+<h3>4-2. Cookie (セッション)</h3>
+<div class="table-scroll"><table>
+<tr><th style="width:190px">項目</th><th>内容</th></tr>
+<tr><td>名前</td><td><code>kikan.auth</code></td></tr>
+<tr><td>中身</td><td>会社コード (<code>kikan:company</code>) と利用者 ID (<code>kikan:uid</code>) だけ。権限や名前は入れない (毎回 DB から読む)</td></tr>
+<tr><td>保護</td><td>ASP.NET Core の Data Protection で暗号化。鍵はアプリのフォルダの <code>keys/</code> に置き、再起動してもログインが切れない</td></tr>
+<tr><td>属性</td><td><code>HttpOnly</code> (JavaScript から読めない)・<code>SameSite=Lax</code></td></tr>
+<tr><td>有効期間</td><td>操作が無いまま <code>web.sessionMinutes</code> (既定 480 分) で切れる。操作するたびに延びる (スライディング)</td></tr>
+<tr><td>サーバー側の状態</td><td>持たない。Cookie だけで復元できるので、サーバーを再起動しても利用者の作業は途切れない</td></tr>
+</table></div>
+
+<h3>4-3. ログアウトとパスワード変更</h3>
+<ul>
+  <li>ログアウトは確認のうえ、監査ログに <code>LOGOUT</code> を残して Cookie を消す (<code>AuthService.Logout</code>)。</li>
+  <li>パスワード変更は <code>AuthService.ChangePassword</code> (強度の規則もサービス側)。画面は上部バーの [パスワード変更] から。</li>
+</ul>
+
+<!-- ============================================================ -->
+<h2 id="s5">5. Entra ID サインイン</h2>
+
+<p>
+WinForms 版は MSAL のパブリッククライアント (端末のブラウザで認証してアプリに戻る) ですが、
+Web 版は<b>サーバーがトークンを受け取る機密クライアント</b>です。
+そのため Entra ID には WinForms 版とは<b>別のアプリ登録</b> (プラットフォーム「Web」+ クライアントシークレット) を使います。
+利用者への突き合わせは WinForms 版と同じ <code>AuthService.LoginWithEntra</code> / <code>LinkAndLogin</code> なので、
+<code>m_user.EntraObjectId</code> の紐づけは 2 つの版で共通です。
+</p>
+
+<div class="flow">
+  <div class="step"><b>会社を選んで</b><span>[Microsoft アカウントで…]</span></div><div class="arrow">→</div>
+  <div class="step"><b>/Login/Entra</b><span>会社を控えて認可要求</span></div><div class="arrow">→</div>
+  <div class="step"><b>Entra ID</b><span>サインイン</span></div><div class="arrow">→</div>
+  <div class="step"><b>/signin-oidc</b><span>コード → トークン検証</span></div><div class="arrow">→</div>
+  <div class="step"><b>/EntraLink/Callback</b><span>利用者に突き合わせ</span></div><div class="arrow">→</div>
+  <div class="step"><b>ダッシュボード</b><span>Cookie を発行</span></div>
+</div>
+
+<div class="table-scroll"><table>
+<tr><th style="width:190px">項目</th><th>内容</th></tr>
+<tr><td>方式</td><td>OpenID Connect 認可コードフロー + PKCE (<code>Microsoft.AspNetCore.Authentication.OpenIdConnect</code>)</td></tr>
+<tr><td>戻り方</td><td><code>response_mode=query</code> (GET で戻す)。<code>form_post</code> だとサイトをまたぐ POST になり、http では SameSite の制限で相関用の Cookie が届かず失敗するため</td></tr>
+<tr><td>一時 Cookie</td><td>Entra ID の結果はいったん <code>kikan.entra</code> (10 分) に置き、突き合わせが済んだら消す</td></tr>
+<tr><td>突き合わせの鍵</td><td><code>oid</code> (オブジェクト ID)。見つからなければ <code>preferred_username</code> とメールアドレスで初回だけ自動で紐づける (<code>autoLinkByEmail</code>)</td></tr>
+<tr><td>利用者がいない場合</td><td><code>/EntraLink</code> で本システムのログイン ID とパスワードを入れてもらい、本人確認してから紐づける。他人に紐づいたアカウントは奪えない (サービス側の判定)</td></tr>
+<tr><td>パスワードの併用</td><td><code>allowPasswordLogin=false</code> なら ID・パスワードの入力欄を無効にする</td></tr>
+<tr><td>設定の不足</td><td>有効にしたのに足りない設定があれば、ログイン画面に理由を出す (黙って隠さない)</td></tr>
+</table></div>
+
+<div class="ok"><b>実地確認済み (2026年9月25日)</b>
+アプリ登録「基幹システムテスト_ASP版」(リダイレクト URI <code>http://localhost:5190/signin-oidc</code>) で、
+<code>USERVANDLE@HideoArai537.onmicrosoft.com</code> によるサインインから admin としてのログインまでを通しで確認しました
+(監査ログに <code>LOGIN_ENTRA</code>)。WinForms 版で作った紐づけがそのまま使われています。
+</div>
+
+<!-- ============================================================ -->
+<h2 id="s6">6. 機能の出し分けと権限</h2>
+
+<h3>6-1. メニュー</h3>
+<p>
+メニューは WinForms 版と同じく <code>m_feature</code> (ロール既定) × <code>m_user_feature</code> (利用者ごとの上書き) ×
+業態 (<code>BUSINESS_TYPES</code>) × 親会社かどうか で決まります (<code>FeatureService.GetVisibleKeys</code>)。
+Web 版はその結果と <code>FeatureRoutes</code> (機能キー → URL) を突き合わせ、区分ごとにまとめて左に並べます。
+URL を持たない機能はメニューに出しません (押しても何も起きない項目を作らないため)。
+</p>
+
+<h3>6-2. 画面を開く条件 [Feature]</h3>
+<pre><code>[Feature(Codes.Features.ExpenseList, Codes.Features.Approval, Codes.Features.Dashboard)]
+public sealed class DetailModel : KikanPageModel   <span class="c">// 経費の詳細 : どれか 1 つが見えていれば開ける</span></code></pre>
+<ul>
+  <li>メニューから開く画面は、その機能キーを書く。</li>
+  <li>複数の画面から開かれる補助画面 (詳細・入力) は、入口になる機能キーを並べる。どれか 1 つが見えていれば開ける。</li>
+  <li>URL を直接打っても、見えていない機能の画面は <code>/Denied</code> に回る。</li>
+  <li><code>[Feature]</code> の無い画面はログインしていれば開ける (帳票レイアウトの編集・パスワード変更・証憑の操作)。</li>
+  <li>ログインしていなくても開けるのは <code>Login</code> / <code>EntraLink</code> / <code>Error</code> / <code>Denied</code> の 4 つだけ (テストで見張る)。</li>
+</ul>
+
+<div class="warn"><b>出し分けは「導線」であって権限ではない</b>
+WinForms 版と同じ設計です。承認できるか・経理だけの操作か・自分の申請か、といった<b>権限の最終判定はサービス側</b>で行います。
+画面はボタンの出し分けを WinForms 版に合わせているだけで、画面を迂回して POST しても、サービスが同じ理由で断ります。
+</div>
+
+<!-- ============================================================ -->
+<h2 id="s7">7. 画面の共通の作り</h2>
+
+<h3>7-1. 画面の骨組み</h3>
+<p>
+上部バー (システム名・会社名・利用者・パスワード変更・ログアウト)、左のメニュー、中央の画面、下端の状態欄、の 4 つで、
+WinForms 版の MainForm と同じ並びです。状態欄には WinForms 版と同じく
+「会社 | 会計年度 | 今日の会計期間とその締め状態 | 接続先 (サーバー / データベース)」を出し、
+経理・管理者には EDI のスケジュール実行の結果も添えます。
+</p>
+
+<h3>7-2. PageModel の基底 (KikanPageModel)</h3>
+<div class="table-scroll"><table>
+<tr><th style="width:210px">名前</th><th>役割</th><th style="width:220px">WinForms 版の相当</th></tr>
+<tr><td><code>S</code></td><td>業務サービス一式 (<code>S.Expense</code>・<code>S.Master</code>・<code>S.Invoice</code> …)</td><td><code>Session</code></td></tr>
+<tr><td><code>Me</code></td><td>ログイン中の利用者</td><td><code>Session.CurrentUser</code></td></tr>
+<tr><td><code>TryRun</code> / <code>TryGet</code></td><td>実行して、失敗したら理由をメッセージに入れる。業務例外は文言そのまま、想定外の例外は「処理中にエラーが発生しました」を前置き</td><td><code>Run</code> / <code>TryRun</code> / <code>Ui.ShowException</code></td></tr>
+<tr><td><code>FlashInfo</code> / <code>FlashWarn</code> / <code>FlashError</code></td><td>リダイレクト後の画面に 1 回だけ出すお知らせ (TempData)</td><td><code>Ui.Info</code> / <code>Ui.Warn</code></td></tr>
+<tr><td><code>ReturnToSelf()</code></td><td>操作のあと、同じ画面・同じ検索条件の GET に戻す (同じ名前の条件が複数あっても保つ)</td><td>操作後の <code>ReloadData()</code></td></tr>
+<tr><td><code>ReturnTo(returnUrl, 既定)</code></td><td>別画面で作業して元の画面へ戻る。戻り先は<b>自サイトの URL に限る</b> (<code>Url.IsLocalUrl</code>)</td><td>ダイアログを閉じて呼び出し元へ</td></tr>
+<tr><td><code>CurrentUrl</code> / <code>HandlerUrl</code></td><td>いまの URL (戻り先として渡す) / 同じ条件で別ハンドラ (CSV など) を呼ぶ URL</td><td>—</td></tr>
+<tr><td><code>GetReport(which)</code></td><td>実装すると Excel 出力 (<code>OnGetExcel</code>) と印刷 (<code>OnGetPrint</code>) の入口が付く (9 章)</td><td><code>ReportOutput.Buttons</code></td></tr>
+<tr><td><code>Csv(grid, 名前)</code></td><td>表を UTF-8 (BOM 付き) の CSV で返す</td><td><code>Ui.ExportGridToCsv</code></td></tr>
+</table></div>
+
+<h3>7-3. 操作のあとは必ず GET に戻す (PRG)</h3>
+<p>
+登録・承認・転記などの POST は、処理のあと必ずリダイレクトして GET で画面を出し直します。
+ブラウザの再読み込みや戻るボタンで<b>同じ操作が二重に走らない</b>ようにするためです。
+入力エラーで入力内容を残したいときだけ、リダイレクトせずにその場で画面を返します。
+</p>
+
+<h3>7-4. ダイアログの置き換え</h3>
+<div class="table-scroll"><table>
+<tr><th style="width:280px">WinForms 版</th><th>Web 版</th></tr>
+<tr><td>大きな入力・詳細のダイアログ (XxxEditForm など)</td><td>別のページ。<code>returnUrl</code> を受け取り、保存したら戻る</td></tr>
+<tr><td>確認 (<code>Ui.Confirm</code>)</td><td>ボタンに <code>data-confirm</code> (ブラウザの確認)</td></tr>
+<tr><td>理由の入力 (<code>CommentForm</code>)</td><td>ボタンに <code>data-prompt</code> (画面内の入力欄。必須なら空で送れない)</td></tr>
+<tr><td>数項目の小さなダイアログ</td><td>同じページ内の入力欄 (カード・折りたたみ) か小さな別ページ。項目・既定値・確認文言は同じ</td></tr>
+<tr><td>保存前の「警告があります。このまま保存しますか?」</td><td>警告の一覧を画面に出し、ボタンを「警告を確認して保存する」に替える</td></tr>
+<tr><td>計算結果を見せてから実行する確認 (完成工事振替など)</td><td>確認文を画面上部のカードに出し、そこから実行する</td></tr>
+</table></div>
+
+<!-- ============================================================ -->
+<h2 id="s8">8. 一覧と行の操作</h2>
+
+<h3>8-1. GridModel と _Grid</h3>
+<p>
+WinForms 版の DataGridView に当たります。値は<b>生の型のまま</b> (金額は decimal、日付は DateTime) 持ち、
+表示のときに列の種類で書式を付けます。同じ値を Excel と印刷にも渡すので、<b>画面と帳票の数字が必ず一致</b>します。
+</p>
+<pre><code>Grid.Col("RequestNo", "申請番号", 130).Date("RequestDate", "申請日").Money("TotalAmount", "税込金額");
+var row = Grid.Add(r.RequestId, r.RequestNo, r.RequestDate, r.TotalAmount);   <span class="c">// 先頭が行のキー</span>
+row.Label = $"{r.RequestNo} {r.Title}";   <span class="c">// 確認文の {label} に入る</span>
+row.Href  = $"/Expense/Detail?id={r.RequestId}";   <span class="c">// ダブルクリックで開く</span>
+row.Css("Status", "text-warning");        <span class="c">// セルの色 (WinForms 版の Style.ForeColor)</span></code></pre>
+<ul>
+  <li>金額列は負数を <b>△</b> で出す (WinForms 版の <code>MoneyCol</code>・帳票の <code>ReportFormatter</code> と同じ規則。テストで一致を見る)。</li>
+  <li><b>列の名前は WinForms 版の列名と同じ</b>にする。帳票 (<code>ReportCatalog</code>) の列キーとこの名前で突き合わせるため。</li>
+  <li>行をクリックで選択、ダブルクリックで開く、見出しをクリックで並べ替え (画面の中だけ)。</li>
+</ul>
+
+<h3>8-2. 行を選んで押すボタン (site.js)</h3>
+<p>WinForms 版の「一覧で行を選んで下のボタンを押す」操作を、HTML の属性だけで書けるようにしてあります。</p>
+<div class="table-scroll"><table>
+<tr><th style="width:190px">属性</th><th>動き</th></tr>
+<tr><td><code>data-grid="表の id"</code></td><td>選んだ行のキーを送る。選んでいなければ <code>data-need-select</code> の文言で止める</td></tr>
+<tr><td><code>data-nav="/X?id={id}"</code></td><td>選んだ行で画面を移る</td></tr>
+<tr><td><code>data-confirm="…{label}…"</code></td><td>確認を出す。<code>{label}</code> は選んだ行の Label</td></tr>
+<tr><td><code>data-prompt</code> / <code>data-prompt-required</code></td><td>理由などを入力してもらって <code>comment</code> として送る</td></tr>
+<tr><td><code>data-autosubmit</code></td><td>選択を変えたらすぐ送る (年度・会社の切り替えなど)</td></tr>
+<tr><td><code>data-add-row</code> / <code>.row-remove</code></td><td>明細行の追加 (<code>&lt;template&gt;</code> を複製) と削除 (10 章)</td></tr>
+<tr><td><code>data-picker</code> + <code>&lt;datalist&gt;</code></td><td>コード入力と候補 (WinForms 版の CodePickerBox)。名称を隣に出す</td></tr>
+<tr><td><code>class="money"</code></td><td>金額の入力欄。桁区切りを付けて見せ、送るときは外す</td></tr>
+</table></div>
+<p>
+同じ画面への POST には、いまの検索条件 (URL の問い合わせ文字列) を自動で引き継ぎます。
+操作のあと、同じ条件の一覧に戻すためです。
+</p>
+
+<!-- ============================================================ -->
+<h2 id="s9">9. 帳票 (Excel・印刷・レイアウト)</h2>
+
+<p>
+WinForms 版の「Excel出力」「印刷」「レイアウト」の 3 つのボタン (<code>ReportOutput.Buttons</code>) は、
+部分ビュー <code>_ReportButtons</code> と、画面ごとの <code>GetReport</code> の実装で置き換えています。
+</p>
+
+<div class="flow">
+  <div class="step"><b>画面の表</b><span>GetReport が返す</span></div><div class="arrow">→</div>
+  <div class="step"><b>レイアウト</b><span>利用者 → 全社 → 既定</span></div><div class="arrow">→</div>
+  <div class="step"><b>ReportTable</b><span>列を並べ替え</span></div><div class="arrow">→</div>
+  <div class="step"><b>Excel</b><span>XlsxWriter (Core)</span></div>
+  <div class="arrow">／</div>
+  <div class="step"><b>印刷用の文書</b><span>_PrintReport</span></div>
+</div>
+
+<ul>
+  <li><b>集計をやり直さない</b> : 帳票は画面と同じ条件で読み込んだ表そのものを使う。</li>
+  <li><b>レイアウト</b> : <code>LayoutService.ResolveReportLayout</code> で「利用者の設定 → 全社の既定 → プログラムの既定」の順に探す (WinForms 版と同じ表 <code>m_report_layout</code> を使うので、どちらで決めた設定も両方に効く)。</li>
+  <li><b>Excel</b> : Core の <code>XlsxWriter</code> をそのまま使う (数値は数値・日付は Excel の通し番号)。ダウンロードで返す。</li>
+  <li><b>印刷</b> : 別タブに<b>帳票だけの文書</b>を組み直し、用紙・向き・余白を <code>@page</code> で指定して自動で印刷ダイアログを出す。
+      列の幅が用紙に収まらないときは全体を同じ割合で縮めて脚注で断る (WinForms 版の <code>ReportPrinter</code> と同じ規則)。
+      合計行・縞模様・罫線・見出しの繰り返し・社名・出力日時も設定どおり。</li>
+  <li><b>レイアウトの編集</b> : <code>/Reports/LayoutEdit?key=…</code>。[Feature] を付けず、ログインしていれば誰でも自分の設定を作れる。全社の既定を保存できるのは管理者だけ (サービス側で判定)。</li>
+</ul>
+
+<!-- ============================================================ -->
+<h2 id="s10">10. 明細行のある入力画面</h2>
+
+<p>
+WinForms 版では明細を行ごとのダイアログや表の直接編集で入れていました。Web 版は<b>表の中で直接入力</b>し、
+合計・消費税・入力チェックは<b>サーバーで計算して出し直します</b>。
+</p>
+<pre><code>&lt;input type="hidden" name="Lines.Index" value="k1"&gt;          <span class="c">&lt;!-- 行の鍵。並び順 = 画面の順 --&gt;</span>
+&lt;input name="Lines[k1].CategoryCode" …&gt;&lt;input name="Lines[k1].Amount" class="money" …&gt;
+&lt;template id="line-template"&gt; … Lines[__i__].… … &lt;/template&gt;   <span class="c">&lt;!-- 行の雛形 --&gt;</span>
+&lt;button type="button" data-add-row="line-template" data-target="lines"&gt;明細を追加&lt;/button&gt;</code></pre>
+<ul>
+  <li>[再計算・入力チェック] はサーバーで WinForms 版と同じサービス (例 : <code>TaxCalculator.Apply</code> → <code>ExpenseService.Recalculate</code> / <code>Validate</code>) を通して画面を返す。</li>
+  <li><b>保存・申請のときも必ず同じ計算を通す</b>。画面に出ている数字が古いまま保存されることはない。</li>
+  <li>行の並べ替え・複製・削除は画面の中 (JavaScript) で行う。画面によっては、計算に要らない小計だけを JavaScript で先に出す (保存時はサーバーで計算し直す)。</li>
+  <li>画面に出していない値 (請求書の仕入単価など) は、<b>保存済みの明細なら DB の元の値を使う</b> (21 章の修正)。</li>
+</ul>
+
+<!-- ============================================================ -->
+<h2 id="s11">11. 証憑</h2>
+
+<p>
+WinForms 版の EvidencePanel に当たる部分ビュー <code>_Evidence</code> と、操作を受ける <code>/Evidence</code> で構成します。
+保管の規則 (保管フォルダ・ファイル名・SHA-256・フォルダのロック) は <code>EvidenceService</code> のままです。
+</p>
+<div class="table-scroll"><table>
+<tr><th style="width:170px">操作</th><th>Web 版での実現</th></tr>
+<tr><td>添付 (取り込む)</td><td>ブラウザから送られたファイルを一時フォルダに元の名前で置き、<code>Register(COPY)</code> に渡して一時ファイルは消す (<code>EvidenceUpload</code>)。上限 50MB はサービス側</td></tr>
+<tr><td>添付 (パスを登録)</td><td>サーバーから見えるパス (UNC など) を文字で入れる</td></tr>
+<tr><td>開く</td><td>ファイルをブラウザへ送る。PDF と画像はブラウザ内で開き、それ以外は保存させる</td></tr>
+<tr><td>フォルダのロック・解除・整合性チェック・登録解除</td><td>サービスをそのまま呼ぶ。解除は理由必須・経理と管理者だけ (サービスで判定)</td></tr>
+<tr><td>新規作成中の添付</td><td>入力画面の「保存時に添付する証憑」で選び、保存した直後に登録する (WinForms 版の <code>CommitPending</code>)</td></tr>
+</table></div>
+
+<!-- ============================================================ -->
+<h2 id="s12">12. グラフ</h2>
+<p>
+WinForms 版の ChartPanel (GDI+ の自前描画) を、<b>同じ寸法・同じ規則のまま SVG</b> で描く <code>ChartSvg</code> に置き換えました。
+外部ライブラリは使いません。縦棒・折れ線 (棒との重ね描き)・横棒・円の 4 種類で、
+縦軸の単位は桁から千・百万・億を自動で選び、横棒の値ラベルは棒ごとに桁に合った単位で書きます。
+マイナスの横棒は赤、円の内訳は右側に並べます。項目名は HTML としてエスケープします。
+</p>
+
+<!-- ============================================================ -->
+<h2 id="s13">13. 裏で動く処理</h2>
+
+<h3>13-1. EDI のスケジュール実行</h3>
+<p>
+WinForms 版は「経理か管理者がログインしている間だけ」アプリ内のタイマーで 1 分ごとに実行していましたが、
+Web 版はサーバーが常に動いているので、<code>EdiSchedulerService</code> が<b>全社ぶんを 1 分ごと</b>に見ます
+(<code>EdiService.RunDue</code>)。実行対象はデータベース側で 1 件ずつ確保するので、WinForms 版や EdiRunner と同時に動いても二重に処理しません。
+失敗しても止めず、結果は状態欄に出します。止めたい場合は <code>web.ediScheduler=false</code>。
+</p>
+
+<h3>13-2. 分散処理</h3>
+<p>
+連結の取込・内部取引の抽出・所要量計算など、分散処理を使う操作は <b>Web サーバーのプロセスの中で</b>
+<code>DistributedJobRunner</code> を動かします。つまり Web サーバー自身が処理ノードとして加わります。
+分散処理モニタの自動更新は 3 秒ごとの再読み込みです。
+</p>
+
+<h3>13-3. グループ会社のデータベース作成</h3>
+<p>
+[データベースを作成] (<code>CompanyProvisioner</code>) は実行ファイルの隣の <code>db</code> フォルダから SQL を探すので、
+<code>db/*.sql</code> を Web プロジェクトの出力と発行物にコピーする設定を入れてあります。
+</p>
+
+<!-- ============================================================ -->
+<h2 id="s14">14. 設定</h2>
+<p><code>src/ExpenseAccounting.Web/appsettings.json</code>。シークレットを含むため Git の管理外です。</p>
+
+<h3>14-1. kikan セクション (WinForms 版の appsettings.json と同じ項目)</h3>
+<div class="table-scroll"><table>
+<tr><th style="width:230px">キー</th><th>内容</th></tr>
+<tr><td><code>connectionString</code></td><td>既定の業務データベース (単独運用のとき・会社一覧が読めないとき)</td></tr>
+<tr><td><code>controlDatabase</code></td><td>統制データベースの名前 (既定 <code>ExpenseAccountingCtlDb</code>)</td></tr>
+<tr><td><code>defaultCompanyCode</code></td><td>ログイン画面で最初に選ぶ会社</td></tr>
+<tr><td><code>receiptFolder</code> / <code>exportFolder</code></td><td>証憑・領収書の保管フォルダ / 出力フォルダ。空ならアプリのフォルダの下</td></tr>
+<tr><td><code>entraId.*</code></td><td><code>enabled</code>・<code>tenantId</code>・<code>clientId</code>・<code>allowPasswordLogin</code>・<code>autoLinkByEmail</code></td></tr>
+<tr><td><code>smtp.*</code></td><td>EDI の失敗通知のメール送信</td></tr>
+</table></div>
+
+<h3>14-2. web セクション (Web 版だけの設定)</h3>
+<div class="table-scroll"><table>
+<tr><th style="width:230px">キー</th><th>既定</th><th>内容</th></tr>
+<tr><td><code>urls</code></td><td><code>http://localhost:5190</code></td><td>待ち受ける URL</td></tr>
+<tr><td><code>sessionMinutes</code></td><td>480</td><td>操作が無いまま過ぎたらログアウトする分数</td></tr>
+<tr><td><code>ediScheduler</code></td><td>true</td><td>EDI のスケジュール実行をこのサーバーで回すか</td></tr>
+<tr><td><code>entraClientSecret</code></td><td>(空)</td><td>Entra ID の「Web」用クライアントシークレット。空なら Entra ID サインインを出さない</td></tr>
+<tr><td><code>entraCallbackPath</code></td><td><code>/signin-oidc</code></td><td>Entra ID からの戻り先。アプリ登録のリダイレクト URI と合わせる</td></tr>
+</table></div>
+<p>いずれも環境変数 (<code>kikan__connectionString</code> など) やコマンドライン引数 (<code>--web:urls=…</code>) で上書きできます。</p>
+
+<!-- ============================================================ -->
+<h2 id="s15">15. 配置と起動</h2>
+<div class="table-scroll"><table>
+<tr><th style="width:230px">方法</th><th>内容</th></tr>
+<tr><td>デスクトップのショートカット</td><td>「ワークフロー型基幹システム (Web版)」→ <code>start-web.cmd</code> を実行</td></tr>
+<tr><td><code>start-web.cmd</code></td><td>ビルド (Release) → DB 接続の確認 (<code>DbSetup --check</code>) → Web サーバーの起動 → 応答を確かめてからブラウザで <code>http://localhost:5190/</code> を開く。止めるときは Ctrl+C</td></tr>
+<tr><td>開発時</td><td><code>dotnet run --project src\ExpenseAccounting.Web</code></td></tr>
+<tr><td>前提</td><td>.NET 10 SDK、SQL Server (WinForms 版と同じデータベースが作成済みであること)</td></tr>
+</table></div>
+<div class="warn"><b>社内の複数の端末から使う場合</b>
+いまの設定は自分の PC (<code>localhost</code>) だけで使う前提です。複数の利用者で使うには、
+HTTPS の終端 (IIS やリバースプロキシ)・<code>web.urls</code> の変更・Entra ID のリダイレクト URI の追加・
+Windows 認証で SQL Server に接続するサービスアカウントの決定、が要ります (22 章)。
+</div>
+
+<!-- ============================================================ -->
+<h2 id="s16">16. 機能と画面の対応 (70 機能)</h2>
+<p>
+メニューに出る 70 機能すべてについて、WinForms 版の画面と Web 版の URL を並べます。
+この対応は <code>FeatureRoutes.cs</code> にあり、「WinForms 版の全機能に Web 版の画面がある」ことと
+「URL ごとにページのファイルがある」ことをテストで見張っています。
+<span class="badge c">物販</span> などの印は業態で出し分ける機能、<span class="badge c">親会社のみ</span> は親会社でログインしたときだけ出る機能です。
+</p>
+<div class="table-scroll"><table>
+<tr><th>区分</th><th>機能 (メニュー)</th><th>機能キー</th><th>WinForms の画面</th><th>Web の URL</th><th>既定のロール</th></tr>
+<tr><td>ホーム</td><td>ダッシュボード</td><td><code>dashboard</code></td><td><code>DashboardView</code></td><td><code>/Dashboard</code></td><td>一般・部門長・経理・役員・管理者</td></tr>
+<tr><td>ホーム</td><td>掲示板</td><td><code>board</code></td><td><code>BulletinView</code></td><td><code>/Board</code></td><td>一般・部門長・経理・役員・管理者</td></tr>
+<tr><td>経費精算</td><td>経費申請一覧</td><td><code>expense.list</code></td><td><code>ExpenseListView</code></td><td><code>/Expense</code></td><td>一般・部門長・経理・役員・管理者</td></tr>
+<tr><td>経費精算</td><td>経費の新規申請</td><td><code>expense.new</code></td><td><code>ExpenseEditForm</code></td><td><code>/Expense/Edit</code></td><td>一般・部門長・経理・役員・管理者</td></tr>
+<tr><td>申請</td><td>申請一覧 (稟議など)</td><td><code>general.list</code></td><td><code>GeneralRequestListView</code></td><td><code>/General</code></td><td>一般・部門長・経理・役員・管理者</td></tr>
+<tr><td>申請</td><td>新規申請 (稟議など)</td><td><code>general.new</code></td><td><code>RequestTypePickerForm → GeneralRequestEditForm</code></td><td><code>/General/New</code></td><td>一般・部門長・経理・役員・管理者</td></tr>
+<tr><td>申請</td><td>作業依頼</td><td><code>task</code></td><td><code>TaskListView</code></td><td><code>/Tasks</code></td><td>一般・部門長・経理・役員・管理者</td></tr>
+<tr><td>承認</td><td>承認待ち</td><td><code>approval</code></td><td><code>ApprovalInboxView</code></td><td><code>/Approval</code></td><td>一般・部門長・経理・役員・管理者</td></tr>
+<tr><td>購買</td><td>見積管理</td><td><code>proc.quotation</code></td><td><code>QuotationListView</code></td><td><code>/Procurement/Quotations</code></td><td>一般・部門長・経理・役員・管理者</td></tr>
+<tr><td>購買</td><td>発注管理</td><td><code>proc.order</code></td><td><code>PurchaseOrderListView</code></td><td><code>/Procurement/Orders</code></td><td>一般・部門長・経理・役員・管理者</td></tr>
+<tr><td>購買</td><td>EDI連携</td><td><code>proc.edi</code></td><td><code>EdiView</code></td><td><code>/Procurement/Edi</code></td><td>経理・管理者</td></tr>
+<tr><td>販売</td><td>商品マスタ <span class="badge c">物販</span></td><td><code>sales.product</code></td><td><code>ProductListView</code></td><td><code>/Sales/Products</code></td><td>一般・部門長・経理・役員・管理者</td></tr>
+<tr><td>販売</td><td>販売見積 <span class="badge c">物販</span></td><td><code>sales.quotation</code></td><td><code>SalesQuotationListView</code></td><td><code>/Sales/Quotations</code></td><td>一般・部門長・経理・役員・管理者</td></tr>
+<tr><td>販売</td><td>請求業務</td><td><code>ar.invoice</code></td><td><code>InvoiceListView</code></td><td><code>/Sales/Invoices</code></td><td>一般・部門長・経理・役員・管理者</td></tr>
+<tr><td>販売</td><td>入金業務</td><td><code>ar.receipt</code></td><td><code>ReceiptListView</code></td><td><code>/Sales/Receipts</code></td><td>経理・役員・管理者</td></tr>
+<tr><td>販売</td><td>粗利管理 <span class="badge c">物販</span></td><td><code>sales.profit</code></td><td><code>SalesProfitView</code></td><td><code>/Sales/Profit</code></td><td>部門長・経理・役員・管理者</td></tr>
+<tr><td>販売</td><td>EB 入金取込</td><td><code>ar.ebimport</code></td><td><code>EbImportView</code></td><td><code>/Sales/EbImport</code></td><td>経理・役員・管理者</td></tr>
+<tr><td>工事</td><td>工事マスタ <span class="badge c">工事</span></td><td><code>const.project</code></td><td><code>ProjectListView</code></td><td><code>/Construction/Projects</code></td><td>一般・部門長・経理・役員・管理者</td></tr>
+<tr><td>販売</td><td>EB データ形式設定</td><td><code>ar.ebformat</code></td><td><code>EbFormatView</code></td><td><code>/Sales/EbFormat</code></td><td>経理・管理者</td></tr>
+<tr><td>工事</td><td>工数入力 <span class="badge c">工事</span></td><td><code>const.labor</code></td><td><code>ProjectLaborView</code></td><td><code>/Construction/Labor</code></td><td>一般・部門長・経理・役員・管理者</td></tr>
+<tr><td>工事</td><td>出来高査定 <span class="badge c">工事</span></td><td><code>const.progress</code></td><td><code>ProjectProgressView</code></td><td><code>/Construction/Progress</code></td><td>部門長・経理・役員・管理者</td></tr>
+<tr><td>工事</td><td>工事原価管理 <span class="badge c">工事</span></td><td><code>const.cost</code></td><td><code>ProjectCostView</code></td><td><code>/Construction/Cost</code></td><td>部門長・経理・役員・管理者</td></tr>
+<tr><td>会計</td><td>経費の仕訳起票</td><td><code>acc.journalize</code></td><td><code>JournalizeView</code></td><td><code>/Accounting/Journalize</code></td><td>経理・管理者</td></tr>
+<tr><td>会計</td><td>振替伝票入力</td><td><code>acc.voucher</code></td><td><code>VoucherEntryForm</code></td><td><code>/Accounting/Voucher</code></td><td>経理・管理者</td></tr>
+<tr><td>会計</td><td>仕訳一覧・入力</td><td><code>acc.journal</code></td><td><code>JournalListView</code></td><td><code>/Accounting/Journals</code></td><td>経理・管理者</td></tr>
+<tr><td>会計</td><td>債務・支払管理</td><td><code>acc.payable</code></td><td><code>PayableView</code></td><td><code>/Accounting/Payables</code></td><td>経理・管理者</td></tr>
+<tr><td>会計</td><td>手形・債権管理</td><td><code>fin.note</code></td><td><code>NoteView</code></td><td><code>/Accounting/Notes</code></td><td>経理・役員・管理者</td></tr>
+<tr><td>会計</td><td>期日管理・資金繰り</td><td><code>fin.duesched</code></td><td><code>DueScheduleView</code></td><td><code>/Accounting/DueSchedule</code></td><td>経理・役員・管理者</td></tr>
+<tr><td>製造</td><td>製造ロット <span class="badge c">製造</span></td><td><code>mfg.lot</code></td><td><code>LotListView</code></td><td><code>/Manufacturing/Lots</code></td><td>一般・部門長・経理・役員・管理者</td></tr>
+<tr><td>製造</td><td>在庫管理 <span class="badge c">製造</span></td><td><code>mfg.inventory</code></td><td><code>InventoryView</code></td><td><code>/Manufacturing/Inventory</code></td><td>一般・部門長・経理・役員・管理者</td></tr>
+<tr><td>製造</td><td>工程マスタ <span class="badge c">製造</span></td><td><code>mfg.process</code></td><td><code>ProcessListView</code></td><td><code>/Manufacturing/Processes</code></td><td>部門長・経理・管理者</td></tr>
+<tr><td>人事</td><td>社員マスタ</td><td><code>hr.employee</code></td><td><code>EmployeeListView</code></td><td><code>/Hr/Employees</code></td><td>部門長・経理・役員・管理者</td></tr>
+<tr><td>帳票</td><td>合計残高試算表</td><td><code>rep.trial</code></td><td><code>TrialBalanceView</code></td><td><code>/Reports/TrialBalance</code></td><td>経理・管理者</td></tr>
+<tr><td>人事</td><td>給与計算</td><td><code>hr.payroll</code></td><td><code>PayrollView</code></td><td><code>/Hr/Payroll</code></td><td>経理・役員・管理者</td></tr>
+<tr><td>帳票</td><td>総勘定元帳</td><td><code>rep.ledger</code></td><td><code>LedgerView</code></td><td><code>/Reports/Ledger</code></td><td>経理・管理者</td></tr>
+<tr><td>人事</td><td>源泉徴収票</td><td><code>hr.withholding</code></td><td><code>WithholdingSlipView</code></td><td><code>/Hr/Withholding</code></td><td>経理・役員・管理者</td></tr>
+<tr><td>帳票</td><td>損益計算書・貸借対照表</td><td><code>rep.statement</code></td><td><code>StatementView</code></td><td><code>/Reports/Statement</code></td><td>経理・管理者</td></tr>
+<tr><td>人事</td><td>人員手配</td><td><code>hr.assignment</code></td><td><code>AssignmentView</code></td><td><code>/Hr/Assignments</code></td><td>一般・部門長・経理・役員・管理者</td></tr>
+<tr><td>帳票</td><td>経費集計</td><td><code>rep.expense</code></td><td><code>ExpenseSummaryView</code></td><td><code>/Reports/ExpenseSummary</code></td><td>一般・部門長・経理・役員・管理者</td></tr>
+<tr><td>帳票</td><td>明細検索</td><td><code>rep.detail</code></td><td><code>DetailSearchView</code></td><td><code>/Reports/DetailSearch</code></td><td>部門長・経理・役員・管理者</td></tr>
+<tr><td>帳票</td><td>帳票レイアウト設定</td><td><code>rep.layout</code></td><td><code>ReportLayoutView</code></td><td><code>/Reports/Layout</code></td><td>経理・役員・管理者</td></tr>
+<tr><td>BI</td><td>予算入力</td><td><code>bi.budget</code></td><td><code>BudgetView</code></td><td><code>/Bi/Budgets</code></td><td>部門長・経理・役員・管理者</td></tr>
+<tr><td>決算</td><td>月次締め・決算</td><td><code>closing</code></td><td><code>ClosingView</code></td><td><code>/Closing</code></td><td>経理・管理者</td></tr>
+<tr><td>BI</td><td>予実対比</td><td><code>bi.variance</code></td><td><code>VarianceView</code></td><td><code>/Bi/Variance</code></td><td>部門長・経理・役員・管理者</td></tr>
+<tr><td>決算</td><td>税務申告</td><td><code>tax.return</code></td><td><code>TaxReturnView</code></td><td><code>/Closing/TaxReturn</code></td><td>経理・管理者</td></tr>
+<tr><td>BI</td><td>管理会計</td><td><code>bi.management</code></td><td><code>ManagementView</code></td><td><code>/Bi/Management</code></td><td>部門長・経理・役員・管理者</td></tr>
+<tr><td>BI</td><td>経営ダッシュボード</td><td><code>bi.dashboard</code></td><td><code>BiDashboardView</code></td><td><code>/Bi/Dashboard</code></td><td>部門長・経理・役員・管理者</td></tr>
+<tr><td>BI</td><td>分析用データのコピー</td><td><code>bi.export</code></td><td><code>BiExportView</code></td><td><code>/Bi/Export</code></td><td>経理・管理者</td></tr>
+<tr><td>管理</td><td>マスタ保守</td><td><code>master</code></td><td><code>MasterView</code></td><td><code>/Admin/Master</code></td><td>管理者</td></tr>
+<tr><td>管理</td><td>監査ログ</td><td><code>audit</code></td><td><code>AuditLogView</code></td><td><code>/Admin/Audit</code></td><td>管理者</td></tr>
+<tr><td>工事</td><td>積算 <span class="badge c">工事</span></td><td><code>const.estimate</code></td><td><code>EstimateListView</code></td><td><code>/Construction/Estimates</code></td><td>一般・部門長・経理・役員・管理者</td></tr>
+<tr><td>工事</td><td>経営事項審査 <span class="badge c">工事</span></td><td><code>const.keishin</code></td><td><code>KeishinView</code></td><td><code>/Construction/Keishin</code></td><td>部門長・経理・役員・管理者</td></tr>
+<tr><td>工事</td><td>発注書・請書</td><td><code>const.acceptance</code></td><td><code>AcceptanceView</code></td><td><code>/Construction/Acceptance</code></td><td>一般・部門長・経理・役員・管理者</td></tr>
+<tr><td>製造</td><td>生産計画 <span class="badge c">製造</span></td><td><code>mfg.plan</code></td><td><code>ProductionPlanView</code></td><td><code>/Manufacturing/Plan</code></td><td>一般・部門長・経理・役員・管理者</td></tr>
+<tr><td>製造</td><td>所要量計算 <span class="badge c">製造</span></td><td><code>mfg.mrp</code></td><td><code>MrpView</code></td><td><code>/Manufacturing/Mrp</code></td><td>一般・部門長・経理・役員・管理者</td></tr>
+<tr><td>製造</td><td>設備負荷 <span class="badge c">製造</span></td><td><code>mfg.load</code></td><td><code>WorkcenterLoadView</code></td><td><code>/Manufacturing/Load</code></td><td>一般・部門長・経理・役員・管理者</td></tr>
+<tr><td>製造</td><td>外注加工 <span class="badge c">製造</span></td><td><code>mfg.subcontract</code></td><td><code>SubcontractView</code></td><td><code>/Manufacturing/Subcontract</code></td><td>一般・部門長・経理・役員・管理者</td></tr>
+<tr><td>グループ</td><td>グループ会社 <span class="badge c">親会社のみ</span></td><td><code>group.company</code></td><td><code>GroupCompanyView</code></td><td><code>/Group/Companies</code></td><td>経理・役員・管理者</td></tr>
+<tr><td>グループ</td><td>連結パッケージ <span class="badge c">親会社のみ</span></td><td><code>consol.package</code></td><td><code>ConsolidationView</code></td><td><code>/Group/Consolidation</code></td><td>経理・役員・管理者</td></tr>
+<tr><td>グループ</td><td>連結精算表 <span class="badge c">親会社のみ</span></td><td><code>consol.worksheet</code></td><td><code>ConsolWorksheetView</code></td><td><code>/Group/Worksheet</code></td><td>経理・役員・管理者</td></tr>
+<tr><td>グループ</td><td>統合BI <span class="badge c">親会社のみ</span></td><td><code>consol.bi</code></td><td><code>GroupBiView</code></td><td><code>/Group/Bi</code></td><td>部門長・経理・役員・管理者</td></tr>
+<tr><td>グループ</td><td>連結税務 <span class="badge c">親会社のみ</span></td><td><code>consol.tax</code></td><td><code>GroupTaxView</code></td><td><code>/Group/Tax</code></td><td>経理・役員・管理者</td></tr>
+<tr><td>システム</td><td>分散処理モニタ</td><td><code>cluster.monitor</code></td><td><code>ClusterMonitorView</code></td><td><code>/System/Cluster</code></td><td>経理・役員・管理者</td></tr>
+<tr><td>システム</td><td>テーブル負荷状況</td><td><code>sys.dbload</code></td><td><code>DbLoadView</code></td><td><code>/System/DbLoad</code></td><td>管理者</td></tr>
+<tr><td>システム</td><td>データベース使用状況</td><td><code>sys.dbusage</code></td><td><code>DbUsageView</code></td><td><code>/System/DbUsage</code></td><td>管理者</td></tr>
+<tr><td>製造小売</td><td>店舗・店舗在庫 <span class="badge c">製造+物販</span></td><td><code>spa.store</code></td><td><code>StoreView</code></td><td><code>/Spa/Stores</code></td><td>一般・部門長・経理・管理者</td></tr>
+<tr><td>製造小売</td><td>販売計画 <span class="badge c">製造+物販</span></td><td><code>spa.salesplan</code></td><td><code>SalesPlanView</code></td><td><code>/Spa/SalesPlan</code></td><td>部門長・経理・管理者</td></tr>
+<tr><td>製造小売</td><td>店舗売上・消化率 <span class="badge c">製造+物販</span></td><td><code>spa.sellthrough</code></td><td><code>SellThroughView</code></td><td><code>/Spa/SellThrough</code></td><td>部門長・経理・管理者</td></tr>
+<tr><td>会計</td><td>導入残高登録</td><td><code>acc.opening</code></td><td><code>OpeningView</code></td><td><code>/Accounting/Opening</code></td><td>経理・管理者</td></tr>
+<tr><td>システム</td><td>デモデータ切替</td><td><code>sys.demodata</code></td><td><code>DemoDataView</code></td><td><code>/System/DemoData</code></td><td>管理者</td></tr>
+</table></div>
+
+
+<!-- ============================================================ -->
+<h2 id="s17">17. 全ページ一覧 (125 ページ)</h2>
+<p>
+メニューの画面に加えて、ダイアログを置き換えた入力・詳細・確認の画面を含む全ページです。
+「開ける条件」は画面の <code>[Feature]</code> で、どれか 1 つの機能が見えていれば開けます。
+説明は各 PageModel の冒頭のコメントから取っています。
+</p>
+<div class="table-scroll"><table>
+<tr><th>URL</th><th>役割 (PageModel の説明)</th><th>開ける条件 [Feature]</th></tr>
+<tr><td><code>/Accounting/DueSchedule</code></td><td>期日管理・資金繰り (WinForms 版 DueScheduleView)。 これから期日が来る入金と支払を 1 つに並べ、</td><td><code>fin.duesched</code></td></tr>
+<tr><td><code>/Accounting/JournalEdit</code></td><td>仕訳の入力・修正 (WinForms 版 JournalEditForm)。転記済みの場合は参照のみ。 明細は 1 行 = 1 明細 (貸借・勘定科目・部門・取引先・金額・税区分・うち消費税・摘要)。</td><td><code>acc.journal</code> <code>acc.voucher</code> <code>rep.ledger</code></td></tr>
+<tr><td><code>/Accounting/Journalize</code></td><td>承認済みで仕訳未起票の経費申請を一覧し、まとめて起票する画面 (WinForms 版 JournalizeView)。 1 件ずつの起票は「仕訳プレビュー」(/Accounting/JournalPreview) で計上日を確かめてから行う。</td><td><code>acc.journalize</code></td></tr>
+<tr><td><code>/Accounting/JournalPreview</code></td><td>経費精算から起票される仕訳のプレビュー。計上日を指定して確定する (WinForms 版 JournalPreviewForm)。</td><td><code>acc.journalize</code> <code>expense.list</code> <code>approval</code></td></tr>
+<tr><td><code>/Accounting/Journals</code></td><td>仕訳一覧・入力 (WinForms 版 JournalListView)。 仕訳の登録・修正・転記・取消を行う。転記済みの仕訳は取消 (赤伝) でのみ訂正できる。</td><td><code>acc.journal</code></td></tr>
+<tr><td><code>/Accounting/NoteAction</code></td><td>証書に対する操作 — 決済・割引・裏書譲渡・ファクタリング・不渡・期日の延期 (WinForms 版 NoteActionForm)。 やることごとに聞く項目が違うだけで流れは同じなので、1 つの画面にまとめ、</td><td><code>fin.note</code></td></tr>
+<tr><td><code>/Accounting/NoteEdit</code></td><td>証書の登録 — 受取と振出 (WinForms 版 NoteEditForm)。 上半分に券面の内容、下半分に消し込む請求書 / 債務を出す。</td><td><code>fin.note</code></td></tr>
+<tr><td><code>/Accounting/Notes</code></td><td>手形・債権管理 (WinForms 版 NoteView)。 受取手形・支払手形・でんさい・ファクタリングを 1 枚ずつ管理する。</td><td><code>fin.note</code></td></tr>
+<tr><td><code>/Accounting/Payables</code></td><td>債務 (未払金) の一覧と支払データの作成・確定・全銀データ出力 (WinForms 版 PayableView + PaymentCreateForm)。 WinForms 版の 2 つのタブ (未払一覧 / 支払データ) は ?tab= で切り替える。</td><td><code>acc.payable</code></td></tr>
+<tr><td><code>/Accounting/Voucher</code></td><td>紙の振替伝票と同じ形式の仕訳入力画面 (WinForms 版 VoucherEntryForm)。 1 行に「借方科目・借方金額・摘要・貸方金額・貸方科目」を並べ、</td><td><code>acc.voucher</code> <code>acc.journal</code> <code>acc.journalize</code> <code>rep.ledger</code> <code>rep.trial</code> <code>rep.detail</code> <code>acc.payable</code> <code>fin.note</code> <code>hr.payroll</code> <code>ar.invoice</code> <code>ar.receipt</code> <code>proc.order</code> <code>closing</code></td></tr>
+<tr><td><code>/Admin/Audit</code></td><td>監査ログ (WinForms 版 AuditLogView)。 ログイン・承認・仕訳・締めなどの操作履歴を、期間・イベント・ログインID で絞って見る。表示は最新 2,000 件まで。</td><td><code>audit</code></td></tr>
+<tr><td><code>/Admin/Master</code></td><td>マスタ保守 (システム管理者) (WinForms 版 MasterView)。 利用者・部門・勘定科目・経費費目・取引先などの基礎情報を管理する。</td><td><code>master</code></td></tr>
+<tr><td><code>/Admin/MasterEdit</code></td><td>マスタの編集 (WinForms 版 MasterEditForms.cs の UserEditForm / DeptEditForm / AccountEditForm / CategoryEditForm / PartnerEditForm と、MasterView.cs の PasswordI…</td><td><code>master</code></td></tr>
+<tr><td><code>/Approval</code></td><td>自分が承認すべき申請 (経費精算・稟議など) の一覧 (WinForms 版 ApprovalInboxView)。 「経費精算」「稟議・その他の申請」の 2 つのタブに分けて出す。</td><td><code>approval</code></td></tr>
+<tr><td><code>/Bi/BudgetEdit</code></td><td>明細 1 行を描く部分ビュー (_BudgetLine) に渡すもの。</td><td><code>bi.budget</code></td></tr>
+<tr><td><code>/Bi/Budgets</code></td><td>予算入力 (WinForms 版 BudgetView)。左に年度・部門ごとの予算、右に勘定科目 &#215; 12 か月の明細を出す。 確定すると編集できなくなり、予実対比の基準になる。</td><td><code>bi.budget</code></td></tr>
+<tr><td><code>/Bi/Dashboard</code></td><td>経営ダッシュボード (WinForms 版 BiDashboardView)。数字は他の画面にもあるので、 ここは「ひと目で傾向が分かる」ことに寄せる。</td><td><code>bi.dashboard</code></td></tr>
+<tr><td><code>/Bi/DashboardLayout</code></td><td>BI 画面の表示設定 (WinForms 版 BiLayoutForm)。 「何を」「どの形で」「どの順で」「何枚」出すかを、この 1 画面で決める。</td><td><code>bi.dashboard</code></td></tr>
+<tr><td><code>/Bi/Export</code></td><td>分析用データのコピー (WinForms 版 BiExportView)。 集計を業務用のデータベースで回すと入力と取り合いになるため、</td><td><code>bi.export</code></td></tr>
+<tr><td><code>/Bi/Management</code></td><td>管理会計 (WinForms 版 ManagementView)。費用を変動費と固定費に分け、限界利益と損益分岐点を出す。 売上高 − 変動費 = 限界利益</td><td><code>bi.management</code></td></tr>
+<tr><td><code>/Bi/Variance</code></td><td>予実対比 (WinForms 版 VarianceView)。予算と実績を並べ、差異と達成率を出す。 差異の符号は科目の性質で意味が変わる (収益は多いほど良く、費用は少ないほど良い) ため、</td><td><code>bi.variance</code></td></tr>
+<tr><td><code>/Board/Edit</code></td><td>掲示の作成・編集 (WinForms 版 BulletinEditForm)。宛先は複数指定できる。 宛先の行は「種別 (全社・部門・ロール・個人)」と「宛先」を選び、説明は画面で自動で出す。</td><td><code>board</code></td></tr>
+<tr><td><code>/Board</code></td><td>掲示板 (WinForms 版 BulletinView)。自分宛て (全社・部門・ロール・個人) のお知らせを読む画面。 部門長以上は掲示の作成・公開もここから行う。</td><td><code>board</code></td></tr>
+<tr><td><code>/Board/Readers</code></td><td>掲示の既読状況 (WinForms 版 BulletinView の [既読状況] で出すメッセージ)。 既読者と未読者をそれぞれ最大 20 人まで出す。</td><td><code>board</code></td></tr>
+<tr><td><code>/ChangePassword</code></td><td>パスワード変更 (WinForms 版 ChangePasswordForm)。強度の判定は AuthService.ChangePassword。</td><td>ログインのみ</td></tr>
+<tr><td><code>/Closing</code></td><td>月次締め・決算確定・期首残高 (WinForms 版 ClosingView)。 月次締めを行うと、その月の仕訳は登録・変更できなくなる。</td><td><code>closing</code></td></tr>
+<tr><td><code>/Closing/TaxReturn</code></td><td>税務申告 (WinForms 版 TaxReturnView)。消費税額試算表・消費税申告書・法人税申告書を 1 画面で扱う。 計算はいつでもやり直せ、提出した内容は「確定」として保存する。</td><td><code>tax.return</code></td></tr>
+<tr><td><code>/Construction/Acceptance</code></td><td>発注書の発行と、注文請書の受領管理 (WinForms 版 AcceptanceView + AcceptanceIssueForm + AcceptanceReceiveForm)。 EDI に対応できない外注先が相手でも、発注書を紙やメールで渡し、</td><td><code>const.acceptance</code></td></tr>
+<tr><td><code>/Construction/Cost</code></td><td>工事原価管理 (WinForms 版 ProjectCostView)。実行予算と実際原価を対比し、共通費の配賦もここから実行する。 「配賦を試算」「配賦を実行」は、配賦基準と対象年月を URL で受け取って計算する (Mode = preview / execute)。</td><td><code>const.cost</code></td></tr>
+<tr><td><code>/Construction/EngineerEdit</code></td><td>技術職員の登録・編集 (WinForms 版 EngineerEditForm)。経営事項審査の画面から開く。 審査基準日に在籍が 6 か月を超えている人だけが評価の対象になる。1 人につき評価できる業種は 2 つまで。</td><td><code>const.keishin</code></td></tr>
+<tr><td><code>/Construction/EstimateEdit</code></td><td>積算書の編集 (WinForms 版 EstimateEditForm + UnitPricePickerForm + CompositePickerForm)。 明細は階層 (大科目 / 中科目 / 細目) を持ち、細目だけが金額を持つ。単価は単価マスタか複合単価から引ける。</td><td><code>const.estimate</code></td></tr>
+<tr><td><code>/Construction/Estimates</code></td><td>積算の一覧 (WinForms 版 EstimateListView)。確定した積算は、販売見積 (提出用) と 工事実行予算 (原価の目標) のどちらにも渡せる。</td><td><code>const.estimate</code></td></tr>
+<tr><td><code>/Construction/Keishin</code></td><td>経営事項審査 (WinForms 版 KeishinView + KeishinCreateForm)。 完成工事高と技術職員を集計し、評点を試算する。工事経歴書などの提出用の資料も、ここから出す。</td><td><code>const.keishin</code></td></tr>
+<tr><td><code>/Construction/Labor</code></td><td>工数入力 (WinForms 版 ProjectLaborView)。日々の作業時間を工事ごとに登録し、月末にまとめて労務費へ振り替える。 一覧の下の入力欄で直接追加できるようにして、毎日の入力を軽くしている。</td><td><code>const.labor</code></td></tr>
+<tr><td><code>/Construction/Progress</code></td><td>出来高査定 (WinForms 版 ProjectProgressView)。月ごとに累計の進捗率と出来高金額を確定する。 工事進行基準の工事は、確定した進捗率をもとに当期の収益と原価を計上する。</td><td><code>const.progress</code></td></tr>
+<tr><td><code>/Construction/ProgressEdit</code></td><td>出来高査定の入力 (WinForms 版 ProgressEditForm)。 id があれば既存の査定を、無ければ projectId と period (yyyyMM) から新しい査定</td><td><code>const.progress</code></td></tr>
+<tr><td><code>/Construction/ProjectBudget</code></td><td>実行予算 (WinForms 版 ProjectBudgetForm)。版を選んで内容を編集し、確定すると有効な版になる。 原価区分ごとの小計と、請負金額に対する見込み利益をその場で表示する。</td><td><code>const.project</code></td></tr>
+<tr><td><code>/Construction/ProjectEdit</code></td><td>工事の登録・編集 (WinForms 版 ProjectEditForm)。基本情報と JV の構成を 1 画面で扱う。 WinForms 版は JV の構成員を表の中で直接入力した。Web 版も表の行として入力する</td><td><code>const.project</code></td></tr>
+<tr><td><code>/Construction/Projects</code></td><td>工事マスタ (WinForms 版 ProjectListView)。工事の登録と、実行予算・JV・完成工事振替の入口。 WinForms 版は「状態を変更」「完成工事振替」で、選んだ工事の状態や原価を見て確認文を出していた。</td><td><code>const.project</code></td></tr>
+<tr><td><code>/Dashboard</code></td><td>ダッシュボード (WinForms 版 DashboardView)。</td><td><code>dashboard</code></td></tr>
+<tr><td><code>/Denied</code></td><td></td><td>ログイン不要</td></tr>
+<tr><td><code>/EntraLink</code></td><td>Entra ID から戻ってきたあとの突き合わせ (/Login/EntraCallback) と、 対応する利用者がいない場合の紐づけ (/EntraLink)。</td><td>ログイン不要</td></tr>
+<tr><td><code>/Error</code></td><td></td><td>ログイン不要</td></tr>
+<tr><td><code>/Evidence</code></td><td>証憑の操作 (WinForms 版 EvidencePanel の各ボタン)。画面は持たず、処理して戻り先へ返す。 権限の判定 (ロック解除は経理・管理者のみ、など) は EvidenceService が行う。</td><td>ログインのみ</td></tr>
+<tr><td><code>/Expense/Detail</code></td><td>経費申請の詳細。承認者はここから承認・差戻し・却下を行う (WinForms 版 ExpenseDetailForm)。</td><td><code>expense.list</code> <code>approval</code> <code>acc.journalize</code> <code>dashboard</code></td></tr>
+<tr><td><code>/Expense/Edit</code></td><td>経費申請の作成・編集 (WinForms 版 ExpenseEditForm + ExpenseLineForm)。 WinForms 版は明細を 1 行ずつダイアログで入れたが、Web 版は明細を表の中で直接入力する。</td><td><code>expense.list</code> <code>expense.new</code></td></tr>
+<tr><td><code>/Expense</code></td><td>経費申請一覧 (WinForms 版 ExpenseListView)。</td><td><code>expense.list</code></td></tr>
+<tr><td><code>/General/Detail</code></td><td>汎用申請の詳細表示。承認者はここから承認・差戻し・却下を行う (WinForms 版 GeneralRequestDetailForm)。 申請一覧のほか、ダッシュボード・承認待ちからも開かれる。</td><td><code>general.list</code> <code>approval</code> <code>dashboard</code></td></tr>
+<tr><td><code>/General/Edit</code></td><td>稟議・購買・出張などの汎用申請の作成・編集 (WinForms 版 GeneralRequestEditForm)。 入力項目は申請種別マスタ (m_request_field) から組み立てる。</td><td><code>general.list</code> <code>general.new</code></td></tr>
+<tr><td><code>/General</code></td><td>稟議・購買・出張などの汎用申請の一覧 (WinForms 版 GeneralRequestListView)。</td><td><code>general.list</code></td></tr>
+<tr><td><code>/General/New</code></td><td>申請種別 (稟議・購買・出張・押印・休暇など) を選ぶ画面 (WinForms 版 RequestTypePickerForm)。 種別を選んで [この種別で作成] を押すと、/General/Edit?type=… の入力画面へ進む。</td><td><code>general.new</code> <code>general.list</code></td></tr>
+<tr><td><code>/Group/Bi</code></td><td>統合 BI (WinForms 版 GroupBiView)。 グループ全社の売上・利益・予実を 1 つの画面にまとめる。</td><td><code>consol.bi</code></td></tr>
+<tr><td><code>/Group/Companies</code></td><td>グループ会社の一覧 (WinForms 版 GroupCompanyView)。 会社ごとにデータベースが分かれているので、</td><td><code>group.company</code></td></tr>
+<tr><td><code>/Group/CompanyEdit</code></td><td>グループ会社の登録・編集 (WinForms 版 CompanyEditForm) と、 会社のデータベースの作成 (WinForms 版 GroupCompanyView.CreateDatabase)。</td><td><code>group.company</code></td></tr>
+<tr><td><code>/Group/Consolidation</code></td><td>連結パッケージ (WinForms 版 ConsolidationView + ConsolidationCreateForm)。 連結決算の本体。各社の残高を取り込み、内部取引を照合し、</td><td><code>consol.package</code></td></tr>
+<tr><td><code>/Group/Elimination</code></td><td>消去仕訳の入力 (WinForms 版 ConsolEliminationForm)。 連結パッケージ画面の [消去仕訳を追加] と、消去仕訳の行のダブルクリックから開く。</td><td><code>consol.package</code></td></tr>
+<tr><td><code>/Group/Tax</code></td><td>連結税務 = グループ通算の試算 (WinForms 版 GroupTaxView)。 黒字会社の所得と赤字会社の欠損を通算して、</td><td><code>consol.tax</code></td></tr>
+<tr><td><code>/Group/Worksheet</code></td><td>連結精算表 (WinForms 版 ConsolWorksheetView)。 個別合算 → 消去 → 連結 の並びで、どこで数字が動いたかが見える。</td><td><code>consol.worksheet</code></td></tr>
+<tr><td><code>/Hr/AssignmentEdit</code></td><td>人員手配の登録・編集 (WinForms 版 AssignmentEditForm)。社員と期間を決めると、その期間に他の手配が どれだけ入っているかをその場で表示する。重なっていても保存はできる (応援や掛け持ちは実務で起こるため)。</td><td><code>hr.assignment</code></td></tr>
+<tr><td><code>/Hr/Assignments</code></td><td>人員手配 (WinForms 版 AssignmentView)。工事・製造ロット・作業依頼に社員を割り当て、 同じ人が同じ日に重ねて手配されていないかを確かめる。</td><td><code>hr.assignment</code></td></tr>
+<tr><td><code>/Hr/EmployeeEdit</code></td><td>社員の登録・編集 (WinForms 版 EmployeeEditForm)。個人情報・所属・給与の情報をひとつの画面でまとめて扱う。 マイナンバーは取り扱いに別の管理体制が要るため、この画面では持たない。</td><td><code>hr.employee</code></td></tr>
+<tr><td><code>/Hr/EmployeeHistory</code></td><td>人事異動を手で登録する (WinForms 版 EmployeeHistoryForm)。 所属・役職・基本給の変更は社員の保存時に自動で残るが、</td><td><code>hr.employee</code></td></tr>
+<tr><td><code>/Hr/Employees</code></td><td>社員マスタ (WinForms 版 EmployeeListView)。個人情報と所属・給与情報を登録し、右側で人事異動の履歴を見る。 個人情報を扱う画面なので、表示できるロールを絞っている (機能キー hr.employee)。</td><td><code>hr.employee</code></td></tr>
+<tr><td><code>/Hr/Payroll</code></td><td>給与計算 (WinForms 版 PayrollView + PayrollCreateForm)。左に年月ごとの給与、右に社員ごとの計算結果を出す。 年月を作る → 計算する → 勤務日数と時間外時間を直して再計算する → 確定する</td><td><code>hr.payroll</code></td></tr>
+<tr><td><code>/Hr/PayrollInput</code></td><td>勤怠の入力 (WinForms 版 PayrollInputForm)。 勤務日数・時間外時間・その他控除を入れる。保存すると、この年月の給与を計算し直す。</td><td><code>hr.payroll</code></td></tr>
+<tr><td><code>/Hr/PaySlip</code></td><td>給与明細書 (WinForms 版 PaySlipForm)。支給と控除を左右に並べ、差引支給額で締める。 印刷は WinForms 版の印刷プレビューと同じ 1 枚の形をブラウザの印刷で出す。</td><td><code>hr.payroll</code></td></tr>
+<tr><td><code>/Hr/Withholding</code></td><td>源泉徴収票 (WinForms 版 WithholdingSlipView)。その年に確定した給与を社員ごとに集計して作る。 年末調整の各種控除 (生命保険料控除・住宅借入金等特別控除など) は扱わないため、</td><td><code>hr.withholding</code></td></tr>
+<tr><td><code>/Hr/WithholdingSlip</code></td><td>源泉徴収票 1 枚の表示と印刷 (WinForms 版 WithholdingSlipForm)。 印刷は WinForms 版の印刷プレビューと同じ形をブラウザの印刷で出す。</td><td><code>hr.withholding</code></td></tr>
+<tr><td><code>/Login</code></td><td>ログイン。WinForms 版 LoginForm と同じ手順: 1. 会社を選ぶ (業務データは会社ごとに別のデータベース)</td><td>ログイン不要</td></tr>
+<tr><td><code>/Logout</code></td><td>ログアウト。監査ログに残してからログイン画面へ戻す (WinForms 版 MainForm.Logout)。</td><td>ログインのみ</td></tr>
+<tr><td><code>/Manufacturing/Inventory</code></td><td>在庫管理 (WinForms 版 InventoryView + InventoryReceiveForm)。 材料・仕掛品・半製品・製品の在庫と入出庫の履歴を見る。棚卸の調整もこの画面から行う。</td><td><code>mfg.inventory</code></td></tr>
+<tr><td><code>/Manufacturing/Load</code></td><td>設備負荷 (WinForms 版 WorkcenterLoadView)。 作業区ごとの能力と負荷の山積み。能力を超えた日が分かれば、</td><td><code>mfg.load</code></td></tr>
+<tr><td><code>/Manufacturing/LotEdit</code></td><td>製造ロットの発行と進行 (WinForms 版 LotEditForm + ProcessCompleteForm)。 新規のときは製品と数量から標準工順・構成品を写し、</td><td><code>mfg.lot</code></td></tr>
+<tr><td><code>/Manufacturing/Lots</code></td><td>製造ロット (WinForms 版 LotListView)。ロットを発行し、材料の払出・工程の進行・完成入庫まで進める。</td><td><code>mfg.lot</code></td></tr>
+<tr><td><code>/Manufacturing/Mrp</code></td><td>所要量計算 (MRP) (WinForms 版 MrpView)。部品表を展開し、在庫と入荷予定を引いて 足りない分を製造・購買・外注へ振り分ける。</td><td><code>mfg.mrp</code></td></tr>
+<tr><td><code>/Manufacturing/Plan</code></td><td>生産計画 (WinForms 版 ProductionPlanView)。 基準生産計画 (MPS)。何をいつまでに何個作るかを決める。</td><td><code>mfg.plan</code></td></tr>
+<tr><td><code>/Manufacturing/PlanEdit</code></td><td>生産計画の編集 (WinForms 版 ProductionPlanEditForm)。 WinForms 版はダイアログで、明細は表の中で直接入力した (最後の空行に入れると行が増える)。</td><td><code>mfg.plan</code></td></tr>
+<tr><td><code>/Manufacturing/ProcessEdit</code></td><td>工程マスタの入力 (WinForms 版 ProcessEditForm)。</td><td><code>mfg.process</code></td></tr>
+<tr><td><code>/Manufacturing/Processes</code></td><td>工程マスタ (WinForms 版 ProcessListView)。工程ごとの賃率・製造経費率と、製品ごとの標準工順を登録する。 工程の登録・編集 (ProcessEditForm) は /Manufacturing/ProcessEdit。</td><td><code>mfg.process</code></td></tr>
+<tr><td><code>/Manufacturing/Subcontract</code></td><td>外注加工 (委託生産) (WinForms 版 SubcontractView)。委託先へ加工を頼み、必要なら材料を支給する。 無償支給 : 材料の所有権は自社のまま。加工賃だけを払う</td><td><code>mfg.subcontract</code></td></tr>
+<tr><td><code>/Manufacturing/SubcontractEdit</code></td><td>外注加工の登録・編集 (WinForms 版 SubcontractEditForm)。 WinForms 版はダイアログで、支給する材料は表の中で直接入力した。Web 版は別ページにし、</td><td><code>mfg.subcontract</code></td></tr>
+<tr><td><code>/Manufacturing/SubcontractReceive</code></td><td>外注加工の受入 (WinForms 版 SubcontractReceiveForm)。 WinForms 版は小さなダイアログ。Web 版は別ページにし、受入れたら一覧へ戻る。</td><td><code>mfg.subcontract</code></td></tr>
+<tr><td><code>/Procurement/Edi</code></td><td>EDI 連携 (WinForms 版 EdiView)。取引先とのファイル連携の設定と、実行ログを 1 画面で扱う。 スケジュール実行はアプリ起動中の定期実行と、コンソール版 (タスクスケジューラ) の両方から行える。</td><td><code>proc.edi</code></td></tr>
+<tr><td><code>/Procurement/EdiInterfaceEdit</code></td><td>EDI 連携インターフェースの設定 (WinForms 版 EdiInterfaceEditForm)。 ファイル形式・取得方法・スケジュール・通知先と、ファイルレイアウトを 1 画面で編集する。</td><td><code>proc.edi</code></td></tr>
+<tr><td><code>/Procurement/EdiJob</code></td><td>EDI 実行ログの詳細 (WinForms 版 EdiJobDetailForm)。取り込んだファイル・明細のエラー・失敗通知を確認する。</td><td><code>proc.edi</code></td></tr>
+<tr><td><code>/Procurement/OrderEdit</code></td><td>発注の入力 (WinForms 版 PurchaseOrderEditForm)。明細ごとに検収時の計上科目を指定する。 一覧の「発注を作成」からの新規、見積一覧の「発注を作成」(採用した見積の内容を引き写す。?fromQuotation=)、</td><td><code>proc.order</code> <code>proc.quotation</code></td></tr>
+<tr><td><code>/Procurement/Orders</code></td><td>発注の一覧 (WinForms 版 PurchaseOrderListView)。発注確定 → 検収 と進め、検収の時点で費用計上の仕訳と債務を作る。 作成した債務はそのまま「債務・支払管理」に現れる。</td><td><code>proc.order</code></td></tr>
+<tr><td><code>/Procurement/QuotationEdit</code></td><td>見積の入力 (WinForms 版 QuotationEditForm)。明細は数量 &#215; 税込単価で計算する。 WinForms 版はセルの編集を終えるたびに再計算したが、Web 版は明細の金額 (数量 &#215; 単価) だけを</td><td><code>proc.quotation</code></td></tr>
+<tr><td><code>/Procurement/Quotations</code></td><td>見積の一覧 (WinForms 版 QuotationListView)。申請ごとに相見積を並べて比較し、1件を採用する。 採用した見積からは、そのまま発注を作成できる。</td><td><code>proc.quotation</code></td></tr>
+<tr><td><code>/Procurement/Receive</code></td><td>検収の確認画面 (WinForms 版 ReceiveOrderForm。発注一覧の「検収」から開く)。 検収日を計上日として起票される仕訳をその場で確認し、転記まで行うかを選んでから実行する。</td><td><code>proc.order</code></td></tr>
+<tr><td><code>/Reports/DetailDrill</code></td><td>集計から明細へ降りるための画面 (WinForms 版 DetailDrillForm)。 集計画面はどれも「会計年度・期間・科目・部門」で数字を出しているので、</td><td><code>rep.trial</code> <code>rep.detail</code> <code>rep.ledger</code> <code>rep.statement</code></td></tr>
+<tr><td><code>/Reports/DetailSearch</code></td><td>明細検索 (WinForms 版 DetailSearchView)。 伝票の「明細行」を、種類をまたいで探す。</td><td><code>rep.detail</code></td></tr>
+<tr><td><code>/Reports/ExpenseSummary</code></td><td>経費の費目別・部門別集計 (WinForms 版 ExpenseSummaryView)。 申請日を基準に集計する。下書き・却下・取下げの申請は含まない。</td><td><code>rep.expense</code></td></tr>
+<tr><td><code>/Reports/Layout</code></td><td>帳票レイアウトの設定 (メニューから開くほう。WinForms 版 ReportLayoutView)。 こちらは帳票を選べる。まとめて整えたいときに使う。</td><td><code>rep.layout</code></td></tr>
+<tr><td><code>/Reports/LayoutEdit</code></td><td>帳票レイアウトの設定 (帳票の画面から開くほう。WinForms 版 ReportLayoutForm)。 開いた画面の帳票に固定して出すので、帳票の選択は動かせない。</td><td>ログインのみ</td></tr>
+<tr><td><code>/Reports/Ledger</code></td><td>総勘定元帳 (WinForms 版 LedgerView)。 勘定科目ごとの明細と累計残高を表示する。相手勘定も併せて確認できる。</td><td><code>rep.ledger</code></td></tr>
+<tr><td><code>/Reports/Statement</code></td><td>損益計算書・貸借対照表 (WinForms 版 StatementView)。 期首から指定期間末までの累計で作成する。損益振替仕訳は除外し、当期純利益を純資産に加算して表示する。</td><td><code>rep.statement</code></td></tr>
+<tr><td><code>/Reports/TrialBalance</code></td><td>合計残高試算表 (WinForms 版 TrialBalanceView)。 期首残高と期間中の仕訳から、勘定科目ごとの合計と残高を集計する。転記済みの仕訳のみが対象。</td><td><code>rep.trial</code></td></tr>
+<tr><td><code>/Sales/EbAccountEdit</code></td><td>取引先の振込依頼人名を、手で登録・編集する (WinForms 版 EbAccountEditForm)。 id 無しは新規登録。</td><td><code>ar.ebimport</code></td></tr>
+<tr><td><code>/Sales/EbCandidate</code></td><td>相手の分からない入金に、取引先を割り当てる (WinForms 版 EbCandidateForm)。 上に明細の内容、下に候補を出す。候補は</td><td><code>ar.ebimport</code></td></tr>
+<tr><td><code>/Sales/EbFormat</code></td><td>EB データ形式設定 (WinForms 版 EbFormatView)。 銀行ごとにファイルの並びが違うので、位置と長さを画面から決められるようにする。</td><td><code>ar.ebformat</code></td></tr>
+<tr><td><code>/Sales/EbFormatEdit</code></td><td>項目 1 行を描く部分ビュー (_EbField) に渡すもの。</td><td><code>ar.ebformat</code></td></tr>
+<tr><td><code>/Sales/EbImport</code></td><td>EB 入金取込 (WinForms 版 EbImportView)。 銀行の入出金明細を読み込み、振込依頼人名から取引先を突き止めて入金にする。</td><td><code>ar.ebimport</code></td></tr>
+<tr><td><code>/Sales/InvoiceEdit</code></td><td>請求書の入力 (WinForms 版 InvoiceEditForm)。明細は数量 &#215; 税込単価で計算する。 得意先・請求日を変えると、得意先の支払条件から入金期日を計算し直す (WinForms 版 ApplyDueDate)。</td><td><code>ar.invoice</code></td></tr>
+<tr><td><code>/Sales/InvoiceIssue</code></td><td>請求書の発行確認 (WinForms 版 IssueInvoiceForm)。 起票される売上・売掛金の仕訳を確認してから発行する。</td><td><code>ar.invoice</code></td></tr>
+<tr><td><code>/Sales/Invoices</code></td><td>請求業務 (WinForms 版 InvoiceListView)。請求書を作成し、発行することで売上と売掛金を計上する。 発行した請求書は入金業務で消し込む。</td><td><code>ar.invoice</code></td></tr>
+<tr><td><code>/Sales/ProductEdit</code></td><td>商品の登録・編集 (WinForms 版 ProductEditForm)。 「基本情報」「仕入先」「構成品」の 3 つ。</td><td><code>sales.product</code></td></tr>
+<tr><td><code>/Sales/Products</code></td><td>商品マスタ (WinForms 版 ProductListView)。 単品・セット品・加工品を登録し、商品ごとに複数の仕入先を持たせる。</td><td><code>sales.product</code></td></tr>
+<tr><td><code>/Sales/Profit</code></td><td>粗利管理 (WinForms 版 SalesProfitView)。 販売見積の「予定粗利」と、そこから展開した請求 (売上) ・検収済みの発注 (原価) の</td><td><code>sales.profit</code></td></tr>
+<tr><td><code>/Sales/QuotationEdit</code></td><td>販売見積の作成・編集 (WinForms 版 SalesQuotationEditForm)。 1 行に「いくらで売るか」と「どこからいくらで仕入れるか」を並べ、明細ごとの粗利を出す。</td><td><code>sales.quotation</code></td></tr>
+<tr><td><code>/Sales/Quotations</code></td><td>販売見積 (WinForms 版 SalesQuotationListView)。 得意先向けの見積を作り、粗利を確認したうえで受注・失注を記録する。</td><td><code>sales.quotation</code></td></tr>
+<tr><td><code>/Sales/ReceiptEdit</code></td><td>入金の登録と消込 (WinForms 版 ReceiptEditForm)。得意先の未入金の請求書を並べ、入金額を充当する。 起票される仕訳をその場で確認できる。</td><td><code>ar.receipt</code></td></tr>
+<tr><td><code>/Sales/Receipts</code></td><td>入金業務 (WinForms 版 ReceiptListView)。得意先からの入金を登録し、発行済みの請求書に充当して売掛金を消し込む。 確定した時点で入金の仕訳を起票する。</td><td><code>ar.receipt</code></td></tr>
+<tr><td><code>/System/Cluster</code></td><td>分散処理モニタ (WinForms 版 ClusterMonitorView)。 重い集計は「シャード」という単位に切って統制データベースに並べ、</td><td><code>cluster.monitor</code></td></tr>
+<tr><td><code>/System/DbLoad</code></td><td>テーブル負荷状況 (WinForms 版 DbLoadView)。 機能が増えてテーブルが 130 を超えたので、</td><td><code>sys.dbload</code></td></tr>
+<tr><td><code>/System/DbUsage</code></td><td>データベース使用状況 (WinForms 版 DbUsageView)。 いまの値を見るだけなら「テーブル負荷状況」で足りる。</td><td><code>sys.dbusage</code></td></tr>
+<tr><td><code>/Spa/Stores</code></td><td>店舗・店舗在庫 (WinForms 版 StoreView + StoreEditForm + StoreMoveForm)。 本部から店舗への出荷・店舗間の移動と、店舗ごとの在庫を見る。</td><td><code>spa.store</code></td></tr>
+<tr><td><code>/Spa/SalesPlan</code></td><td>販売計画 (WinForms 版 SalesPlanView + SalesPlanEditForm + SalesPlanReleaseForm)。 在庫を差し引いた正味所要量で生産計画へ展開する。</td><td><code>spa.salesplan</code></td></tr>
+<tr><td><code>/Spa/SellThrough</code></td><td>店舗売上・消化率 (WinForms 版 SellThroughView + StoreSaleForm + ProductCostForm)。 店頭売上の登録と、製造原価の商品への引き継ぎ。</td><td><code>spa.sellthrough</code></td></tr>
+<tr><td><code>/Accounting/Opening</code></td><td>導入残高登録 (WinForms 版 OpeningView + OpeningCreateForm)。 科目残高と 6 つの補助明細を突き合わせてから確定する。</td><td><code>acc.opening</code></td></tr>
+<tr><td><code>/System/DemoData</code></td><td>デモデータ切替 (WinForms 版 DemoDataView + DemoClearForm)。 建設業 29 業種からの入れ替えと、データ無し (本番開始) への切替。</td><td><code>sys.demodata</code></td></tr>
+<tr><td><code>/Tasks/Assign</code></td><td>担当者の変更 (WinForms 版 TaskListView の [担当を変更] で開く小さなダイアログ)。 担当者とコメントを入れて TaskService.Assign を呼ぶ。</td><td><code>task</code></td></tr>
+<tr><td><code>/Tasks/Edit</code></td><td>作業依頼の登録・編集と、対応履歴の閲覧 (WinForms 版 TaskEditForm)。 上半分で内容を編集し、下半分で経過 (状態・進捗・担当の変更とコメント) を追う。</td><td><code>task</code></td></tr>
+<tr><td><code>/Tasks</code></td><td>作業依頼 (WinForms 版 TaskListView)。担当者を割り当てて進捗を追う。 「自分の担当」「自分が依頼したもの」を切り替えて見られる。</td><td><code>task</code></td></tr>
+<tr><td><code>/Tasks/Progress</code></td><td>進捗の更新 (WinForms 版 TaskListView の [進捗を更新] で開く TaskProgressForm)。 状態・進捗・今回の作業時間・コメントを入れて TaskService.UpdateProgress を呼ぶ。</td><td><code>task</code></td></tr>
+</table></div>
+
+
+<!-- ============================================================ -->
+<h2 id="s18">18. WinForms 版との違い</h2>
+<p>違いは<b>画面の形だけ</b>で、業務の規則・計算・権限はすべて同じです。</p>
+<div class="table-scroll"><table>
+<tr><th style="width:300px">WinForms 版</th><th>Web 版</th></tr>
+<tr><td>入力・詳細のダイアログ</td><td>別のページ (戻り先を持って開く)</td></tr>
+<tr><td>理由の入力 (CommentForm)・確認</td><td>ブラウザ内の入力欄・確認</td></tr>
+<tr><td>行ごとの明細ダイアログ / セルの直接編集</td><td>表の中で直接入力し、[再計算] でサーバーの計算を通す (保存時も必ず通す)</td></tr>
+<tr><td>セルを編集するたびの自動再計算</td><td>単純な小計は画面で即時に出し、税・合計は [再計算] ボタンで出す</td></tr>
+<tr><td>左の一覧で選ぶと右が切り替わる画面</td><td>選んだ行の ID を URL に付けて画面を出し直す</td></tr>
+<tr><td>複数行の選択 (Ctrl / Shift)</td><td>左端のチェック欄</td></tr>
+<tr><td>ファイルの保存・Excel 出力・全銀データ</td><td>ダウンロード</td></tr>
+<tr><td>印刷プレビュー</td><td>帳票だけを組み直した印刷用の文書。ページ番号はブラウザの印刷設定の「ヘッダーとフッター」で付ける</td></tr>
+<tr><td>証憑の「開く」「フォルダを開く」</td><td>ダウンロード / サーバー上の場所を表示</td></tr>
+<tr><td>EDI の取込フォルダの「参照」</td><td>サーバー上のパスを文字で入力</td></tr>
+<tr><td>経審の「帳票を出力」(フォルダへ CSV 4 つ)</td><td>CSV 4 つを ZIP 1 つにまとめてダウンロード</td></tr>
+<tr><td>EDI のアプリ内タイマー (経理がログイン中だけ)</td><td>Web サーバーが常に 1 分ごとに実行</td></tr>
+<tr><td>長い処理の進み具合の表示 (MRP・分析用データのコピー)</td><td>終わってから結果をまとめて出す</td></tr>
+<tr><td>掲示板を開くと先頭の掲示を自動で既読</td><td>自動では選ばない (画面を開いただけでデータを書き換えないため)。選んだときに既読にする</td></tr>
+<tr><td>グラフ (GDI+)</td><td>同じ規則の SVG</td></tr>
+<tr><td>業態の切り替え (設定値を直接編集)</td><td>マスタ保守のシステム設定タブに「業態」欄 (ブラウザ版に合わせた)</td></tr>
+</table></div>
+
+<!-- ============================================================ -->
+<h2 id="s19">19. セキュリティ</h2>
+<div class="table-scroll"><table>
+<tr><th style="width:220px">脅威・観点</th><th>対策</th></tr>
+<tr><td>なりすまし・総当たり</td><td>認証はサービス側 (PBKDF2・5 回失敗で 15 分ロック・同じ文言と所要時間)。Entra ID は PKCE 付きの認可コードフロー</td></tr>
+<tr><td>Cookie の盗用・改ざん</td><td>Data Protection で暗号化・<code>HttpOnly</code>・<code>SameSite=Lax</code>。中身は会社コードと利用者 ID だけ</td></tr>
+<tr><td>無効化した利用者の居座り</td><td>要求のたびに利用者を読み直し、無効なら締め出す</td></tr>
+<tr><td>CSRF (なりすまし送信)</td><td>すべての POST で偽造防止トークンを検証 (Razor Pages の既定。トークン無しで 400 になることをテストで確認)</td></tr>
+<tr><td>見えない機能の画面を直接開く</td><td><code>[Feature]</code> と <code>KikanPageFilter</code> で <code>/Denied</code> へ。権限の最終判定はサービス</td></tr>
+<tr><td>ログイン不要の画面の広がり</td><td>4 画面に限定し、テストで見張る</td></tr>
+<tr><td>オープンリダイレクト</td><td>戻り先 (<code>returnUrl</code>) は <code>Url.IsLocalUrl</code> で自サイトに限る</td></tr>
+<tr><td>XSS</td><td>Razor の自動エスケープ。グラフの項目名もエスケープ (テストあり)。<code>Html.Raw</code> は組み立て済みの安全な断片にだけ使う</td></tr>
+<tr><td>画面から送られた値の改ざん</td><td>計算はサーバーで必ずやり直す。保存済みの明細の原価など、画面に出していない値は DB の値を使う</td></tr>
+<tr><td>同時更新</td><td>行バージョン (<code>RowVer</code>) を持ち回り、サービスが検出する (WinForms 版と同じ)</td></tr>
+<tr><td>シークレット</td><td><code>appsettings.json</code> は Git の管理外。クライアントシークレットには有効期限がある (期限前に作り直す)</td></tr>
+<tr><td>操作の記録</td><td>監査ログ (<code>t_audit_log</code>) はサービスが書く。ログイン・Entra ID サインイン・ログアウトも残る</td></tr>
+</table></div>
+
+<!-- ============================================================ -->
+<h2 id="s20">20. テスト</h2>
+<p><code>dotnet test tests\ExpenseAccounting.Web.Tests</code> — 44 件。</p>
+<div class="table-scroll"><table>
+<tr><th style="width:200px">区分</th><th class="num" style="width:60px">件数</th><th>内容</th></tr>
+<tr><td>共通部品</td><td class="num">20</td><td>金額の △・日付・数値の書式、帳票の列の拾い方と表題、Excel が数値のまま書かれること、用紙に収まらないときの縮小、グラフ (データ無し・単位・赤字の色・構成比・エスケープ)、<b>WinForms 版の全機能に Web 版の画面があること</b>、URL ごとにページがあること、[Feature] の機能キーが実在すること、匿名で開ける画面が 4 つだけであること</td></tr>
+<tr><td>認証・権限</td><td class="num">8</td><td>未ログインはログイン画面へ、会社一覧、ログイン成功・失敗、一般社員に管理画面が出ず直接も開けないこと、会社の切り替え、ログアウト、偽造防止トークン</td></tr>
+<tr><td>全画面を開く</td><td class="num">7</td><td>管理者 (親会社・子会社)・経理・一般社員でログインし、<b>メニューにある画面をすべて開いて</b>例外が出ないこと。Excel が画面と同じ件数になること、印刷用の文書、経費の詳細と入力</td></tr>
+<tr><td>データを変える操作</td><td class="num">9</td><td>経費の申請 → 承認 (全段階) → 仕訳の起票、下書きの保存と削除、証憑の添付と取り出し、振替伝票、稟議、掲示板、請求書の作成、<b>見積から作った請求書を直しても原価が残ること</b>、マスタ登録</td></tr>
+</table></div>
+<div class="note"><b>本物のデータを変えずに操作を試す</b>
+データを変えるテストは、実行のたびに <code>ExpenseAccountingDb</code> をバックアップして別名 (<code>ExpenseAccountingDb_WebTest</code>) に復元し、
+その<b>複製に対して</b> Web 版を起動して行います。画面の HTML からフォームの入力欄を拾い、利用者が入れる値だけを上書きして送るので、
+ブラウザで操作したのと同じ経路 (偽造防止トークン・モデルバインド・サービス) を通ります。
+</div>
+
+<!-- ============================================================ -->
+<h2 id="s21">21. 変更履歴</h2>
+<div class="table-scroll"><table>
+<tr><th style="width:110px">日付</th><th>内容</th></tr>
+<tr><td>2026/09/25</td><td>初版。WinForms 版の全 65 機能を Web 版に移植 (120 ページ)</td></tr>
+<tr><td>2026/09/25</td><td>経費の下書きが明細 0 件だと保存できなかった点を直した (WinForms 版は件名だけで保存できる)。テストで見つかった</td></tr>
+<tr><td>2026/09/25</td><td>Entra ID の戻りを <code>form_post</code> から <code>query</code> に変更 (http で相関用の Cookie が届かないため)。実テナントでサインインを確認</td></tr>
+<tr><td>2026/09/25</td><td><b>請求書を直すと原価・商品・見積とのつながりが消え、粗利管理から外れる不具合を WinForms 版・Web 版の両方で修正</b>。
+    保存済みの明細は元の商品コードと仕入単価を引き継ぎ、原価は数量 × 仕入単価で計算し直す。複製でも商品と仕入単価を写す。
+    合計欄に原価と粗利を出すようにした。回帰テストを追加</td></tr>
+<tr><td>2026/09/25</td><td><b>製造小売 (SPA)・導入残高登録・デモデータ切替を追加</b> (5 機能 / 5 ページ)。
+    販売計画から正味所要量を出して生産計画へ展開、店舗在庫と消化率、製造ロット原価の商品への引き継ぎ、
+    科目残高と 6 つの補助明細の検算、建設業 29 業種のデモ切替とデータ無しへの切替</td></tr>
+</table></div>
+
+<!-- ============================================================ -->
+<h2 id="s22">22. 制約事項と未確認事項</h2>
+<h3>22-1. 制約事項</h3>
+<ul>
+  <li><b>HTTPS は終端していません</b>。自分の PC (<code>localhost</code>) で使う前提です。社内で共有するときは IIS やリバースプロキシで HTTPS を終端してください。</li>
+  <li><b>ログアウトしても、それより前に写し取られた Cookie は有効期限まで使えます</b> (サーバーに状態を持たない方式のため)。利用者を無効にすれば次の要求から締め出せます。</li>
+  <li>サーバーを複数台に分ける場合は、Data Protection の鍵 (<code>keys/</code>) を共有する必要があります。</li>
+  <li>印刷のページ番号は CSS から入れられないため、ブラウザの印刷設定に任せています。</li>
+  <li>長い処理 (所要量計算・分析用データのコピー・連結の取込) は、途中の進み具合を出さず、終わってから結果を出します。処理中はブラウザの応答を待つ形になります。</li>
+  <li>ファイルやフォルダの指定 (EDI の取込フォルダ・証憑の「パスを登録」) は、<b>サーバーから見えるパス</b>です。</li>
+  <li>EDI のスケジュール実行は、Web サーバーが動いている間は常に回ります。</li>
+</ul>
+<h3>22-2. 未確認事項</h3>
+<ul>
+  <li>データを変える操作のうち、テスト (20 章) で通したもの以外 — 発注確定・検収・発行・入金確定・転記・支払・給与確定・締め・連結など — は画面から実行していません
+      (デモのデータを変えないため)。いずれも WinForms 版と同じサービスを呼んでいます。</li>
+  <li>デモデータに該当する状態のものが無く、画面を開けていないもの : EB 取込の候補選択、連結パッケージの内訳・消去仕訳・連結精算表、
+      分散処理のジョブ表示、請求書の発行画面、未確定の入金の編集、発注確定済みの検収画面、未確定の出来高査定の編集。</li>
+  <li>ブラウザでの見た目は、ダッシュボード・経費・ログインのほかは HTML の取得とテストでの確認が中心です。</li>
+  <li>Entra ID で会社を切り替えながらのサインイン (会社ごとに利用者マスタが別のため)。</li>
+</ul>
+
+<footer>
+ワークフロー型基幹システム Web版 設計書 ／ C# (ASP.NET Core Razor Pages) + Microsoft SQL Server ／
+業務ロジックと業務規則は <code>docs/設計書.html</code> (WinForms 版) を参照
+</footer>
+</main>
+</div>
+</body>
+</html>

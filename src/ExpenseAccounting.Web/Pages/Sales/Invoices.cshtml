@@ -1,0 +1,56 @@
+@page
+@model ExpenseAccounting.Web.Pages.Sales.InvoicesModel
+@{
+    ViewData["Title"] = "請求業務";
+    var back = Uri.EscapeDataString(Model.CurrentUrl);
+}
+<div class="page-header">
+    <h1>請求業務</h1>
+    <p>得意先への請求書を作成し、発行すると売上と売掛金を計上します。発行済みの請求書は入金業務で消し込みます。</p>
+</div>
+
+<form method="get" class="filter">
+    <label>状態
+        <select asp-for="Status">
+            @for (var i = 0; i < ExpenseAccounting.Web.Pages.Sales.InvoicesModel.Statuses.Length; i++)
+            {
+                <option value="@i">@ExpenseAccounting.Web.Pages.Sales.InvoicesModel.Statuses[i]</option>
+            }
+        </select>
+    </label>
+    <label>得意先
+        <select asp-for="PartnerCode" class="w-l">
+            <option value="">すべて</option>
+            @foreach (var p in Model.Partners)
+            {
+                <option value="@p.PartnerCode">@p.PartnerCode @p.PartnerName</option>
+            }
+        </select>
+    </label>
+    <label>請求日 <input asp-for="From" type="date" /> 〜 <input asp-for="To" type="date" /></label>
+    <label>キーワード <input asp-for="Keyword" placeholder="件名・請求番号" class="w-m" /></label>
+    <label><input asp-for="Overdue" type="checkbox" /> 期日超過のみ</label>
+    <button type="submit" class="btn primary">検索</button>
+</form>
+
+<partial name="_Grid" model="Model.Grid" />
+
+<form method="post" class="toolbar">
+    <a class="btn primary" href="/Sales/InvoiceEdit?returnUrl=@back">請求書を作成</a>
+    <a class="btn" data-grid="grid" data-need-select="対象の請求書を選択してください。" data-nav="/Sales/InvoiceEdit?id={id}&returnUrl=@back">編集</a>
+    <a class="btn" data-grid="grid" data-need-select="対象の請求書を選択してください。" data-nav="/Sales/InvoiceEdit?copyFrom={id}&returnUrl=@back">複製</a>
+    <a class="btn" data-grid="grid" data-need-select="対象の請求書を選択してください。" data-nav="/Sales/InvoiceIssue?id={id}&returnUrl=@back">発行</a>
+    <button class="btn" asp-page-handler="CancelIssue" data-grid="grid" data-need-select="対象の請求書を選択してください。"
+            data-prompt="{label}&#10;&#10;発行を取り消して「未発行」に戻します。&#10;仕訳が転記済みの場合は赤伝を作成します。理由を入力してください。"
+            data-prompt-title="発行の取消" data-prompt-required>発行取消</button>
+    <button class="btn" asp-page-handler="Cancel" data-grid="grid" data-need-select="対象の請求書を選択してください。"
+            data-prompt="{label}&#10;&#10;この請求書を取り消します。理由を入力してください。"
+            data-prompt-title="請求の取消" data-prompt-required>請求取消</button>
+    <button class="btn" asp-page-handler="Delete" data-grid="grid" data-need-select="対象の請求書を選択してください。"
+            data-confirm="{label}&#10;&#10;この請求書を削除しますか? 元に戻せません。">削除</button>
+    <a class="btn" href="@Model.HandlerUrl("Csv")">CSV出力</a>
+    <partial name="_ReportButtons" model='new ReportButtons(ReportCatalog.InvoiceList)' />
+    <span class="spacer"></span>
+    <span class="summary">@Model.Summary</span>
+</form>
+<p class="hint">行をダブルクリックすると編集を開きます (未発行の請求書のみ編集できます)。</p>

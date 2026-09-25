@@ -1,0 +1,43 @@
+@page
+@model ExpenseAccounting.Web.Pages.Sales.ProfitModel
+@{
+    ViewData["Title"] = "粗利管理";
+}
+<div class="page-header">
+    <h1>粗利管理</h1>
+    <p>販売見積の予定粗利と、請求 (売上) ・検収済みの発注 (原価) から計算した実績粗利を対比します。金額はすべて税抜です。</p>
+</div>
+
+<form method="get" class="filter">
+    <label>状態
+        <select asp-for="Status" data-autosubmit>
+            @for (var i = 0; i < ExpenseAccounting.Web.Pages.Sales.ProfitModel.Statuses.Length; i++)
+            {
+                <option value="@i">@ExpenseAccounting.Web.Pages.Sales.ProfitModel.Statuses[i]</option>
+            }
+        </select>
+    </label>
+    <label>得意先
+        <select asp-for="PartnerCode" class="w-l">
+            <option value="">すべて</option>
+            @foreach (var p in Model.Partners)
+            {
+                <option value="@p.PartnerCode">@p.PartnerCode @p.PartnerName</option>
+            }
+        </select>
+    </label>
+    <label>見積日 <input asp-for="From" type="date" /> 〜 <input asp-for="To" type="date" /></label>
+    <label><input asp-for="ActualOnly" type="checkbox" data-autosubmit /> 実績のあるものだけ</label>
+    <button type="submit" class="btn primary">集計</button>
+</form>
+
+<partial name="_Grid" model="Model.Grid" />
+
+<div class="toolbar">
+    <a class="btn" href="@Model.HandlerUrl("Csv")">CSV出力</a>
+    <span class="spacer"></span>
+    <div style="text-align:right">
+        <div class="bold text-primary">@Model.Summary</div>
+        <div class="hint">@Model.Note</div>
+    </div>
+</div>

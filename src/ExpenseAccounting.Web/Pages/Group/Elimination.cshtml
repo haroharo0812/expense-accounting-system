@@ -1,0 +1,116 @@
+@page
+@model ExpenseAccounting.Web.Pages.Group.EliminationModel
+@{
+    ViewData["Title"] = Model.Title;
+    ViewData["Feature"] = Codes.Features.ConsolPackage;
+}
+<div class="page-header">
+    <h1>@Model.Title</h1>
+    <p>連結科目で借方・貸方を入れます。借方と貸方の合計が一致しないと保存できません。</p>
+</div>
+
+<form method="post" id="elim-form">
+    <input type="hidden" asp-for="ConsolidationId" />
+    <input type="hidden" asp-for="Id" />
+    <input type="hidden" asp-for="ReturnUrl" />
+
+    <div class="card">
+        <div class="form-grid">
+            <label asp-for="ElimType">種類</label>
+            <select asp-for="ElimType" class="w-l">
+                @foreach (var (code, name) in ExpenseAccounting.Web.Pages.Group.EliminationModel.Types)
+                {
+                    <option value="@code">@name</option>
+                }
+            </select>
+            <label asp-for="Description">内容</label>
+            <input asp-for="Description" class="w-xl" maxlength="200" />
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="grid-wrap">
+            <table class="edit" id="lines">
+                <thead>
+                    <tr>
+                        <th style="width:90px">貸借</th>
+                        <th style="width:280px">連結科目</th>
+                        <th style="width:160px">金額</th>
+                        <th>摘要</th>
+                        <th style="width:60px"></th>
+                    </tr>
+                </thead>
+                <tbody id="line-body">
+                    @for (var i = 0; i < Model.Lines.Count; i++)
+                    {
+                        @LineRow("k" + i, Model.Lines[i])
+                    }
+                </tbody>
+            </table>
+        </div>
+        <template id="line-template">
+            @LineRow("__i__", new ExpenseAccounting.Web.Pages.Group.EliminationModel.LineInput { DrCr = "借方" })
+        </template>
+        <div class="toolbar">
+            <button type="button" class="btn" data-add-row="line-template" data-target="line-body" data-max="200">行を追加</button>
+            <span class="hint">科目が空の行と、金額が 0 以下の行は保存しません。</span>
+        </div>
+    </div>
+
+    <div class="toolbar">
+        <span id="balance" class="bold @(Model.BalanceOk ? "text-accent" : "text-danger")">@Model.BalanceText</span>
+        <span class="spacer"></span>
+        <button type="submit" class="btn primary" asp-page-handler="Save">保存</button>
+        <a class="btn" href="@Model.Back">キャンセル</a>
+    </div>
+</form>
+
+@functions {
+    private Microsoft.AspNetCore.Html.IHtmlContent LineRow(string key, ExpenseAccounting.Web.Pages.Group.EliminationModel.LineInput l)
+    {
+        var sb = new System.Text.StringBuilder();
+        string E(string? s) => System.Net.WebUtility.HtmlEncode(s ?? "");
+        var p = $"Lines[{key}]";
+        sb.Append($"<tr><td><input type=\"hidden\" name=\"Lines.Index\" value=\"{E(key)}\" />");
+        sb.Append($"<select name=\"{p}.DrCr\" class=\"drcr\">");
+        foreach (var d in new[] { "借方", "貸方" })
+            sb.Append($"<option value=\"{d}\"{(l.DrCr == d ? " selected" : "")}>{d}</option>");
+        sb.Append("</select></td><td>");
+        sb.Append($"<select name=\"{p}.Account\"><option value=\"\"></option>");
+        foreach (var a in Model.Accounts)
+            sb.Append($"<option value=\"{E(a.ConsolAccountCode)}\"{(l.Account == a.ConsolAccountCode ? " selected" : "")}>{E(a.ConsolAccountCode + " " + a.ConsolAccountName)}</option>");
+        sb.Append("</select></td>");
+        sb.Append($"<td><input name=\"{p}.Amount\" class=\"money amount\" type=\"text\" value=\"{(l.Amount is { } v ? v.ToString("0.##") : "")}\" /></td>");
+        sb.Append($"<td><input name=\"{p}.Desc\" maxlength=\"200\" value=\"{E(l.Desc)}\" /></td>");
+        sb.Append("<td><button type=\"button\" class=\"btn small row-remove\">削除</button></td></tr>");
+        return new Microsoft.AspNetCore.Html.HtmlString(sb.ToString());
+    }
+}
+
+@section Scripts {
+<script>
+(function () {
+    /* 借方・貸方の合計を出し直す (WinForms 版の UpdateBalance と同じ式) */
+    var body = document.getElementById('line-body');
+    var out = document.getElementById('balance');
+    function num(s) { var v = parseFloat(String(s || '').replace(/,/g, '')); return isNaN(v) ? null : v; }
+    function fmt(v) { return v.toLocaleString('ja-JP', { maximumFractionDigits: 0 }); }
+    function update() {
+        var dr = 0, cr = 0;
+        body.querySelectorAll('tr').forEach(function (tr) {
+            var a = tr.querySelector('.amount'), d = tr.querySelector('.drcr');
+            if (!a || !d) return;
+            var v = num(a.value);
+            if (v === null) return;
+            if (d.value === '貸方') cr += v; else dr += v;
+        });
+        out.textContent = '借方 ' + fmt(dr) + ' / 貸方 ' + fmt(cr) + (dr === cr ? '  (一致)' : '  ★不一致');
+        out.className = 'bold ' + (dr === cr && dr > 0 ? 'text-accent' : 'text-danger');
+    }
+    body.addEventListener('input', update);
+    body.addEventListener('change', update);
+    body.addEventListener('click', function (e) { if (e.target.closest('.row-remove')) setTimeout(update, 0); });
+    update();
+})();
+</script>
+}

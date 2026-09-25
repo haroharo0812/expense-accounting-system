@@ -1,0 +1,174 @@
+@page
+@model ExpenseAccounting.Web.Pages.Manufacturing.SubcontractEditModel
+@using ExpenseAccounting.Web.Pages.Manufacturing
+@{
+    ViewData["Title"] = Model.Heading;
+    ViewData["Feature"] = Codes.Features.MfgSubcontract;
+}
+<div class="page-header">
+    <h1>@Model.Heading</h1>
+    <p>委託先へ加工を依頼し、材料の支給と受入を管理します。有償支給と無償支給のどちらにも対応します。</p>
+</div>
+
+<form method="post" id="sbc-form">
+    <input type="hidden" asp-for="Id" />
+    <input type="hidden" asp-for="ReturnUrl" />
+
+    <div class="card">
+        <div class="form-grid two">
+            <label asp-for="PartnerCode">委託先</label>
+            <div>
+                <input name="PartnerCode" value="@Model.PartnerCode" list="dl-partner" data-picker id="partner" class="w-s" placeholder="委託先" />
+                <span data-picker-name-for="partner"></span>
+            </div>
+            <label asp-for="WorkcenterCode">作業区</label>
+            <select asp-for="WorkcenterCode" class="w-l">
+                <option value="">(指定しない)</option>
+                @foreach (var w in Model.Workcenters)
+                {
+                    <option value="@w.WorkcenterCode">@w.Display</option>
+                }
+            </select>
+
+            <label asp-for="DeptCode">部門</label>
+            <select asp-for="DeptCode" class="w-l">
+                @foreach (var d in Model.Departments)
+                {
+                    <option value="@d.DeptCode">@d.DeptCode @d.DeptName</option>
+                }
+            </select>
+            <label>委託日 / 納期</label>
+            <div><input asp-for="OrderDate" type="date" /> 納期 <input asp-for="DueDate" type="date" /></div>
+
+            <label asp-for="ProductCode" class="req">品目</label>
+            <select asp-for="ProductCode" class="w-xl">
+                @foreach (var p in Model.Products)
+                {
+                    <option value="@p.ProductCode">@p.ProductCode&nbsp;&nbsp;@p.ProductName</option>
+                }
+            </select>
+            <label asp-for="ProcessCode">工程</label>
+            <select asp-for="ProcessCode" class="w-l">
+                <option value="">(工程を指定しない)</option>
+                @foreach (var p in Model.Processes)
+                {
+                    <option value="@p.ProcessCode">@p.ProcessCode&nbsp;&nbsp;@p.ProcessName</option>
+                }
+            </select>
+
+            <label asp-for="LotId">ロット</label>
+            <select asp-for="LotId" class="w-l">
+                <option value="">(ロットに紐づけない)</option>
+                @foreach (var l in Model.Lots)
+                {
+                    <option value="@l.LotId">@l.LotNo&nbsp;&nbsp;@l.ProductName</option>
+                }
+            </select>
+            <label asp-for="OrderQty">委託数量</label>
+            <input asp-for="OrderQty" type="number" step="0.01" min="0.01" max="9999999" class="number w-s" />
+
+            <label asp-for="SupplyType">支給方式</label>
+            <select asp-for="SupplyType" id="supply-type" class="w-m">
+                @foreach (var s in SubcontractEditModel.SupplyTypes)
+                {
+                    <option value="@s">@Codes.SupplyTypeName(s)</option>
+                }
+            </select>
+            <label asp-for="ProcessingFee">加工賃(税込)</label>
+            <input name="ProcessingFee" id="fee" value="@Model.ProcessingFee.ToString("0")" class="money w-m" />
+
+            <label asp-for="Remarks">備考</label>
+            <input asp-for="Remarks" class="w-full" style="grid-column: 2 / -1" />
+        </div>
+    </div>
+
+    <div class="card">
+        <h2>支給する材料</h2>
+        <fieldset id="supply-lines" style="border:none;padding:0;margin:0">
+            <div class="grid-wrap">
+                <table class="edit">
+                    <thead>
+                        <tr>
+                            <th style="width:320px">材料</th>
+                            <th style="width:110px">支給数量</th>
+                            <th style="width:140px">単価 (有償のみ)</th>
+                            <th>備考</th>
+                            <th style="width:90px"></th>
+                        </tr>
+                    </thead>
+                    <tbody id="lines">
+                        @for (var i = 0; i < Model.Lines.Count; i++)
+                        {
+                            @await Html.PartialAsync("_SubcontractLine", (Key: "k" + i, Line: Model.Lines[i], Products: Model.Products))
+                        }
+                    </tbody>
+                </table>
+            </div>
+            <template id="line-template">
+                @await Html.PartialAsync("_SubcontractLine", (Key: "__i__", Line: new SubcontractEditModel.LineInput(), Products: Model.Products))
+            </template>
+            <div class="toolbar">
+                <button type="button" class="btn" data-add-row="line-template" data-target="lines">行を追加</button>
+            </div>
+        </fieldset>
+    </div>
+
+    <div class="toolbar">
+        <span id="supply-total"></span>
+        <span class="spacer"></span>
+        <button type="submit" class="btn primary" asp-page-handler="Save">保存</button>
+        <a class="btn" href="@Model.Back">キャンセル</a>
+    </div>
+</form>
+
+<datalist id="dl-partner">
+    @foreach (var p in Model.Partners)
+    {
+        <option value="@p.PartnerCode" label="@p.PartnerName"></option>
+    }
+</datalist>
+
+@section Scripts {
+<script>
+(function () {
+    var type = document.getElementById('supply-type');
+    var box = document.getElementById('supply-lines');
+    var lines = document.getElementById('lines');
+    var fee = document.getElementById('fee');
+    var total = document.getElementById('supply-total');
+
+    /* 支給方式に合わせて、材料の表と単価を使えるようにする (WinForms 版の UpdateSupplyState) */
+    function updateState() {
+        var t = type.value;
+        box.disabled = t === '@Codes.SupplyNone';
+        lines.querySelectorAll('input.price').forEach(function (p) { p.readOnly = t !== '@Codes.SupplyPaid'; });
+        updateTotal();
+    }
+
+    /* 支給額と加工賃の案内 (WinForms 版の UpdateSupplyTotal と同じ式) */
+    function updateTotal() {
+        var sum = 0;
+        lines.querySelectorAll('tr').forEach(function (r) {
+            var q = kikan.num(r.querySelector('input.qty').value);
+            var p = kikan.num(r.querySelector('input.price').value);
+            sum += Math.round(q * p);
+        });
+        var f = kikan.num(fee.value);
+        var t = type.value;
+        total.textContent = t === '@Codes.SupplyPaid'
+            ? '有償支給額 ' + kikan.yen(sum) + ' 円　＋　加工賃 ' + kikan.yen(f) + ' 円　＝　買戻し額 ' + kikan.yen(sum + f) + ' 円'
+            : t === '@Codes.SupplyFree'
+                ? '無償支給 : 材料の所有権は自社のまま。加工賃だけを支払います。'
+                : '支給なし : 材料も委託先が手配します。';
+    }
+
+    type.addEventListener('change', updateState);
+    fee.addEventListener('input', updateTotal);
+    fee.addEventListener('change', updateTotal);
+    lines.addEventListener('input', updateTotal);
+    lines.addEventListener('row-added', updateState);
+    lines.addEventListener('row-removed', updateTotal);
+    updateState();
+})();
+</script>
+}

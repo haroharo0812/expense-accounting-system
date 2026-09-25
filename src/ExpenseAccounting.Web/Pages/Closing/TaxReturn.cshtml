@@ -1,0 +1,211 @@
+@page
+@model ExpenseAccounting.Web.Pages.Closing.TaxReturnModel
+@using ExpenseAccounting.Web.Pages.Closing
+@{
+    ViewData["Title"] = "税務申告";
+    var tab = Model.CurrentTab;
+}
+@section Head {
+<style>
+    table.sched4 td.ro { background: var(--grid-alt); }
+    table.sched4 tr.fixed td { font-weight: bold; }
+    table.sched4 td.num { text-align: right; font-family: var(--mono); }
+    table.sched4 input.money { width: 130px; }
+</style>
+}
+<div class="page-header">
+    <h1>税務申告</h1>
+    <p>会計データから消費税と法人税の申告内容を組み立てます。計算はいつでもやり直せ、提出した内容は確定として保存できます。</p>
+</div>
+
+<form method="get" class="filter">
+    <input type="hidden" name="Tab" value="@tab" />
+    <input type="hidden" name="FromPeriod" value="@Model.FromPeriod" />
+    <input type="hidden" name="ToPeriod" value="@Model.ToPeriod" />
+    <input type="hidden" name="Method" value="@Model.Method" />
+    <input type="hidden" name="Category" value="@Model.Category" />
+    <label>会計年度
+        <select name="Year" data-autosubmit>
+            @foreach (var y in Model.Years)
+            {
+                <option value="@y.Year" selected="@(y.Year == Model.Year)">@y</option>
+            }
+        </select>
+    </label>
+</form>
+
+<div class="tabs">
+    <a class="@(tab == "trial" ? "active" : "")" href="@Model.TabUrl("trial")">消費税額試算表</a>
+    <a class="@(tab == "ctax" ? "active" : "")" href="@Model.TabUrl("ctax")">消費税申告書</a>
+    <a class="@(tab == "corp" ? "active" : "")" href="@Model.TabUrl("corp")">法人税申告書</a>
+</div>
+
+@if (tab == "trial")
+{
+    <form method="get" class="filter">
+        <input type="hidden" name="Tab" value="trial" />
+        <input type="hidden" name="Year" value="@Model.Year" />
+        <input type="hidden" name="Method" value="@Model.Method" />
+        <input type="hidden" name="Category" value="@Model.Category" />
+        <label>期間
+            <select name="FromPeriod">
+                @for (var p = 1; p <= 13; p++)
+                {
+                    <option value="@p" selected="@(p == Model.FromPeriod)">@TaxReturnModel.PeriodName(p)</option>
+                }
+            </select>
+            〜
+            <select name="ToPeriod">
+                @for (var p = 1; p <= 13; p++)
+                {
+                    <option value="@p" selected="@(p == Model.ToPeriod)">@TaxReturnModel.PeriodName(p)</option>
+                }
+            </select>
+        </label>
+        <button type="submit" class="btn primary">集計</button>
+    </form>
+
+    <partial name="_Grid" model="Model.CtaxTrial" />
+
+    <div class="toolbar">
+        <a class="btn" href="@Model.HandlerUrl("Csv")">CSV出力</a>
+        <span class="spacer"></span>
+        <span class="text-sub">@Model.TrialSummary</span>
+    </div>
+}
+else if (tab == "ctax")
+{
+    <form method="get" class="filter">
+        <input type="hidden" name="Tab" value="ctax" />
+        <input type="hidden" name="Year" value="@Model.Year" />
+        <input type="hidden" name="FromPeriod" value="@Model.FromPeriod" />
+        <input type="hidden" name="ToPeriod" value="@Model.ToPeriod" />
+        <label>課税方式
+            <select name="Method" data-autosubmit>
+                @foreach (var m in TaxReturnModel.Methods)
+                {
+                    <option value="@m" selected="@(m == Model.Method)">@TaxCodes.MethodName(m)</option>
+                }
+            </select>
+        </label>
+        <label>事業区分
+            @if (!Model.IsSimple)
+            {
+                <input type="hidden" name="Category" value="@Model.Category" />
+            }
+            <select name="Category" class="w-l" disabled="@(!Model.IsSimple)">
+                @for (var c = 1; c <= 6; c++)
+                {
+                    <option value="@c" selected="@(c == Model.Category)">@TaxCodes.SimpleCategoryName(c)</option>
+                }
+            </select>
+        </label>
+        <button type="submit" class="btn primary">計算</button>
+    </form>
+
+    <partial name="_Grid" model="Model.CtaxReturn" />
+
+    <form method="post" class="toolbar">
+        <button class="btn" asp-page-handler="SaveConsumption"
+                data-prompt="メモ (任意)" data-prompt-title="試算の保存">試算として保存</button>
+        <button class="btn primary" asp-page-handler="FixConsumption" data-confirm="@Model.CtaxFixConfirm">確定する</button>
+        <input type="hidden" name="returnType" value="@TaxCodes.ReturnConsumption" />
+        <button class="btn" asp-page-handler="Unfix"
+                data-prompt="@Model.UnfixPrompt(TaxCodes.ReturnConsumption)" data-prompt-title="確定の解除" data-prompt-required>確定を解除</button>
+        <a class="btn" href="@Model.HandlerUrl("Csv")">CSV出力</a>
+        <span class="spacer"></span>
+        <span style="text-align:right">
+            <span class="bold" style="color:var(--primary-dark)">@Model.CtaxSummary</span><br />
+            <span class="@(Model.CtaxFixed ? "text-accent" : "text-sub")">@Model.CtaxStatus</span>
+        </span>
+    </form>
+}
+else
+{
+    <form method="post" id="corp-form">
+        <div class="card">
+            <h2>別表四 (所得の金額の計算に関する明細書)</h2>
+            <div class="grid-wrap">
+                <table class="edit sched4">
+                    <thead>
+                        <tr>
+                            <th style="width:54px">欄</th>
+                            <th style="width:320px">区分</th>
+                            <th style="width:140px">金額</th>
+                            <th style="width:130px">帳簿の参考値</th>
+                            <th style="width:90px">処分</th>
+                            <th>説明</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @if (Model.Corp is { } corp)
+                        {
+                            foreach (var r in corp.Schedule4)
+                            {
+                                <tr class="@(r.IsEditable ? "" : "fixed")">
+                                    <td class="ro">@r.BoxNo</td>
+                                    <td class="ro">@r.ItemName</td>
+                                    @if (r.IsEditable && r.AdjustItemCode is not null)
+                                    {
+                                        <td><input class="money adj" name="Adj[@r.AdjustItemCode]" value="@r.Amount.ToString("0")" /></td>
+                                    }
+                                    else
+                                    {
+                                        <td class="num ro">
+                                            @if (r.AdjustItemCode is not null)
+                                            {
+                                                <input type="hidden" name="Adj[@r.AdjustItemCode]" value="@r.Amount.ToString("0")" />
+                                            }
+                                            @r.Amount.ToString("#,##0")
+                                        </td>
+                                    }
+                                    <td class="num ro">@(r.SuggestedAmount?.ToString("#,##0") ?? "")</td>
+                                    <td class="ro">@r.DispositionName</td>
+                                    <td class="ro">@r.Remarks</td>
+                                </tr>
+                            }
+                        }
+                    </tbody>
+                </table>
+            </div>
+            <p class="hint">加算・減算の金額を変えると、所得金額と税額を計算し直します (保存は下のボタンで行います)。</p>
+        </div>
+
+        <div class="card">
+            <h2>税額計算</h2>
+            <partial name="_Grid" model="Model.CorpTax" />
+        </div>
+
+        <input type="hidden" name="returnType" value="@TaxCodes.ReturnCorporate" />
+        <button type="submit" asp-page-handler="Apply" id="apply" class="hidden">反映</button>
+        <div class="toolbar">
+            <a class="btn" href="@Model.TabUrl("corp")">再計算</a>
+            <button class="btn" asp-page-handler="SaveAdjustments">加算・減算を保存</button>
+            <button class="btn" asp-page-handler="SaveCorporate">試算として保存</button>
+            <button class="btn primary" asp-page-handler="FixCorporate" data-confirm="@Model.CorpFixConfirm">確定する</button>
+            <button class="btn" asp-page-handler="Unfix"
+                    data-prompt="@Model.UnfixPrompt(TaxCodes.ReturnCorporate)" data-prompt-title="確定の解除" data-prompt-required>確定を解除</button>
+            <button class="btn" asp-page-handler="CsvSchedule4">CSV出力</button>
+            <span class="spacer"></span>
+            <span style="text-align:right">
+                <span class="bold" style="color:var(--primary-dark)">@Model.CorpSummary</span><br />
+                <span class="@(Model.CorpFixed ? "text-accent" : "text-sub")">@Model.CorpStatus</span>
+            </span>
+        </div>
+    </form>
+}
+
+@section Scripts {
+<script>
+(function () {
+    /* 別表四の金額を変えたら、所得金額と税額を計算し直す (WinForms 版の CellEndEdit) */
+    var form = document.getElementById('corp-form');
+    if (!form) return;
+    form.addEventListener('change', function (e) {
+        if (!e.target.matches('input.adj')) return;
+        var btn = document.getElementById('apply');
+        if (typeof form.requestSubmit === 'function') form.requestSubmit(btn); else btn.click();
+    });
+})();
+</script>
+}

@@ -1,0 +1,173 @@
+@page
+@model ExpenseAccounting.Web.Pages.Spa.SellThroughModel
+@using ExpenseAccounting.Web.Pages.Spa
+@{
+    ViewData["Title"] = "店舗売上・消化率";
+    var baseQuery = $"?From={Model.From:yyyy-MM-dd}&To={Model.To:yyyy-MM-dd}&Store={Uri.EscapeDataString(Model.Store ?? "")}";
+}
+<div class="page-header">
+    <h1>店舗売上・消化率</h1>
+    <p>店頭売上を登録し、店舗別・商品別の売上と粗利、消化率 (店に入れた数のうち売れた割合) を見ます。売上・粗利は期間のぶん、投入数・販売数・消化率は期末までの累計です。</p>
+</div>
+
+@if (Model.ShowSell)
+{
+    <form method="post" class="card" style="border-color:var(--primary)" id="sell-form">
+        <h2>店頭売上の登録</h2>
+        <div class="form-grid">
+            <label>店舗</label>
+            <select name="storeCode" class="w-l">
+                @foreach (var s in Model.Stores)
+                {
+                    <option value="@s.StoreCode" selected="@(Model.Store == s.StoreCode)">@s.StoreCode @s.StoreName</option>
+                }
+            </select>
+
+            <label>商品</label>
+            <select name="productCode" id="sell-product" class="w-xl">
+                @foreach (var p in Model.Products)
+                {
+                    <option value="@p.ProductCode" data-price="@p.StandardPrice">@p.ProductCode @p.ProductName</option>
+                }
+            </select>
+
+            <label>販売数 / 売価</label>
+            <div>
+                <input name="qty" id="sell-qty" value="1" class="number w-s" />
+                <span class="text-sub" style="margin-left:16px">売価 (1 点)</span>
+                <input name="salePrice" id="sell-price" class="money w-m" />
+                <span class="text-sub" style="margin-left:16px">日付</span>
+                <input type="date" name="date" value="@DateTime.Today.ToString("yyyy-MM-dd")" class="w-m" />
+            </div>
+
+            <label></label>
+            <div class="text-sub" id="sell-info">売上 0 円</div>
+
+            <label>備考</label>
+            <input name="remarks" class="w-xl" maxlength="200" />
+        </div>
+        <div class="toolbar">
+            <span class="spacer"></span>
+            <button type="submit" class="btn primary" asp-page-handler="Sell">登録</button>
+            <a class="btn" href="@baseQuery">キャンセル</a>
+        </div>
+        <p class="hint">売価は実際に売れた値を入れてください。値引きしたぶんは粗利と消化率にそのまま出ます。</p>
+    </form>
+}
+
+@if (Model.ShowCost)
+{
+    <div class="card" style="border-color:var(--primary)">
+        <h2>製造原価を商品原価へ反映</h2>
+        <form method="get" class="filter">
+            <input type="hidden" name="From" value="@Model.From?.ToString("yyyy-MM-dd")" />
+            <input type="hidden" name="To" value="@Model.To?.ToString("yyyy-MM-dd")" />
+            <input type="hidden" name="Store" value="@Model.Store" />
+            <input type="hidden" name="cost" value="true" />
+            <label>引き継ぎ方
+                <select asp-for="Method" class="w-m" data-autosubmit>
+                    @foreach (var (value, label) in ExpenseAccounting.Web.Pages.Spa.SellThroughModel.Methods)
+                    {
+                        <option value="@value">@label</option>
+                    }
+                </select>
+            </label>
+            <span class="text-sub">@Model.CostNote</span>
+        </form>
+
+        <partial name="_Grid" model="Model.Candidates" />
+
+        <div class="toolbar">
+            <form method="post" style="display:inline" id="cost-form">
+                <input type="hidden" name="method" value="@Model.MethodValue" />
+                @* data-grid が、選んだ行のキーを productCode という名前で送る (_Grid の data-select-name) *@
+                <button type="submit" class="btn primary" asp-page-handler="ApplyCost"
+                        data-grid="candidates" data-need-select="商品を選択してください。">反映する</button>
+                <button type="submit" class="btn" asp-page-handler="ApplyAllCost"
+                        data-confirm="一覧のすべての標準原価を書き換えます。よろしいですか。">すべて反映</button>
+            </form>
+            <span class="spacer"></span>
+            <a class="btn" href="@baseQuery">閉じる</a>
+        </div>
+
+        <h3 style="margin-top:16px">これまでの反映</h3>
+        <partial name="_Grid" model="Model.History" />
+        <p class="hint">
+            直近ロット = いちばん新しいロットの単価をそのまま使う (材料費の動きに追いつく) /
+            加重平均 = 完成したロット全体の平均を使う (1 本の特異なロットに振り回されない)
+        </p>
+    </div>
+}
+
+<form method="get" class="filter">
+    <label>期間 <input type="date" asp-for="From" class="w-m" data-autosubmit /></label>
+    <label>〜 <input type="date" asp-for="To" class="w-m" data-autosubmit /></label>
+    <label>店舗
+        <select asp-for="Store" class="w-l" data-autosubmit>
+            <option value="">すべて</option>
+            @foreach (var s in Model.Stores)
+            {
+                <option value="@s.StoreCode">@s.StoreCode @s.StoreName</option>
+            }
+        </select>
+    </label>
+    <button type="submit" class="btn primary">検索</button>
+    <span class="spacer"></span>
+    <span class="bold text-primary">@Model.Summary</span>
+</form>
+
+@if (!string.IsNullOrEmpty(Model.SlowNote))
+{
+    <p class="text-warning" style="font-size:12px">@Model.SlowNote</p>
+}
+
+<div class="toolbar">
+    <a class="btn primary" href="@baseQuery&sell=true">店頭売上を登録</a>
+    <a class="btn" href="@baseQuery&cost=true">製造原価を反映</a>
+    <span class="spacer"></span>
+    <a class="btn" href="@Model.HandlerUrl("Csv")">CSV 出力</a>
+</div>
+
+<div class="split" style="grid-template-columns: minmax(0, 1fr) 420px">
+    <div class="card">
+        <h2>店舗別</h2>
+        <partial name="_Grid" model="Model.ByStore" />
+    </div>
+    <div class="card">
+        <h2>消化率の低い商品</h2>
+        @Model.Chart.Render()
+    </div>
+</div>
+
+<div class="card">
+    <h2>商品別</h2>
+    <partial name="_Grid" model="Model.ByProduct" />
+</div>
+
+@section Scripts {
+<script>
+(function () {
+    /* 売上 = 販売数 × 売価。商品を変えたら標準売価を初期値にする (直せる) */
+    var product = document.getElementById('sell-product');
+    var qty = document.getElementById('sell-qty');
+    var price = document.getElementById('sell-price');
+    if (!product || !qty || !price) return;
+
+    function update() {
+        var v = kikan.num(qty.value) * kikan.num(price.value);
+        document.getElementById('sell-info').textContent =
+            '売上 ' + Math.round(v).toLocaleString('ja-JP') + ' 円';
+    }
+
+    product.addEventListener('change', function () {
+        price.value = product.selectedOptions[0].dataset.price || '';
+        update();
+    });
+    qty.addEventListener('input', update);
+    price.addEventListener('input', update);
+
+    if (!price.value && product.selectedOptions[0]) price.value = product.selectedOptions[0].dataset.price || '';
+    update();
+})();
+</script>
+}

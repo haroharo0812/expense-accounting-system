@@ -1,0 +1,61 @@
+@page
+@model ExpenseAccounting.Web.Pages.Hr.WithholdingSlipModel
+@{
+    var s = Model.Slip!;
+    ViewData["Title"] = $"源泉徴収票 - {s.TargetYear}年 {s.EmployeeName}";
+    ViewData["Feature"] = Codes.Features.HrWithholding;
+}
+@section Head {
+<style>
+    .slip-print { display: none; }
+    @@media print {
+        body * { visibility: hidden; }
+        .slip-print, .slip-print * { visibility: visible; }
+        .slip-print { display: block; position: absolute; left: 0; top: 0; width: 100%; padding: 12mm; font-size: 10pt; color: #000; }
+        .slip-print h1 { font-size: 15pt; margin-bottom: 12px; }
+        .slip-print table { width: 100%; border-collapse: collapse; margin-top: 16px; }
+        .slip-print td { padding: 3px 0; }
+        .slip-print td.r { text-align: right; }
+        .slip-print tr.sum td { border-top: 1px solid #000; font-weight: bold; padding-top: 6px; }
+    }
+</style>
+}
+<div class="page-header">
+    <h1>@(s.TargetYear)年分 給与所得の源泉徴収票</h1>
+    <p>@Model.Company</p>
+</div>
+
+<div class="card">
+    <h2>内容</h2>
+    <div class="form-grid two" style="margin-bottom:12px">
+        <label>氏名</label><div>@s.EmployeeName  (@s.EmployeeKana)</div>
+        <label>役職</label><div>@s.PositionName</div>
+        <label>住所</label><div>@s.Address</div>
+        <label>控除対象扶養親族</label><div>@s.DependentCount 人 / 配偶者 @(s.HasSpouse ? "有" : "無")</div>
+    </div>
+    <partial name="_Grid" model="Model.Grid" />
+</div>
+
+<div class="toolbar">
+    <span class="spacer"></span>
+    <button type="button" class="btn" onclick="window.print()">印刷</button>
+    <a class="btn" href="@Model.Back">閉じる</a>
+</div>
+
+@* 印刷用 (WinForms 版 WithholdingSlipForm.Draw と同じ並び) *@
+<div class="slip-print">
+    <h1>@(s.TargetYear)年分  給与所得の源泉徴収票</h1>
+    <div>支払を受ける者   @s.EmployeeName   (@s.EmployeeKana)</div>
+    <div>住所   @s.Address</div>
+    <div>支払者   @Model.Company</div>
+    <table>
+        <tr><td>支払金額</td><td class="r">@s.PaymentAmount.ToString("N0") 円</td></tr>
+        <tr><td>給与所得控除額</td><td class="r">@s.EmploymentDeduction.ToString("N0") 円</td></tr>
+        <tr><td>給与所得控除後の金額</td><td class="r">@s.IncomeAfterDeduction.ToString("N0") 円</td></tr>
+        <tr><td>社会保険料等の金額</td><td class="r">@s.SocialInsurance.ToString("N0") 円</td></tr>
+        <tr><td>所得控除の額の合計額</td><td class="r">@s.DeductionTotal.ToString("N0") 円</td></tr>
+        <tr><td>課税される所得金額</td><td class="r">@s.TaxableIncome.ToString("N0") 円</td></tr>
+        <tr class="sum"><td>源泉徴収税額</td><td class="r">@s.WithholdingTax.ToString("N0") 円</td></tr>
+    </table>
+    <div style="margin-top:20px">控除対象扶養親族の数 @s.DependentCount 人   控除対象配偶者 @(s.HasSpouse ? "有" : "無")</div>
+</div>

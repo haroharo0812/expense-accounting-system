@@ -1,0 +1,84 @@
+@page
+@model ExpenseAccounting.Web.Pages.Construction.CostModel
+@{
+    ViewData["Title"] = "工事原価管理";
+}
+<div class="page-header">
+    <h1>工事原価管理</h1>
+    <p>実行予算と実際原価を対比します。現場共通費などの配賦もこの画面から実行します。</p>
+</div>
+
+<form method="get" class="filter" id="filter-form">
+    <label>状態
+        <select asp-for="Status" data-autosubmit>
+            @for (var i = 0; i < ExpenseAccounting.Web.Pages.Construction.CostModel.StatusItems.Length; i++)
+            {
+                <option value="@i">@ExpenseAccounting.Web.Pages.Construction.CostModel.StatusItems[i]</option>
+            }
+        </select>
+    </label>
+    <label>配賦基準
+        <select asp-for="Rule" class="w-l">
+            @foreach (var r in Model.Rules)
+            {
+                <option value="@r.RuleCode">@r.RuleCode @r.RuleName</option>
+            }
+        </select>
+    </label>
+    <label>対象年月 <input asp-for="Period" placeholder="yyyyMM" class="w-s" maxlength="6" /></label>
+    <button type="submit" class="btn" name="Mode" value="preview">配賦を試算</button>
+    <button type="submit" class="btn primary" name="Mode" value="execute">配賦を実行</button>
+</form>
+
+@if (Model.ExecuteText is { } text)
+{
+    <form method="post" class="card">
+        <h2>確認</h2>
+        <div class="pre">@text</div>
+        <div class="toolbar">
+            <button type="submit" class="btn primary" asp-page-handler="Execute">実行する</button>
+            <a class="btn" href="@Model.FilterUrl">キャンセル</a>
+        </div>
+    </form>
+}
+
+<div class="card">
+    <h2>工事別の予算と実績</h2>
+    <partial name="_Grid" model="Model.Grid" />
+</div>
+
+<form method="post" class="toolbar">
+    <a class="btn" href="@Model.FilterUrl">配賦履歴</a>
+    <button class="btn" asp-page-handler="Cancel" data-grid="alloc" data-need-select="取り消す配賦を、下の一覧から選択してください。"
+            data-confirm-map="cancel" data-confirm="{label} の配賦を取り消します。&#10;赤伝を起票して打ち消します。よろしいですか?">配賦を取消</button>
+    <a class="btn" href="@Model.HandlerUrl("Csv")">CSV出力</a>
+    <span class="spacer"></span>
+    <div style="text-align:right">
+        <div class="bold text-primary">@Model.SummaryText</div>
+        <div class="hint @Model.NoteCss">@Model.NoteText</div>
+    </div>
+</form>
+
+<div class="card">
+    <h2>配賦の内訳・履歴</h2>
+    <partial name="_Grid" model="Model.AllocGrid" />
+</div>
+
+@section Scripts {
+<script>
+(function () {
+    /* 選んだ配賦に合わせて確認文を差し替える (取消済みは確認を出さずにサーバーで止める) */
+    var map = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.ConfirmMap));
+    window.addEventListener('click', function (e) {
+        var b = e.target.closest('[data-confirm-map]');
+        if (!b) return;
+        var row = kikan.selectedRow(b.dataset.grid);
+        if (!row) return;
+        var m = map[row.dataset.key];
+        if (!m) return;
+        var t = m[b.dataset.confirmMap];
+        if (t) b.dataset.confirm = t; else delete b.dataset.confirm;
+    }, true);
+})();
+</script>
+}

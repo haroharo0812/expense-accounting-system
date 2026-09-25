@@ -1,0 +1,40 @@
+@page
+@model ExpenseAccounting.Web.Pages.Group.TaxModel
+@{
+    ViewData["Title"] = "連結税務";
+}
+<div class="page-header">
+    <h1>連結税務</h1>
+    <p>グループ通算を前提に、各社の所得と欠損を通算した場合の税額を試算します。</p>
+</div>
+
+<form method="get" class="filter" id="tax-filter">
+    <label>年度
+        <select asp-for="Year" class="w-s" data-autosubmit>
+            @foreach (var y in Model.Years)
+            {
+                <option value="@y">@(y)年度</option>
+            }
+        </select>
+    </label>
+    <label>法人税率 (%)
+        <input asp-for="Rate" type="number" min="0" max="60" step="0.1" class="w-xs" data-autosubmit />
+    </label>
+</form>
+
+<div class="card">
+    <h2>会社別の所得と税額</h2>
+    <partial name="_Grid" model="Model.Grid" />
+</div>
+
+<div class="card">
+    <h2>通算の効果</h2>
+    <div class="pre @(Model.Result is { TaxSaving: > 0 } ? "text-accent" : "")">@Model.SummaryText</div>
+</div>
+
+<p class="text-warning" style="font-size:12px">@ExpenseAccounting.Web.Pages.Group.TaxModel.Note</p>
+
+<div class="toolbar">
+    <button type="submit" form="tax-filter" class="btn primary">再計算</button>
+    <a class="btn" href="@Model.HandlerUrl("Csv")">CSV出力</a>
+</div>

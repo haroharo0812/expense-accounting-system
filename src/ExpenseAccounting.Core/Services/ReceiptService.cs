@@ -117,7 +117,16 @@ ORDER BY r.ReceiptDate DESC, r.ReceiptNo DESC;",
     /// 得意先の未入金の請求書を、消込の候補として並べる。
     /// 期日の古い順に、入金額を自動で割り当てる。
     /// </summary>
-    public List<ReceiptDetail> BuildCandidates(string partnerCode, decimal available)
+    /// <summary>
+    /// 入金額を、未入金の請求書へ古い順に充当した案を作る。
+    ///
+    /// <paramref name="reserved"/> には「まだ確定していない入金が、
+    /// その請求書に対して既に押さえている額」を渡せる。
+    /// 請求書の入金済額は確定した入金しか数えないため、
+    /// 渡さないと同じ請求書を二重に充当した案ができてしまう。
+    /// </summary>
+    public List<ReceiptDetail> BuildCandidates(
+        string partnerCode, decimal available, IReadOnlyDictionary<int, decimal>? reserved = null)
     {
         var remaining = available;
         var list = new List<ReceiptDetail>();
@@ -125,6 +134,9 @@ ORDER BY r.ReceiptDate DESC, r.ReceiptNo DESC;",
         foreach (var inv in _invoice.ListOpenByPartner(partnerCode))
         {
             var outstanding = inv.OutstandingAmount;
+            if (reserved is not null && reserved.TryGetValue(inv.InvoiceId, out var taken))
+                outstanding -= taken;
+
             if (outstanding <= 0m) continue;
 
             var applied = Math.Min(remaining, outstanding);

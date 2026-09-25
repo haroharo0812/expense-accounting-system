@@ -1,0 +1,431 @@
+@page
+@model ExpenseAccounting.Web.Pages.Accounting.OpeningModel
+@using ExpenseAccounting.Web.Pages.Accounting
+@{
+    ViewData["Title"] = "導入残高登録";
+    var sel = Model.Selected?.OpeningId ?? 0;
+    var tab = Model.CurrentTab;
+    var editable = Model.Editable;
+
+    // 明細の入力欄は「入っている行 + 空行 1 つ」。行を足す JavaScript が最後の行を複製する
+    Func<int, int> rowCount = n => Math.Max(n + 1, 1);
+}
+<div class="page-header">
+    <h1>導入残高登録</h1>
+    <p>使い始める前の残高を入れます。科目 × 部門の残高と、売掛・買掛・在庫・手形・工事・仕掛の補助明細を突き合わせてから確定してください。</p>
+</div>
+
+@if (Model.ShowCreate)
+{
+    <form method="post" class="card" style="border-color:var(--primary)">
+        <h2>導入残高の登録</h2>
+        <div class="form-grid">
+            <label>名称</label>
+            <input name="title" value="@DateTime.Today.Year 年度 導入残高" class="w-xl" maxlength="120" required />
+            <label>年度 / 基準日</label>
+            <div>
+                <input name="fiscalYear" value="@DateTime.Today.Year" class="number w-s" />
+                <span class="text-sub" style="margin-left:16px">基準日</span>
+                <input type="date" name="openingDate"
+                       value="@(new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1).AddDays(-1).ToString("yyyy-MM-dd"))"
+                       class="w-m" />
+                <span class="hint" style="margin-left:16px">使い始める日の前日にしてください。</span>
+            </div>
+            <label>備考</label>
+            <input name="remarks" class="w-xl" maxlength="400" />
+        </div>
+        <div class="toolbar">
+            <span class="spacer"></span>
+            <button type="submit" class="btn primary" asp-page-handler="Create">作成</button>
+            <a class="btn" href="?sel=@sel">キャンセル</a>
+        </div>
+        <p class="hint">確定できる導入残高は、1 つの年度につき 1 本だけです。</p>
+    </form>
+}
+
+@if (Model.ShowUnfix && Model.Selected is { } unfixTarget)
+{
+    <form method="post" class="card" style="border-color:var(--warning)">
+        <h2>確定の取消 - @unfixTarget.OpeningNo</h2>
+        <p class="text-warning">
+            期首残高は消しますが、在庫への反映は戻しません。<br />
+            使い始めたあとの入出庫が乗っているため、戻すと帳簿と現物が合わなくなります。
+        </p>
+        <input type="hidden" name="openingId" value="@unfixTarget.OpeningId" />
+        <div class="form-grid">
+            <label>取消の理由</label>
+            <input name="reason" class="w-xl" maxlength="200" required />
+        </div>
+        <div class="toolbar">
+            <span class="spacer"></span>
+            <button type="submit" class="btn primary" asp-page-handler="Unfix">実行</button>
+            <a class="btn" href="?sel=@sel">キャンセル</a>
+        </div>
+    </form>
+}
+
+<div class="card">
+    <h2>導入残高</h2>
+    <partial name="_Grid" model="Model.Grid" />
+</div>
+
+<div class="toolbar">
+    <a class="btn primary" href="?create=true&sel=@sel">新規作成</a>
+    <form method="post" style="display:inline">
+        <input type="hidden" name="openingId" value="@sel" />
+        <button type="submit" class="btn" asp-page-handler="Fix"
+                data-confirm="確定します。\n\n・その年度の期首残高として試算表に出ます\n・在庫の明細を在庫数量に反映します\n\nよろしいですか。">確定</button>
+        <button type="submit" class="btn danger" asp-page-handler="Delete"
+                data-confirm="この導入残高を削除しますか。明細もすべて消えます。">削除</button>
+    </form>
+    <a class="btn" href="?sel=@sel&unfix=true">確定を取消</a>
+    <span class="spacer"></span>
+    <a class="btn" href="@Model.HandlerUrl("Csv")">検算を CSV 出力</a>
+    <span class="bold text-primary">@Model.Summary</span>
+</div>
+
+@if (Model.Selected is not null)
+{
+    <div class="card">
+        <nav class="tabs">
+            @foreach (var (key, label) in OpeningModel.Tabs)
+            {
+                var count = key switch
+                {
+                    Codes.OpeningAccount => Model.Detail.Accounts.Count,
+                    Codes.OpeningAr => Model.Detail.Receivables.Count,
+                    Codes.OpeningAp => Model.Detail.Payables.Count,
+                    Codes.OpeningStock => Model.Detail.Stocks.Count,
+                    Codes.OpeningNote => Model.Detail.Notes.Count,
+                    Codes.OpeningProject => Model.Detail.Projects.Count,
+                    _ => Model.Detail.Lots.Count,
+                };
+                <a class="tab @(tab == key ? "current" : "")" href="?sel=@sel&Tab=@key">@label (@count)</a>
+            }
+        </nav>
+
+        @if (!editable)
+        {
+            <p class="text-warning">確定した導入残高は変更できません。</p>
+        }
+
+        <form method="post" id="line-form">
+            <input type="hidden" name="openingId" value="@sel" />
+
+            @if (tab == Codes.OpeningAccount)
+            {
+                <table class="grid" id="line-table">
+                    <thead><tr>
+                        <th style="width:240px">科目</th><th style="width:200px">部門</th>
+                        <th style="width:150px" class="right">借方</th><th style="width:150px" class="right">貸方</th>
+                        <th style="width:260px">備考</th><th style="width:40px"></th>
+                    </tr></thead>
+                    <tbody>
+                    @for (var i = 0; i < rowCount(Model.Detail.Accounts.Count); i++)
+                    {
+                        var l = i < Model.Detail.Accounts.Count ? Model.Detail.Accounts[i] : new OpeningAccountLine();
+                        <tr>
+                            <td>@Html.Raw(Select("account", Model.Accounts.Select(a => ($"{a.AccountCode}", $"{a.AccountCode} {a.AccountName}")), l.AccountCode, editable))</td>
+                            <td>@Html.Raw(Select("dept", Model.Departments.Select(d => (d.DeptCode, $"{d.DeptCode} {d.DeptName}")), l.DeptCode, editable))</td>
+                            <td><input name="debit" value="@Num(l.DebitAmount)" class="money w-s" disabled="@(!editable)" /></td>
+                            <td><input name="credit" value="@Num(l.CreditAmount)" class="money w-s" disabled="@(!editable)" /></td>
+                            <td><input name="remarks" value="@l.Remarks" class="w-l" maxlength="200" disabled="@(!editable)" /></td>
+                            <td>@RemoveButton(editable)</td>
+                        </tr>
+                    }
+                    </tbody>
+                </table>
+                <p class="hint">借方と貸方は、どちらか一方だけに入れてください。</p>
+                <div class="toolbar">
+                    @AddButton(editable)
+                    <span class="spacer"></span>
+                    <button type="submit" class="btn primary" asp-page-handler="SaveAccounts" disabled="@(!editable)">この表を保存</button>
+                </div>
+            }
+            else if (tab == Codes.OpeningAr || tab == Codes.OpeningAp)
+            {
+                var isAr = tab == Codes.OpeningAr;
+                var lines = isAr ? Model.Detail.Receivables : Model.Detail.Payables;
+                <input type="hidden" name="section" value="@tab" />
+                <table class="grid" id="line-table">
+                    <thead><tr>
+                        <th style="width:200px">取引先</th><th style="width:190px">科目</th><th style="width:170px">部門</th>
+                        <th style="width:140px">@(isAr ? "請求番号" : "仕入番号")</th>
+                        <th style="width:130px">@(isAr ? "請求日" : "仕入日")</th>
+                        <th style="width:130px">期日</th>
+                        <th style="width:150px" class="right">金額</th>
+                        <th style="width:200px">備考</th><th style="width:40px"></th>
+                    </tr></thead>
+                    <tbody>
+                    @for (var i = 0; i < rowCount(lines.Count); i++)
+                    {
+                        var l = i < lines.Count ? lines[i] : new OpeningPartnerLine { AccountCode = isAr ? "1140" : "2110" };
+                        <tr>
+                            <td>@Html.Raw(Select("partner", Model.Partners.Select(p => (p.PartnerCode, $"{p.PartnerCode} {p.PartnerName}")), l.PartnerCode, editable))</td>
+                            <td>@Html.Raw(Select("account", Model.Accounts.Select(a => (a.AccountCode, $"{a.AccountCode} {a.AccountName}")), l.AccountCode, editable))</td>
+                            <td>@Html.Raw(Select("dept", Model.Departments.Select(d => (d.DeptCode, $"{d.DeptCode} {d.DeptName}")), l.DeptCode, editable))</td>
+                            <td><input name="docNo" value="@l.DocumentNo" class="w-m" maxlength="40" disabled="@(!editable)" /></td>
+                            <td><input type="date" name="docDate" value="@(l.DocumentDate?.ToString("yyyy-MM-dd"))" class="w-m" disabled="@(!editable)" /></td>
+                            <td><input type="date" name="due" value="@(l.DueDate?.ToString("yyyy-MM-dd"))" class="w-m" disabled="@(!editable)" /></td>
+                            <td><input name="amount" value="@Num(l.Amount)" class="money w-s" disabled="@(!editable)" /></td>
+                            <td><input name="remarks" value="@l.Remarks" class="w-l" maxlength="200" disabled="@(!editable)" /></td>
+                            <td>@RemoveButton(editable)</td>
+                        </tr>
+                    }
+                    </tbody>
+                </table>
+                <p class="hint">前のシステムでの番号を入れておくと、移行後の入金消込で突き合わせられます。</p>
+                <div class="toolbar">
+                    @AddButton(editable)
+                    <span class="spacer"></span>
+                    <button type="submit" class="btn primary" asp-page-handler="SavePartners" disabled="@(!editable)">この表を保存</button>
+                </div>
+            }
+            else if (tab == Codes.OpeningStock)
+            {
+                <table class="grid" id="line-table">
+                    <thead><tr>
+                        <th style="width:260px">品目</th><th style="width:120px">状態</th><th style="width:170px">置き場所</th>
+                        <th style="width:170px">科目</th><th style="width:160px">部門</th>
+                        <th style="width:110px" class="right">数量</th><th style="width:120px" class="right">単価</th>
+                        <th style="width:150px" class="right">金額</th>
+                        <th style="width:180px">備考</th><th style="width:40px"></th>
+                    </tr></thead>
+                    <tbody>
+                    @for (var i = 0; i < rowCount(Model.Detail.Stocks.Count); i++)
+                    {
+                        var l = i < Model.Detail.Stocks.Count ? Model.Detail.Stocks[i] : new OpeningStockLine { AccountCode = "1350" };
+                        <tr>
+                            <td>@Html.Raw(Select("product", Model.Products.Select(p => (p.ProductCode, $"{p.ProductCode} {p.ProductName}")), l.ProductCode, editable))</td>
+                            <td>@Html.Raw(Select("state", OpeningModel.StockStates, l.StockState, editable, empty: false))</td>
+                            <td>@Html.Raw(Select("store", Model.Stores.Select(s => (s.StoreCode, $"{s.StoreCode} {s.StoreName}")), l.StoreCode, editable, emptyLabel: "本部"))</td>
+                            <td>@Html.Raw(Select("account", Model.Accounts.Select(a => (a.AccountCode, $"{a.AccountCode} {a.AccountName}")), l.AccountCode, editable))</td>
+                            <td>@Html.Raw(Select("dept", Model.Departments.Select(d => (d.DeptCode, $"{d.DeptCode} {d.DeptName}")), l.DeptCode, editable))</td>
+                            <td><input name="qty" value="@Num(l.Quantity)" class="number w-s" disabled="@(!editable)" /></td>
+                            <td><input name="cost" value="@Num(l.UnitCost)" class="number w-s" disabled="@(!editable)" /></td>
+                            <td><input name="amount" value="@Num(l.Amount)" class="money w-s" disabled="@(!editable)" /></td>
+                            <td><input name="remarks" value="@l.Remarks" class="w-m" maxlength="200" disabled="@(!editable)" /></td>
+                            <td>@RemoveButton(editable)</td>
+                        </tr>
+                    }
+                    </tbody>
+                </table>
+                <p class="hint">金額を空にすると、数量 × 単価で埋めます。置き場所を選ぶと、その店舗の在庫として確定時に反映します。</p>
+                <div class="toolbar">
+                    @AddButton(editable)
+                    <span class="spacer"></span>
+                    <button type="submit" class="btn primary" asp-page-handler="SaveStocks" disabled="@(!editable)">この表を保存</button>
+                </div>
+            }
+            else if (tab == Codes.OpeningNote)
+            {
+                <table class="grid" id="line-table">
+                    <thead><tr>
+                        <th style="width:100px">受取/支払</th><th style="width:140px">種類</th><th style="width:160px">証書番号</th>
+                        <th style="width:190px">取引先</th><th style="width:180px">科目</th><th style="width:160px">部門</th>
+                        <th style="width:130px">振出日</th><th style="width:130px">期日</th>
+                        <th style="width:150px">銀行</th><th style="width:150px" class="right">金額</th><th style="width:40px"></th>
+                    </tr></thead>
+                    <tbody>
+                    @for (var i = 0; i < rowCount(Model.Detail.Notes.Count); i++)
+                    {
+                        var l = i < Model.Detail.Notes.Count
+                            ? Model.Detail.Notes[i]
+                            : new OpeningNoteLine { AccountCode = "1145", DueDate = Model.Selected.OpeningDate.AddMonths(2) };
+                        <tr>
+                            <td>@Html.Raw(Select("direction", OpeningModel.NoteDirections, l.NoteDirection, editable, empty: false))</td>
+                            <td>@Html.Raw(Select("noteType", OpeningModel.NoteTypes, l.NoteType, editable, empty: false))</td>
+                            <td><input name="noteNo" value="@l.NoteNo" class="w-m" maxlength="40" disabled="@(!editable)" /></td>
+                            <td>@Html.Raw(Select("partner", Model.Partners.Select(p => (p.PartnerCode, $"{p.PartnerCode} {p.PartnerName}")), l.PartnerCode, editable))</td>
+                            <td>@Html.Raw(Select("account", Model.Accounts.Select(a => (a.AccountCode, $"{a.AccountCode} {a.AccountName}")), l.AccountCode, editable))</td>
+                            <td>@Html.Raw(Select("dept", Model.Departments.Select(d => (d.DeptCode, $"{d.DeptCode} {d.DeptName}")), l.DeptCode, editable))</td>
+                            <td><input type="date" name="issue" value="@(l.IssueDate?.ToString("yyyy-MM-dd"))" class="w-m" disabled="@(!editable)" /></td>
+                            <td><input type="date" name="due" value="@l.DueDate.ToString("yyyy-MM-dd")" class="w-m" disabled="@(!editable)" /></td>
+                            <td><input name="bank" value="@l.BankName" class="w-m" maxlength="80" disabled="@(!editable)" /></td>
+                            <td><input name="amount" value="@Num(l.Amount)" class="money w-s" disabled="@(!editable)" /></td>
+                            <td>@RemoveButton(editable)</td>
+                        </tr>
+                    }
+                    </tbody>
+                </table>
+                <input type="hidden" name="remarks" value="" />
+                <p class="hint">期日は資金繰り表が読みます。基準日より前の期日は入れられません (決済済みか不渡りのはずです)。</p>
+                <div class="toolbar">
+                    @AddButton(editable)
+                    <span class="spacer"></span>
+                    <button type="submit" class="btn primary" asp-page-handler="SaveNotes" disabled="@(!editable)">この表を保存</button>
+                </div>
+            }
+            else if (tab == Codes.OpeningProject)
+            {
+                <table class="grid" id="line-table">
+                    <thead><tr>
+                        <th style="width:140px">工事コード</th><th style="width:240px">工事名</th>
+                        <th style="width:180px">発注者</th><th style="width:180px">業種</th><th style="width:160px">部門</th>
+                        <th style="width:130px">着工</th><th style="width:130px">完成予定</th>
+                        <th style="width:150px" class="right">受注金額</th><th style="width:150px" class="right">実行予算</th>
+                        <th style="width:150px" class="right">累計原価</th><th style="width:150px" class="right">計上済出来高</th>
+                        <th style="width:150px" class="right">うち請求済</th><th style="width:40px"></th>
+                    </tr></thead>
+                    <tbody>
+                    @for (var i = 0; i < rowCount(Model.Detail.Projects.Count); i++)
+                    {
+                        var l = i < Model.Detail.Projects.Count ? Model.Detail.Projects[i] : new OpeningProjectLine();
+                        <tr>
+                            <td><input name="code" value="@l.ProjectCode" class="w-m" maxlength="40" disabled="@(!editable)" /></td>
+                            <td><input name="name" value="@l.ProjectName" class="w-l" maxlength="200" disabled="@(!editable)" /></td>
+                            <td>@Html.Raw(Select("partner", Model.Partners.Select(p => (p.PartnerCode, $"{p.PartnerCode} {p.PartnerName}")), l.PartnerCode, editable))</td>
+                            <td>@Html.Raw(Select("constType", ConstructionDemoPresets.All.Select(t => (t.ConstTypeCode, $"{t.ConstTypeCode} {t.ConstTypeName}")), l.ConstTypeCode, editable))</td>
+                            <td>@Html.Raw(Select("dept", Model.Departments.Select(d => (d.DeptCode, $"{d.DeptCode} {d.DeptName}")), l.DeptCode, editable))</td>
+                            <td><input type="date" name="start" value="@(l.StartDate?.ToString("yyyy-MM-dd"))" class="w-m" disabled="@(!editable)" /></td>
+                            <td><input type="date" name="end" value="@(l.EndDate?.ToString("yyyy-MM-dd"))" class="w-m" disabled="@(!editable)" /></td>
+                            <td><input name="contract" value="@Num(l.ContractAmount)" class="money w-s" disabled="@(!editable)" /></td>
+                            <td><input name="budget" value="@Num(l.BudgetAmount)" class="money w-s" disabled="@(!editable)" /></td>
+                            <td><input name="cost" value="@Num(l.CostToDate)" class="money w-s" disabled="@(!editable)" /></td>
+                            <td><input name="progress" value="@Num(l.ProgressAmount)" class="money w-s" disabled="@(!editable)" /></td>
+                            <td><input name="billed" value="@Num(l.BilledAmount)" class="money w-s" disabled="@(!editable)" /></td>
+                            <td>@RemoveButton(editable)</td>
+                        </tr>
+                    }
+                    </tbody>
+                </table>
+                <input type="hidden" name="remarks" value="" />
+                <p class="hint">受注・実行予算・累計原価・出来高の 4 つが揃って、移行後の原価管理と出来高査定が動きます。</p>
+                <div class="toolbar">
+                    @AddButton(editable)
+                    <span class="spacer"></span>
+                    <button type="submit" class="btn primary" asp-page-handler="SaveProjects" disabled="@(!editable)">この表を保存</button>
+                </div>
+
+                @if (Model.Detail.Projects.Count > 0)
+                {
+                    <table class="grid" style="margin-top:12px">
+                        <thead><tr><th>工事</th><th class="right">原価の進み</th><th class="right">出来高の進み</th><th class="right">未請求</th><th>見かた</th></tr></thead>
+                        <tbody>
+                        @foreach (var p in Model.Detail.Projects)
+                        {
+                            <tr class="@(p.IsCostAhead ? "" : "")">
+                                <td>@p.ProjectCode @p.ProjectName</td>
+                                <td class="right">@p.CostRate.ToString("0.0")%</td>
+                                <td class="right">@p.ProgressRate.ToString("0.0")%</td>
+                                <td class="right">@GridModel.Yen(p.UnbilledAmount)</td>
+                                <td class="@(p.IsCostAhead ? "text-warning" : "text-sub")">
+                                    @(p.IsCostAhead ? "原価が出来高より先に進んでいます" : "")
+                                </td>
+                            </tr>
+                        }
+                        </tbody>
+                    </table>
+                }
+            }
+            else
+            {
+                <table class="grid" id="line-table">
+                    <thead><tr>
+                        <th style="width:160px">ロット番号</th><th style="width:260px">品目</th><th style="width:160px">部門</th>
+                        <th style="width:110px" class="right">計画数</th><th style="width:110px" class="right">完成数</th>
+                        <th style="width:140px" class="right">材料費</th><th style="width:140px" class="right">労務費</th>
+                        <th style="width:140px" class="right">経費</th>
+                        <th style="width:130px">着手日</th><th style="width:40px"></th>
+                    </tr></thead>
+                    <tbody>
+                    @for (var i = 0; i < rowCount(Model.Detail.Lots.Count); i++)
+                    {
+                        var l = i < Model.Detail.Lots.Count ? Model.Detail.Lots[i] : new OpeningLotLine();
+                        <tr>
+                            <td><input name="lotNo" value="@l.LotNo" class="w-m" maxlength="40" disabled="@(!editable)" /></td>
+                            <td>@Html.Raw(Select("product", Model.Products.Select(p => (p.ProductCode, $"{p.ProductCode} {p.ProductName}")), l.ProductCode, editable))</td>
+                            <td>@Html.Raw(Select("dept", Model.Departments.Select(d => (d.DeptCode, $"{d.DeptCode} {d.DeptName}")), l.DeptCode, editable))</td>
+                            <td><input name="planned" value="@Num(l.PlannedQty)" class="number w-s" disabled="@(!editable)" /></td>
+                            <td><input name="completed" value="@Num(l.CompletedQty)" class="number w-s" disabled="@(!editable)" /></td>
+                            <td><input name="material" value="@Num(l.MaterialCost)" class="money w-s" disabled="@(!editable)" /></td>
+                            <td><input name="labor" value="@Num(l.LaborCost)" class="money w-s" disabled="@(!editable)" /></td>
+                            <td><input name="overhead" value="@Num(l.OverheadCost)" class="money w-s" disabled="@(!editable)" /></td>
+                            <td><input type="date" name="start" value="@(l.StartDate?.ToString("yyyy-MM-dd"))" class="w-m" disabled="@(!editable)" /></td>
+                            <td>@RemoveButton(editable)</td>
+                        </tr>
+                    }
+                    </tbody>
+                </table>
+                <input type="hidden" name="remarks" value="" />
+                <p class="hint">材料費・労務費・経費の内訳が無いと、完成したときの原価が作れません。</p>
+                <div class="toolbar">
+                    @AddButton(editable)
+                    <span class="spacer"></span>
+                    <button type="submit" class="btn primary" asp-page-handler="SaveLots" disabled="@(!editable)">この表を保存</button>
+                </div>
+            }
+        </form>
+    </div>
+
+    <div class="card">
+        <h2>検算 (科目残高と補助明細の突き合わせ)</h2>
+        <partial name="_Grid" model="Model.Check" />
+        <p class="@(Model.CheckResult?.CanFix == true ? "text-accent" : "text-danger")">@Model.CheckNote</p>
+    </div>
+}
+
+@functions {
+    static string Num(decimal value) => value == 0 ? "" : value.ToString("0.####");
+
+    /// <summary>行の入力欄になる選択肢。名前は行ごとに同じで、配列として受け取る。</summary>
+    static string Select(string name, IEnumerable<(string Value, string Label)> items,
+                         string? current, bool enabled, bool empty = true, string emptyLabel = "(指定しない)")
+    {
+        var html = new System.Text.StringBuilder();
+        html.Append($"<select name=\"{name}\" class=\"w-l\"{(enabled ? "" : " disabled")}>");
+        if (empty) html.Append($"<option value=\"\">{emptyLabel}</option>");
+
+        foreach (var (value, label) in items)
+        {
+            var selected = string.Equals(value, current, StringComparison.OrdinalIgnoreCase) ? " selected" : "";
+            html.Append($"<option value=\"{System.Net.WebUtility.HtmlEncode(value)}\"{selected}>")
+                .Append(System.Net.WebUtility.HtmlEncode(label))
+                .Append("</option>");
+        }
+
+        html.Append("</select>");
+        return html.ToString();
+    }
+
+    static Microsoft.AspNetCore.Html.IHtmlContent AddButton(bool enabled) =>
+        new Microsoft.AspNetCore.Html.HtmlString(
+            $"<button type=\"button\" class=\"btn\" id=\"add-line\"{(enabled ? "" : " disabled")}>行を追加</button>");
+
+    static Microsoft.AspNetCore.Html.IHtmlContent RemoveButton(bool enabled) =>
+        new Microsoft.AspNetCore.Html.HtmlString(
+            $"<button type=\"button\" class=\"btn small\" data-remove-row{(enabled ? "" : " disabled")}>削除</button>");
+}
+
+@section Scripts {
+<script>
+(function () {
+    /* 導入残高の行を選んだら、その登録に切り替える */
+    var grid = document.getElementById('grid');
+    if (grid) grid.addEventListener('grid-select', function (e) {
+        window.location.href = '?sel=' + encodeURIComponent(e.detail.key) + '&Tab=@tab';
+    });
+
+    var table = document.getElementById('line-table');
+    if (!table) return;
+    var body = table.tBodies[0];
+
+    function blank() {
+        var tr = body.rows[body.rows.length - 1].cloneNode(true);
+        tr.querySelectorAll('input').forEach(function (i) { i.value = ''; });
+        return tr;
+    }
+
+    var add = document.getElementById('add-line');
+    if (add) add.addEventListener('click', function () { body.appendChild(blank()); });
+
+    /* 行の削除。最後の 1 行は消さず、中身だけ空にする */
+    table.addEventListener('click', function (e) {
+        if (!e.target.matches('[data-remove-row]')) return;
+        var tr = e.target.closest('tr');
+        if (body.rows.length > 1) { tr.remove(); return; }
+        tr.querySelectorAll('input').forEach(function (i) { i.value = ''; });
+    });
+})();
+</script>
+}

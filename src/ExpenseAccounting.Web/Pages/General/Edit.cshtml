@@ -1,0 +1,198 @@
+@page
+@model ExpenseAccounting.Web.Pages.General.EditModel
+@{
+    var r = Model.Req;
+    var k = Model.Kind;
+    ViewData["Title"] = r.RequestId == 0 ? $"{k.TypeName} - 新規作成" : $"{k.TypeName} - {r.RequestNo}";
+    ViewData["Feature"] = r.RequestId == 0 ? Codes.Features.GeneralNew : Codes.Features.GeneralList;
+    var info = ViewData["Info"] as string;
+}
+<div class="page-header">
+    <h1>@k.TypeName</h1>
+    <p>@k.Description</p>
+</div>
+@if (!string.IsNullOrEmpty(info))
+{
+    <div class="flash info pre">@info</div>
+}
+
+<form method="post" enctype="multipart/form-data" id="general-form">
+    <input type="hidden" asp-for="Id" />
+    <input type="hidden" asp-for="Type" />
+    <input type="hidden" asp-for="ReturnUrl" />
+    <input type="hidden" asp-for="RowVersion" />
+
+    <div class="card">
+        <div class="form-grid two">
+            <label>申請番号</label>
+            <div class="bold">@(string.IsNullOrEmpty(r.RequestNo) ? "(保存時に採番)" : r.RequestNo)
+                <span class="badge @(r.Status == Codes.ReqReturned ? "warn" : "")" style="margin-left:12px">@r.StatusName</span></div>
+            <label asp-for="RequestDate">申請日</label>
+            <input asp-for="RequestDate" type="date" class="w-m" />
+
+            <label asp-for="Title" class="req">件名</label>
+            <input asp-for="Title" class="w-full" maxlength="200" id="title-input" />
+            <label asp-for="DeptCode">申請部門</label>
+            <select asp-for="DeptCode" class="w-m">
+                @foreach (var d in Model.Departments)
+                {
+                    <option value="@d.DeptCode">@d.DeptName</option>
+                }
+            </select>
+
+            @if (k.HasAmount)
+            {
+                <label asp-for="Amount">@k.AmountCaption</label>
+                <input asp-for="Amount" asp-format="{0:0}" type="text" class="money w-s" id="amount-input" style="grid-column: 2 / -1; justify-self:start" />
+            }
+
+            <label asp-for="Body">@k.BodyCaption</label>
+            <textarea asp-for="Body" rows="4" class="w-full" style="grid-column: 2 / -1"></textarea>
+        </div>
+    </div>
+
+    <div class="split" style="grid-template-columns: minmax(0, 3fr) minmax(320px, 2fr)">
+        <div class="card">
+            <h2>入力項目</h2>
+            @if (k.Fields.Count == 0)
+            {
+                <p class="text-sub">この申請種別に追加の入力項目はありません。</p>
+            }
+            else
+            {
+                <div class="form-grid">
+                    @foreach (var f in k.Fields.OrderBy(x => x.DisplayOrder))
+                    {
+                        Model.Values.TryGetValue(f.FieldNo, out var v);
+                        var name = $"Values[{f.FieldNo}]";
+                        var id = $"field-{f.FieldNo}";
+                        <label for="@id" class="@(f.IsRequired ? "req bold" : "")">@f.FieldName</label>
+                        <div>
+                            @switch (f.FieldType)
+                            {
+                                case FieldTypes.Multiline:
+                                    <textarea id="@id" name="@name" rows="3" class="w-full">@v</textarea>
+                                    break;
+                                case FieldTypes.Date:
+                                    <input id="@id" name="@name" type="date" value="@v" class="w-m" />
+                                    break;
+                                case FieldTypes.Number:
+                                    <input id="@id" name="@name" type="number" step="0.1" min="0" max="999999999" value="@v" class="number w-s" />
+                                    break;
+                                case FieldTypes.Amount:
+                                    <input id="@id" name="@name" type="text" value="@v" class="money w-s" />
+                                    break;
+                                case FieldTypes.Choice:
+                                    <select id="@id" name="@name" class="w-m">
+                                        <option value=""></option>
+                                        @foreach (var c in f.ChoiceList)
+                                        {
+                                            if (c == v)
+                                            {
+                                                <option value="@c" selected>@c</option>
+                                            }
+                                            else
+                                            {
+                                                <option value="@c">@c</option>
+                                            }
+                                        }
+                                    </select>
+                                    break;
+                                default:
+                                    <input id="@id" name="@name" value="@v" class="w-full" />
+                                    break;
+                            }
+                            @if (!string.IsNullOrWhiteSpace(f.HintText))
+                            {
+                                <div class="hint">@f.HintText</div>
+                            }
+                        </div>
+                    }
+                </div>
+            }
+        </div>
+
+        <div>
+            <div class="card">
+                <h2>入力チェック</h2>
+                @if (Model.Issues.Count == 0)
+                {
+                    <p class="text-accent">問題は見つかりませんでした。</p>
+                }
+                else
+                {
+                    <ul style="padding-left:18px;margin:0">
+                        @foreach (var i in Model.Issues.OrderByDescending(i => i.IsError))
+                        {
+                            <li class="@(i.IsError ? "text-danger" : "text-warning")">@i.ToString()</li>
+                        }
+                    </ul>
+                }
+            </div>
+            <div class="card">
+                <h2>証憑・添付資料 (保存時に添付)</h2>
+                <p class="hint">選んだファイルは、申請を保存すると証憑保管フォルダへ取り込まれて登録されます。@(r.RequestId > 0 ? "登録済みの証憑は画面の下にあります。" : "")</p>
+                <input type="file" name="EvidenceFiles" multiple accept=".pdf,.jpg,.jpeg,.png,.tif,.tiff,.xlsx,.docx" />
+            </div>
+        </div>
+    </div>
+
+    <div class="form-grid">
+        <label asp-for="Remarks">備考</label>
+        <input asp-for="Remarks" class="w-full" />
+    </div>
+
+    @if (Model.PendingWarnings is { Count: > 0 } warns)
+    {
+        <div class="flash warn pre">次の警告があります。このまま申請しますか?
+
+@string.Join("\n", warns.Select(w => $"・{w.Target} : {w.Message}"))</div>
+    }
+
+    <div class="toolbar">
+        <span class="spacer"></span>
+        <button type="submit" class="btn" asp-page-handler="Check">入力チェック</button>
+        <button type="submit" class="btn" asp-page-handler="Save">下書き保存</button>
+        @if (Model.PendingWarnings is { Count: > 0 })
+        {
+            <input type="hidden" name="WarningsConfirmed" value="true" />
+            <button type="submit" class="btn primary" asp-page-handler="Submit">警告を確認して申請する</button>
+        }
+        else
+        {
+            <button type="submit" class="btn primary" asp-page-handler="Submit" id="submit-btn"
+                    data-confirm="@Model.SubmitConfirmText">申請する</button>
+        }
+        <a class="btn" href="@Model.Back">閉じる</a>
+    </div>
+</form>
+
+@if (r.RequestId > 0)
+{
+    <div class="card">
+        <h2>登録済みの証憑・添付資料</h2>
+        <partial name="_Evidence" model='new EvidenceBox(EvidenceSource.GeneralRequest, r.RequestId, Model.EvidenceReadOnly, Model.CurrentUrl)' />
+    </div>
+}
+
+@section Scripts {
+<script>
+(function () {
+    /* 申請の確認文を、いま入っている件名・金額で作り直す (WinForms 版の確認ダイアログと同じ文面) */
+    var btn = document.getElementById('submit-btn');
+    if (!btn) return;
+    var title = document.getElementById('title-input');
+    var amount = document.getElementById('amount-input');
+    var typeName = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(k.TypeName));
+    var amountCaption = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(k.AmountCaption));
+    function update() {
+        var msg = 'この内容で申請しますか?\n\n' + typeName + '\n件名 : ' + title.value.trim();
+        if (amount) msg += '\n' + amountCaption + ' : ' + window.kikan.yen(window.kikan.num(amount.value)) + ' 円';
+        btn.dataset.confirm = msg;
+    }
+    title.addEventListener('input', update);
+    if (amount) amount.addEventListener('input', update);
+    update();
+})();
+</script>
+}

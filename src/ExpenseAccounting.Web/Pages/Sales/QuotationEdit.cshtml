@@ -1,0 +1,323 @@
+@page
+@model ExpenseAccounting.Web.Pages.Sales.QuotationEditModel
+@{
+    var q = Model.Quote;
+    var ro = Model.ReadOnly;
+    ViewData["Title"] = q.SalesQuotationId == 0 ? "販売見積 - 新規" : $"販売見積 - {q.QuoteNo}";
+    ViewData["Feature"] = Codes.Features.SalesQuote;
+    var warnNow = ViewData["Warn"] as string;
+    var saved = q.SalesQuotationId != 0;
+    var margin = Model.MarginText;
+}
+@{
+    async Task LineRow(ExpenseAccounting.Web.Pages.Sales.QuotationEditModel.LineInput l, string k)
+    {
+        string N(string f) => $"Lines[{k}].{f}";
+        <tr data-key="@k">
+            <td>
+                <input type="hidden" name="Lines.Index" value="@k" />
+                <input type="hidden" name="@N("Key")" value="@k" />
+                <select name="@N("ProductCode")" class="product" disabled="@ro">
+                    <option value=""></option>
+                    @foreach (var p in Model.Products)
+                    {
+                        <option value="@p.ProductCode" selected="@(p.ProductCode == l.ProductCode)">@p.ProductCode @p.ProductName</option>
+                    }
+                </select>
+            </td>
+            <td><input name="@N("ItemName")" value="@l.ItemName" disabled="@ro" /></td>
+            <td><input name="@N("Spec")" value="@l.Spec" disabled="@ro" /></td>
+            <td><input name="@N("Quantity")" value="@l.Quantity" class="number qty" disabled="@ro" /></td>
+            <td><input name="@N("UnitName")" value="@l.UnitName" disabled="@ro" /></td>
+            <td><input name="@N("UnitPrice")" value="@l.UnitPrice" class="money price" disabled="@ro" /></td>
+            <td class="num amount">@GridModel.Yen(l.Amount)</td>
+            <td>
+                <select name="@N("TaxCode")" disabled="@ro">
+                    <option value=""></option>
+                    @foreach (var t in Model.Taxes)
+                    {
+                        <option value="@t.TaxCode" selected="@(t.TaxCode == l.TaxCode)">@t.TaxCode @t.TaxName</option>
+                    }
+                </select>
+            </td>
+            <td>
+                <select name="@N("SupplierPartnerCode")" disabled="@ro">
+                    <option value=""></option>
+                    @foreach (var p in Model.Partners)
+                    {
+                        <option value="@p.PartnerCode" selected="@(p.PartnerCode == l.SupplierPartnerCode)">@p.PartnerCode @p.PartnerName</option>
+                    }
+                </select>
+            </td>
+            <td><input name="@N("CostUnitPrice")" value="@l.CostUnitPrice" class="money cost" disabled="@ro" /></td>
+            <td class="num cost-amount">@GridModel.Yen(l.CostAmount)</td>
+            <td class="num profit @(l.Profit < 0 ? "text-danger" : "")">@GridModel.Yen(l.Profit)</td>
+            <td class="num rate">@l.Rate.ToString("0.#")%</td>
+            <td><input name="@N("Remarks")" value="@l.Remarks" disabled="@ro" /></td>
+            <td class="nowrap">
+                @if (!ro)
+                {
+                    <button type="button" class="btn small row-remove">削除</button>
+                }
+            </td>
+        </tr>
+    }
+
+    /* 保存前は WinForms 版と同じく「先に見積を保存してください。」で止める */
+    string NeedSaved() => saved ? "" : "alert('先に見積を保存してください。'); return false;";
+}
+<div class="page-header">
+    <h1>販売見積</h1>
+    <p>明細ごとに売価と仕入原価を並べて入力すると、粗利がその場で計算されます。受注すると発注・請求へ展開できます。</p>
+</div>
+@if (!string.IsNullOrEmpty(warnNow))
+{
+    <div class="flash warn pre">@warnNow</div>
+}
+
+@if (Model.OrdersPreview is { } orders)
+{
+    <form method="post" class="card" asp-page-handler="CreateOrders">
+        <input type="hidden" name="Id" value="@Model.Id" />
+        <input type="hidden" name="ReturnUrl" value="@Model.Back" />
+        <h2>発注を作成</h2>
+        <div class="pre">仕入先ごとに @orders.Count 件の発注 (未発注) を作成します。
+
+@string.Join("\n", orders.Select(o => $"　{o.PartnerName} : 明細 {o.Lines.Count} 件 / {o.Lines.Sum(l => l.Quantity * l.UnitPrice):N0} 円"))
+
+作成後、発注管理の画面で内容を確認して確定してください。よろしいですか?</div>
+        <div class="toolbar">
+            <button type="submit" class="btn primary">作成する</button>
+            <a class="btn" href="@Model.SelfUrl">キャンセル</a>
+        </div>
+    </form>
+}
+@if (Model.InvoicePreview is { } inv)
+{
+    <form method="post" class="card" asp-page-handler="CreateInvoice">
+        <input type="hidden" name="Id" value="@Model.Id" />
+        <input type="hidden" name="ReturnUrl" value="@Model.Back" />
+        <h2>請求書を作成</h2>
+        <div class="pre">この見積から請求書 (未発行) を作成します。
+　得意先 : @inv.PartnerName
+　明細   : @inv.Lines.Count 件
+　入金期日 : @inv.DueDate.ToString("yyyy/MM/dd")
+
+よろしいですか?</div>
+        <div class="toolbar">
+            <button type="submit" class="btn primary">作成する</button>
+            <a class="btn" href="@Model.SelfUrl">キャンセル</a>
+        </div>
+    </form>
+}
+
+<form method="post" id="quote-form">
+    <input type="hidden" asp-for="Id" />
+    <input type="hidden" asp-for="ReturnUrl" />
+    <input type="hidden" asp-for="ApplyKey" id="apply-key" value="" />
+    <button type="submit" id="apply-product" asp-page-handler="ApplyProduct" hidden></button>
+
+    <div class="card">
+        <div class="form-grid two">
+            <label>見積番号</label>
+            <div>
+                <span class="bold">@(string.IsNullOrEmpty(q.QuoteNo) ? "(保存時に採番)" : q.QuoteNo)</span>
+                <span style="margin-left:24px" class="text-sub">状態</span>
+                <span class="bold @Model.StatusCss" style="margin-left:6px">@q.StatusName</span>
+            </div>
+            <label asp-for="QuoteDate">見積日</label>
+            <input asp-for="QuoteDate" type="date" class="w-m" disabled="@ro" />
+
+            <label asp-for="ExpiryDate">有効期限</label>
+            <input asp-for="ExpiryDate" type="date" class="w-m" disabled="@ro" />
+            <label asp-for="DeliveryDate">納品予定日</label>
+            <input asp-for="DeliveryDate" type="date" class="w-m" disabled="@ro" />
+
+            <label asp-for="PartnerCode" class="req">得意先</label>
+            <select asp-for="PartnerCode" class="w-l" disabled="@ro">
+                <option value=""></option>
+                @foreach (var p in Model.Partners)
+                {
+                    <option value="@p.PartnerCode">@p.PartnerCode @p.PartnerName</option>
+                }
+            </select>
+            <label asp-for="DeptCode">部門</label>
+            <select asp-for="DeptCode" class="w-m" disabled="@ro">
+                @foreach (var d in Model.Departments)
+                {
+                    <option value="@d.DeptCode">@d.DeptCode @d.DeptName</option>
+                }
+            </select>
+
+            <label asp-for="Title">件名</label>
+            <input asp-for="Title" class="w-xl" disabled="@ro" />
+            <label asp-for="PaymentTerms">支払条件</label>
+            <input asp-for="PaymentTerms" class="w-l" disabled="@ro" />
+
+            <label asp-for="DeliveryPlace">納品場所</label>
+            <input asp-for="DeliveryPlace" class="w-l" disabled="@ro" />
+            <span></span><span></span>
+
+            <label asp-for="Remarks">備考</label>
+            <input asp-for="Remarks" class="w-full" disabled="@ro" />
+            <span></span>
+            <span class="text-sub">@Model.LinkedText</span>
+        </div>
+    </div>
+
+    <div class="card">
+        <h2>明細 (売価と仕入原価)</h2>
+        <div class="grid-wrap">
+            <table class="edit" id="lines">
+                <thead>
+                    <tr>
+                        <th style="min-width:168px">商品</th>
+                        <th style="min-width:150px">品名</th>
+                        <th style="min-width:96px">規格</th>
+                        <th style="width:64px">数量</th>
+                        <th style="width:58px">単位</th>
+                        <th style="width:100px">売単価</th>
+                        <th style="width:104px" class="num">売価金額</th>
+                        <th style="min-width:108px">税区分</th>
+                        <th style="min-width:146px">仕入先</th>
+                        <th style="width:100px">仕入単価</th>
+                        <th style="width:104px" class="num">原価金額</th>
+                        <th style="width:104px" class="num">粗利</th>
+                        <th style="width:72px" class="num">粗利率</th>
+                        <th style="min-width:100px">備考</th>
+                        <th style="width:56px"></th>
+                    </tr>
+                </thead>
+                <tbody id="line-body">
+                    @foreach (var l in Model.Lines)
+                    {
+                        await LineRow(l, l.Key ?? "");
+                    }
+                </tbody>
+            </table>
+        </div>
+        @if (!ro)
+        {
+            <template id="line-template">
+                @{ await LineRow(new ExpenseAccounting.Web.Pages.Sales.QuotationEditModel.LineInput(), "__i__"); }
+            </template>
+            <div class="toolbar">
+                <button type="button" class="btn" data-add-row="line-template" data-target="line-body">明細を追加</button>
+                <span class="hint">商品を選ぶと、売価・原価・仕入先・税区分が商品マスタから入ります (その場で上書きできます)。</span>
+            </div>
+        }
+    </div>
+
+    @if (Model.PendingWarnings is { Count: > 0 } warns)
+    {
+        <div class="flash warn pre">@string.Join("\n", warns.Select(i => $"[{i.Target}] {i.Message}"))
+
+このまま保存しますか?</div>
+    }
+
+    <div class="toolbar">
+        @if (!ro)
+        {
+            @if (Model.PendingWarnings is { Count: > 0 })
+            {
+                <input type="hidden" name="WarningsConfirmed" value="true" />
+                <button type="submit" class="btn primary" asp-page-handler="Save">警告を確認して保存する</button>
+            }
+            else
+            {
+                <button type="submit" class="btn primary" asp-page-handler="Save">保存</button>
+            }
+            @if (saved)
+            {
+                <button type="submit" class="btn" asp-page-handler="Submit">提出済にする</button>
+            }
+            else
+            {
+                <button type="button" class="btn" onclick="@NeedSaved()">提出済にする</button>
+            }
+        }
+        @if (saved)
+        {
+            <button type="submit" class="btn" asp-page-handler="Accept"
+                    data-prompt="受注のメモ (有効期限切れの場合は理由が必要です)" data-prompt-title="入力">受注する</button>
+            <button type="submit" class="btn" asp-page-handler="Lose"
+                    data-prompt="失注の理由を入力してください" data-prompt-title="入力" data-prompt-required>失注にする</button>
+            <button type="submit" class="btn" asp-page-handler="ResetDecision">判断を取消</button>
+            <a class="btn" href="@($"{Model.SelfUrl}&confirm=orders")">発注を作成</a>
+            <a class="btn" href="@($"{Model.SelfUrl}&confirm=invoice")">請求書を作成</a>
+        }
+        else
+        {
+            <button type="button" class="btn" onclick="@NeedSaved()">受注する</button>
+            <button type="button" class="btn" onclick="@NeedSaved()">失注にする</button>
+            <button type="button" class="btn" onclick="@NeedSaved()">判断を取消</button>
+            <button type="button" class="btn" onclick="@NeedSaved()">発注を作成</button>
+            <button type="button" class="btn" onclick="@NeedSaved()">請求書を作成</button>
+        }
+        <a class="btn" href="@Model.Back">閉じる</a>
+        <span class="spacer"></span>
+        @if (!ro)
+        {
+            <button type="submit" class="btn" asp-page-handler="Recalc">再計算</button>
+        }
+    </div>
+    <div style="text-align:right">
+        <div class="bold text-primary" id="totals">@Model.TotalsText</div>
+        <div class="bold @(margin.Negative ? "text-danger" : "text-primary")" id="margin">@margin.Text</div>
+    </div>
+</form>
+
+@section Scripts {
+<script>
+(function () {
+    var body = document.getElementById('line-body');
+    var num = window.kikan.num, yen = window.kikan.yen;
+    var savedProfit = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(saved ? $"   ※ 保存済みの税抜粗利 {q.GrossProfit:N0} 円" : ""));
+
+    /* WinForms 版 RecalculateRow / UpdateTotals と同じ式 (四捨五入) */
+    function round0(v) { return v < 0 ? -Math.round(-v) : Math.round(v); }
+    function rate1(p, a) { if (a === 0) return 0; var r = p * 1000 / a; return (r < 0 ? -Math.round(-r) : Math.round(r)) / 10; }
+
+    function recalc() {
+        var total = 0, cost = 0;
+        body.querySelectorAll('tr').forEach(function (tr) {
+            var qty = num(tr.querySelector('.qty').value);
+            var a = round0(qty * num(tr.querySelector('.price').value));
+            var c = round0(qty * num(tr.querySelector('.cost').value));
+            var p = a - c;
+            tr.querySelector('.amount').textContent = yen(a);
+            tr.querySelector('.cost-amount').textContent = yen(c);
+            var pc = tr.querySelector('.profit');
+            pc.textContent = yen(p);
+            pc.classList.toggle('text-danger', p < 0);
+            tr.querySelector('.rate').textContent = rate1(p, a) + '%';
+            total += a; cost += c;
+        });
+        var profit = total - cost;
+        document.getElementById('totals').textContent =
+            '売価合計 ' + total.toLocaleString('ja-JP') + ' 円 (税込)   原価合計 ' + cost.toLocaleString('ja-JP') + ' 円 (税込)';
+        var m = document.getElementById('margin');
+        m.textContent = '粗利 (税込ベースの概算) ' + profit.toLocaleString('ja-JP') + ' 円   粗利率 ' + rate1(profit, total) + '%' + savedProfit;
+        m.className = 'bold ' + (profit < 0 ? 'text-danger' : 'text-primary');
+    }
+
+    if (!body) return;
+    body.addEventListener('input', function (e) { if (e.target.matches('.qty, .price, .cost')) recalc(); });
+    body.addEventListener('row-removed', recalc);
+    body.addEventListener('row-added', function (e) {
+        var tr = e.target;
+        var key = tr.querySelector('input[name="Lines.Index"]').value;
+        tr.dataset.key = key;
+        recalc();
+    });
+
+    /* 商品を選んだら、サーバーで商品マスタの内容を明細に写す (WinForms 版 ApplyProduct) */
+    body.addEventListener('change', function (e) {
+        if (!e.target.matches('select.product') || !e.target.value) return;
+        var tr = e.target.closest('tr');
+        document.getElementById('apply-key').value = tr.dataset.key;
+        document.getElementById('apply-product').click();
+    });
+})();
+</script>
+}

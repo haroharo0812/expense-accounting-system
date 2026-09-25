@@ -1,0 +1,77 @@
+@page
+@model ExpenseAccounting.Web.Pages.Sales.EbAccountEditModel
+@{
+    var title = Model.IsNew ? "振込依頼人名の登録" : "振込依頼人名の編集";
+    ViewData["Title"] = title;
+    ViewData["Feature"] = Codes.Features.ArEbImport;
+}
+<div class="page-header">
+    <h1>@title</h1>
+    <p>取引先の振込依頼人名 (銀行の明細に出てくる名義) を登録します。登録した名義の入金は、取込のときに自動でこの取引先に一致します。</p>
+</div>
+
+<form method="post">
+    <div class="card" style="max-width:860px">
+        <div class="form-grid">
+            <label class="req">取引先</label>
+            <div>
+                <input name="PartnerCode" id="partner" value="@Model.PartnerCode" list="dl-partner" data-picker class="w-s" autocomplete="off" />
+                <span data-picker-name-for="partner"></span>
+            </div>
+            <label class="req">振込依頼人名</label>
+            <div>
+                <input name="PayerName" id="payer" value="@Model.PayerName" class="w-l" />
+                <span class="hint">銀行の明細に出てくる名義</span>
+                <div class="hint" id="normalized">@ExpenseAccounting.Web.Pages.Sales.EbAccountEditModel.NormalizedText(Model.PayerName)</div>
+            </div>
+            <label>銀行番号</label>
+            <div><input name="BankCode" value="@Model.BankCode" class="w-s" /> <span class="hint">分かれば。空でもかまいません</span></div>
+            <label>支店番号</label>
+            <div><input name="BranchCode" value="@Model.BranchCode" class="w-s" /></div>
+            <label>預金種目</label>
+            <div>
+                <select name="AccountType" class="w-s">
+                    <option value="" selected="@(string.IsNullOrEmpty(Model.AccountType))">(指定なし)</option>
+                    <option value="1" selected="@(Model.AccountType == "1")">普通</option>
+                    <option value="2" selected="@(Model.AccountType == "2")">当座</option>
+                </select>
+            </div>
+            <label>口座番号</label>
+            <div><input name="AccountNo" value="@Model.AccountNo" class="w-s" /> <span class="hint">口座まで入れると、同じ名義の相手と区別できます</span></div>
+            <label></label>
+            <div>
+                <label><input type="checkbox" name="IsActive" value="true" checked="@Model.IsActive" /> 使用する</label>
+                <input type="hidden" name="IsActive" value="false" />
+            </div>
+        </div>
+    </div>
+    <div class="toolbar">
+        <button type="submit" class="btn primary">保存</button>
+        <a class="btn" href="@Model.Back">閉じる</a>
+    </div>
+</form>
+<datalist id="dl-partner">
+    @foreach (var p in Model.Partners)
+    {
+        <option value="@p.PartnerCode" label="@p.PartnerName"></option>
+    }
+</datalist>
+
+@section Scripts {
+<script>
+(function () {
+    /* 入力しながら、突合に使う形を見せる (サーバーの PayerNameMatcher.Normalize と同じもの) */
+    var payer = document.getElementById('payer');
+    var out = document.getElementById('normalized');
+    var timer = null;
+    payer.addEventListener('input', function () {
+        clearTimeout(timer);
+        timer = setTimeout(function () {
+            fetch('?handler=Normalize&name=' + encodeURIComponent(payer.value))
+                .then(function (r) { return r.text(); })
+                .then(function (t) { out.textContent = t; });
+        }, 200);
+    });
+})();
+</script>
+}

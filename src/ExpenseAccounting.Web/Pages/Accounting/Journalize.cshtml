@@ -1,0 +1,78 @@
+@page
+@model ExpenseAccounting.Web.Pages.Accounting.JournalizeModel
+@{
+    ViewData["Title"] = "経費の仕訳起票";
+    var back = Uri.EscapeDataString(Model.CurrentUrl);
+    var amounts = Model.Rows.ToDictionary(r => r.RequestId.ToString(), r => r.TotalAmount);
+    var postText = Model.PostImmediately ? "起票と同時に行う" : "行わない (未転記で作成)";
+}
+<div class="page-header">
+    <h1>経費の仕訳起票</h1>
+    <p>承認が完了した経費申請から会計仕訳を作成します。作成された仕訳は未転記のため、内容を確認してから転記してください。</p>
+</div>
+
+@if (Model.PendingPost is { } pj)
+{
+    @* 仕訳プレビューで起票して戻ってきた。「起票と同時に転記する」なので、続けて転記する *@
+    <form method="post" asp-page-handler="PostPreviewed" id="post-previewed" class="flash info">
+        <input type="hidden" name="journalId" value="@pj.JournalId" />
+        仕訳 @pj.JournalNo を転記しています…
+        <button type="submit" class="btn small">転記する</button>
+    </form>
+}
+
+<form method="get" class="filter">
+    <label>計上日 <input asp-for="JournalDate" type="date" data-autosubmit /></label>
+    <span class="@(Model.PeriodBad ? "text-danger" : "text-sub")">@Model.PeriodText</span>
+    <label class="field-inline"><input type="checkbox" name="PostImmediately" value="true" @(Model.PostImmediately ? "checked" : "") data-autosubmit /> 起票と同時に転記する</label>
+</form>
+
+<form method="post" id="actions">
+    <partial name="_CheckGrid" model="Model.Grid" />
+
+    <div class="toolbar">
+        <a class="btn" data-grid="grid" data-need-select="対象の申請を選択してください。" data-nav="@Model.PreviewTemplate">仕訳プレビュー</a>
+        <button type="submit" class="btn primary" asp-page-handler="Selected" id="btn-selected">選択分を起票</button>
+        @if (Model.Rows.Count == 0)
+        {
+            <button type="button" class="btn" onclick="alert('起票待ちの申請がありません。')">すべて起票</button>
+        }
+        else
+        {
+        <button type="submit" class="btn" asp-page-handler="All"
+                data-confirm="@(Model.Rows.Count) 件 (合計 @(Model.Rows.Sum(r => r.TotalAmount).ToString("N0")) 円) の仕訳を起票します。&#10;&#10;計上日 : @(Model.JournalDate?.ToString("yyyy/MM/dd"))&#10;転記   : @postText">すべて起票</button>
+        }
+        <a class="btn" data-grid="grid" data-need-select="対象の申請を選択してください。" data-nav="/Expense/Detail?id={id}&returnUrl=@back">申請の詳細</a>
+        <a class="btn" href="@Model.CurrentUrl">再読込</a>
+        <span class="spacer"></span>
+        <span class="summary">@Model.Summary</span>
+    </div>
+</form>
+<p class="hint">行をダブルクリックすると仕訳プレビューを開きます。Ctrl キー・Shift キーを押しながらクリックすると複数の申請を選べます。</p>
+
+@section Scripts {
+<script>
+(function () {
+    /* 選択分の起票 : 件数と合計を出して確かめる (WinForms 版の「仕訳起票の確認」) */
+    var amounts = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(amounts));
+    var btn = document.getElementById('btn-selected');
+    btn.addEventListener('click', function (e) {
+        var checked = Array.prototype.slice.call(document.querySelectorAll('#grid input.row-check:checked'));
+        if (checked.length === 0) {
+            e.preventDefault();
+            alert('起票する申請を選択してください。(Ctrl キーで複数選択できます)');
+            return;
+        }
+        var total = checked.reduce(function (s, c) { return s + (amounts[c.value] || 0); }, 0);
+        var msg = checked.length + ' 件 (合計 ' + total.toLocaleString('ja-JP') + ' 円) の仕訳を起票します。\n\n' +
+                  '計上日 : @(Model.JournalDate?.ToString("yyyy/MM/dd"))\n' +
+                  '転記   : @postText';
+        if (!confirm(msg)) e.preventDefault();
+    });
+
+    /* プレビューで起票した仕訳を続けて転記する */
+    var pending = document.getElementById('post-previewed');
+    if (pending) pending.requestSubmit ? pending.requestSubmit() : pending.submit();
+})();
+</script>
+}

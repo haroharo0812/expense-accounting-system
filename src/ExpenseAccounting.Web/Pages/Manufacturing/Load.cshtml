@@ -1,0 +1,63 @@
+@page
+@model ExpenseAccounting.Web.Pages.Manufacturing.LoadModel
+@{
+    ViewData["Title"] = "設備負荷";
+}
+<div class="page-header">
+    <h1>設備負荷</h1>
+    <p>生産計画を工順に展開して、作業区ごと・日ごとの必要時間を積みます。能力を超えた日は赤く出ます。</p>
+</div>
+
+<form method="get" class="filter">
+    <label>生産計画
+        <select name="Plan" class="w-xl" data-autosubmit>
+            @foreach (var p in Model.Plans)
+            {
+                <option value="@p.PlanId" selected="@(p.PlanId == Model.Plan)">@p.PlanNo&nbsp;&nbsp;@p.Title</option>
+            }
+        </select>
+    </label>
+</form>
+
+<div class="split" style="grid-template-columns: minmax(0, 800fr) minmax(0, 620fr)">
+    <div class="card">
+        <h2>作業区ごとの合計</h2>
+        <partial name="_Grid" model="Model.SummaryGrid" />
+    </div>
+    <div class="card">
+        <h2>日ごとの内訳</h2>
+        <partial name="_Grid" model="Model.Days" />
+    </div>
+</div>
+
+<form method="post" class="toolbar">
+    <button class="btn primary" asp-page-handler="Calculate">山積みを計算</button>
+    <span class="summary">@Model.Summary</span>
+</form>
+
+<div class="card">
+    <h2>負荷の山積み</h2>
+    @if (Model.Chart is { } chart)
+    {
+        @chart.Render()
+    }
+    else
+    {
+        <p class="hint">表示するデータがありません。</p>
+    }
+</div>
+
+@section Scripts {
+<script>
+(function () {
+    /* 作業区を選ぶと、日ごとの内訳とグラフを出す (WinForms 版の SelectionChanged) */
+    var url = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.SelectUrlTemplate()));
+    var current = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.SummaryGrid.SelectedKey ?? ""));
+    var t = document.getElementById('summary');
+    if (t) t.addEventListener('grid-select', function (e) {
+        if (e.detail.key === current) return;
+        location.href = url.replace('__K__', encodeURIComponent(e.detail.key));
+    });
+})();
+</script>
+}

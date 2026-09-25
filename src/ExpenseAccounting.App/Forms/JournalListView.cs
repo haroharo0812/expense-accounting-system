@@ -133,6 +133,10 @@ public sealed class JournalListView : ViewBase
         {
             newBtn, newVoucherBtn, openBtn, voucherBtn, postBtn, postAllBtn, reverseBtn, deleteBtn, csvBtn,
         });
+        flow.Controls.AddRange(ReportOutput.Buttons(
+            this, Session, _grid, ReportCatalog.JournalList,
+            () => "仕訳一覧",
+            () => $"{_from.Value:yyyy/MM/dd} 〜 {_to.Value:yyyy/MM/dd}　{_status.Text}　{_type.Text}"));
 
         _summary.Location = new Point(0, 16);
         var right = new Panel { Dock = DockStyle.Right, Width = 320, BackColor = Ui.Surface };

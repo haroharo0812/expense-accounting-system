@@ -1,0 +1,65 @@
+@page
+@model ExpenseAccounting.Web.Pages.Construction.ProjectsModel
+@{
+    ViewData["Title"] = "工事マスタ";
+    var back = Uri.EscapeDataString(Model.CurrentUrl);
+}
+<div class="page-header">
+    <h1>工事マスタ</h1>
+    <p>工事を登録し、実行予算・JV の構成を設定します。原価は発注・経費・工数・配賦から工事別に集まります。</p>
+</div>
+
+<form method="get" class="filter">
+    <label>状態
+        <select asp-for="Status" data-autosubmit>
+            @for (var i = 0; i < ExpenseAccounting.Web.Pages.Construction.ProjectsModel.StatusItems.Length; i++)
+            {
+                <option value="@i">@ExpenseAccounting.Web.Pages.Construction.ProjectsModel.StatusItems[i]</option>
+            }
+        </select>
+    </label>
+    <label>発注者
+        <select asp-for="PartnerCode" class="w-l">
+            <option value="">すべて</option>
+            @foreach (var p in Model.Partners)
+            {
+                <option value="@p.PartnerCode">@p.PartnerCode @p.PartnerName</option>
+            }
+        </select>
+    </label>
+    <label>キーワード <input asp-for="Keyword" placeholder="工事名・工事番号" class="w-m" /></label>
+    <button type="submit" class="btn primary">検索</button>
+</form>
+
+@if (Model.ConfirmRow is { } c)
+{
+    <form method="post" class="card">
+        <h2>確認</h2>
+        <input type="hidden" name="id" value="@c.ProjectId" />
+        @if (Model.NextStatus is { } next)
+        {
+            <input type="hidden" name="next" value="@next" />
+        }
+        <div class="pre">@Model.ConfirmText</div>
+        <div class="toolbar">
+            <button type="submit" class="btn primary" asp-page-handler="@Model.ConfirmHandler">@Model.ConfirmButton</button>
+            <a class="btn" href="@Model.FilterUrl">キャンセル</a>
+        </div>
+    </form>
+}
+
+<partial name="_Grid" model="Model.Grid" />
+
+<form method="post" class="toolbar">
+    <a class="btn primary" href="/Construction/ProjectEdit?returnUrl=@back">工事を登録</a>
+    <a class="btn" data-grid="grid" data-need-select="対象の工事を選択してください。" data-nav="/Construction/ProjectEdit?id={id}&returnUrl=@back">編集</a>
+    <a class="btn" data-grid="grid" data-need-select="対象の工事を選択してください。" data-nav="/Construction/ProjectBudget?projectId={id}&returnUrl=@back">実行予算</a>
+    <a class="btn" data-grid="grid" data-need-select="対象の工事を選択してください。" data-nav="@Model.ConfirmNav("status")">状態を変更</a>
+    <a class="btn" data-grid="grid" data-need-select="対象の工事を選択してください。" data-nav="@Model.ConfirmNav("complete")">完成工事振替</a>
+    <button class="btn" asp-page-handler="Delete" data-grid="grid" data-need-select="対象の工事を選択してください。"
+            data-confirm="{label} を削除します。よろしいですか?">削除</button>
+    <a class="btn" href="@Model.HandlerUrl("Csv")">CSV出力</a>
+    <span class="spacer"></span>
+    <span class="summary">@Model.Summary</span>
+</form>
+<p class="hint">行をダブルクリックすると編集画面を開きます。</p>

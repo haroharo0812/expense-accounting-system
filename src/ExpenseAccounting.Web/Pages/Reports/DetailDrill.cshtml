@@ -1,0 +1,28 @@
+@page
+@model ExpenseAccounting.Web.Pages.Reports.DetailDrillModel
+@{
+    ViewData["Title"] = $"明細 : {Model.Title}";
+    ViewData["Feature"] = Codes.Features.RepTrial;
+}
+<div class="page-header">
+    <h1>明細 : @Model.Title</h1>
+    <p>集計の数字を作っている仕訳明細です。合計が集計の数字と合うかを下に出します。</p>
+</div>
+
+<div class="toolbar" style="margin-top:0">
+    <span class="text-sub">@Model.RangeText</span>
+    <label class="field-inline" style="margin-left:24px">
+        <input type="checkbox" @(Model.ShowAll ? "checked" : "") onchange="location.href=this.dataset.href" data-href="@Model.ToggleUrl()" />
+        すべての伝票を見る (経費・請求・発注も含む)
+    </label>
+</div>
+
+<partial name="_Grid" model="Model.Grid" />
+
+<div class="toolbar">
+    <span class="@Model.FootCss">@Model.FootText</span>
+    <span class="spacer"></span>
+    <a class="btn" href="@Model.HandlerUrl("Csv")">CSV出力</a>
+    <a class="btn primary" href="@Model.Back">閉じる</a>
+</div>
+<p class="hint">行をダブルクリックすると、元の伝票を開きます。</p>

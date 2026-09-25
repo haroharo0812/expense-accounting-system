@@ -1,0 +1,32 @@
+@page
+@model ExpenseAccounting.Web.Pages.Admin.AuditModel
+@{
+    ViewData["Title"] = "監査ログ";
+}
+<div class="page-header">
+    <h1>監査ログ</h1>
+    <p>ログイン・承認・仕訳・締めなどの操作履歴です。表示は最新2,000件までです。</p>
+</div>
+
+<form method="get" class="filter">
+    <label>期間 <input asp-for="From" type="date" /> 〜 <input asp-for="To" type="date" /></label>
+    <label>イベント
+        <select asp-for="EventType" class="w-l">
+            <option value="">(すべて)</option>
+            @foreach (var t in Model.EventTypes)
+            {
+                <option value="@t">@t</option>
+            }
+        </select>
+    </label>
+    <label>ログインID <input asp-for="LoginId" class="w-s" /></label>
+    <button type="submit" class="btn primary">検索</button>
+</form>
+
+<partial name="_Grid" model="Model.Grid" />
+
+<div class="toolbar">
+    <a class="btn" href="@Model.HandlerUrl("Csv")">CSV出力</a>
+    <span class="spacer"></span>
+    <span class="summary">@Model.Count 件</span>
+</div>

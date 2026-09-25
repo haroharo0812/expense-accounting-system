@@ -4,8 +4,10 @@
     <Project Path="src/ExpenseAccounting.Core/ExpenseAccounting.Core.csproj" />
     <Project Path="src/ExpenseAccounting.DbSetup/ExpenseAccounting.DbSetup.csproj" />
     <Project Path="src/ExpenseAccounting.EdiRunner/ExpenseAccounting.EdiRunner.csproj" />
+    <Project Path="src/ExpenseAccounting.Web/ExpenseAccounting.Web.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/ExpenseAccounting.Tests/ExpenseAccounting.Tests.csproj" />
+    <Project Path="tests/ExpenseAccounting.Web.Tests/ExpenseAccounting.Web.Tests.csproj" />
   </Folder>
 </Solution>

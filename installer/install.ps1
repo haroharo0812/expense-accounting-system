@@ -5,7 +5,7 @@
 #    1. アプリケーションの発行 (.NET ランタイム同梱・SDK があるときのみ)
 #    2. インストール先へのコピー
 #    3. SQL Server 2022 Express の確認 (未導入なら導入を案内)
-#    4. データベースの作成
+#    4. データベースの作成 (統制 1 つ + グループ会社ごとに 1 つ)
 #    5. デスクトップとスタートメニューにショートカットを作成
 #
 #  管理者権限は SQL Server を新しく導入するときだけ必要です。
@@ -243,7 +243,7 @@ function Initialize-Database {
     }
 
     if ($status -eq 0) {
-        Write-Ok 'データベースは既に作成されています。'
+        Write-Ok 'データベースは既に作成されています (統制 + 会社ごと)。'
         if (-not $Reinitialize) {
             if ($Silent) { return $true }
             if (-not (Confirm-Yes 'データベースを作り直しますか? (既存のデータは消えます)' $false)) {
@@ -257,11 +257,12 @@ function Initialize-Database {
     }
     else {
         Write-Info 'データベースが未作成です。作成します。'
+        Write-Info '統制データベースを作り、そこに登録された会社の数だけ繰り返します。'
     }
 
     $withDemo = $Demo
     if (-not $Demo -and -not $NoDemo) {
-        $withDemo = Confirm-Yes 'デモデータ (申請・購買・販売・仕訳・支払) も投入しますか?' $true
+        $withDemo = Confirm-Yes 'デモデータ (申請・購買・販売・仕訳・支払・グループ間取引・工事・製造) も投入しますか?' $true
     }
 
     Write-Info 'データベースを作成しています ...'
@@ -273,6 +274,14 @@ function Initialize-Database {
     }
 
     Write-Ok 'データベースを作成しました。'
+
+    # 会社ごとにできているかを確かめる (作成の途中で止まっていないか)
+    & $setup --status | Out-Null
+    if ($LASTEXITCODE -ne 0) {
+        Write-Err '会社ごとのデータベースが揃っていません。上の一覧を確認してください。'
+        return $false
+    }
+
     return $true
 }
 
@@ -426,6 +435,10 @@ try {
     Write-Host '    admin  / Admin#2026   システム管理者'
     Write-Host '    keiri  / Pass#2026    経理'
     Write-Host '    yamada / Pass#2026    営業部 一般'
+    Write-Host ''
+    Write-Host '  ログイン画面の「会社」で操作する会社を選びます。'
+    Write-Host '  連結決算・統合 BI・連結税務は親会社を選んだときだけ出ます。'
+    Write-Host '  利用者は会社ごとに登録されているため、上の ID は各社で使えます。'
     Write-Host ''
 
     if ($script:Failed) {

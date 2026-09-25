@@ -1,0 +1,138 @@
+@page
+@model ExpenseAccounting.Web.Pages.Construction.LaborModel
+@{
+    ViewData["Title"] = "工数入力";
+}
+<div class="page-header">
+    <h1>工数入力</h1>
+    <p>工事ごとの作業時間を登録します。時間単価を掛けた金額が労務費になり、月末の振替で工事原価に乗ります。</p>
+</div>
+
+<form method="get" class="filter">
+    <label>作業日 <input asp-for="From" type="date" /> 〜 <input asp-for="To" type="date" /></label>
+    <label>工事
+        <select asp-for="ProjectId" class="w-l">
+            <option value="">すべて</option>
+            @foreach (var p in Model.Projects)
+            {
+                <option value="@p.ProjectId">@p.DisplayName</option>
+            }
+        </select>
+    </label>
+    <label>作業者
+        <select asp-for="UserId" class="w-m">
+            <option value="">すべて</option>
+            @foreach (var u in Model.Users)
+            {
+                <option value="@u.UserId">@u.UserName</option>
+            }
+        </select>
+    </label>
+    <button type="submit" class="btn primary">検索</button>
+</form>
+
+<partial name="_Grid" model="Model.Grid" />
+
+@if (Model.Copied is { } c)
+{
+    <form method="post" class="flash warn">
+        <input type="hidden" name="id" value="@c.LaborId" />
+        <input type="hidden" asp-for="InProjectId" />
+        <input type="hidden" asp-for="InUserId" />
+        <input type="hidden" name="InDate" value="@Model.InDate?.ToString("yyyy-MM-dd")" />
+        <input type="hidden" asp-for="InHours" />
+        <input type="hidden" asp-for="InRate" />
+        <input type="hidden" asp-for="InType" />
+        <input type="hidden" asp-for="InDescription" />
+        この工数を入力欄に写しました。元の行を削除して入力し直しますか?
+        <button type="submit" class="btn small primary" asp-page-handler="DeleteCopied" style="margin-left:12px">元の行を削除する</button>
+        <a class="btn small" href="@Model.FilterUrl">削除しない</a>
+    </form>
+}
+
+<form method="post" id="labor-input" class="card">
+    <div class="form-grid" style="grid-template-columns: 80px minmax(0,1.4fr) 80px minmax(0,1fr) 80px minmax(0,1fr) 80px minmax(0,1.4fr)">
+        <label asp-for="InProjectId">工事</label>
+        <select asp-for="InProjectId" class="w-full" style="grid-column: 2 / 4">
+            @foreach (var p in Model.Projects)
+            {
+                <option value="@p.ProjectId">@p.DisplayName</option>
+            }
+        </select>
+        <label asp-for="InUserId">作業者</label>
+        <select asp-for="InUserId" class="w-full">
+            @foreach (var u in Model.Users)
+            {
+                <option value="@u.UserId">@u.UserName</option>
+            }
+        </select>
+        <label asp-for="InDate">作業日</label>
+        <input asp-for="InDate" type="date" id="in-date" />
+        <span></span>
+
+        <label asp-for="InHours">時間</label>
+        <input asp-for="InHours" id="in-hours" class="w-xs" style="text-align:right" />
+        <label asp-for="InRate">時間単価</label>
+        <input asp-for="InRate" class="money w-s" />
+        <label asp-for="InType">作業区分</label>
+        <input asp-for="InType" id="in-type" class="w-s" maxlength="50" />
+        <label asp-for="InDescription">作業内容</label>
+        <input asp-for="InDescription" id="in-desc" class="w-full" maxlength="200" />
+    </div>
+
+    @if (Model.PendingWarnings is { Count: > 0 } warns)
+    {
+        <div class="flash warn pre">@string.Join("\n", warns.Select(w => $"[{w.Target}] {w.Message}"))
+
+このまま登録しますか?</div>
+        <input type="hidden" name="WarningsConfirmed" value="true" />
+    }
+
+    <div class="toolbar">
+        <button type="submit" class="btn primary" asp-page-handler="Add" id="add-btn">@(Model.PendingWarnings is { Count: > 0 } ? "警告を確認して登録する" : "登録 (F5)")</button>
+        <button type="button" class="btn" id="clear-btn">クリア</button>
+    </div>
+</form>
+
+<form method="post" class="toolbar">
+    <a class="btn" data-grid="grid" data-need-select="対象の工数を選択してください。" data-nav="@Model.FilterUrl&CopyId={id}">編集</a>
+    <button class="btn" asp-page-handler="Delete" data-grid="grid" data-need-select="対象の工数を選択してください。"
+            data-confirm="{label} を削除します。よろしいですか?">削除</button>
+    @if (Model.TransferConfirm is { } tc)
+    {
+        <button class="btn" asp-page-handler="Transfer" data-confirm="@tc">労務費を振替</button>
+    }
+    else
+    {
+        <button class="btn" asp-page-handler="Transfer">労務費を振替</button>
+    }
+    <a class="btn" href="@Model.HandlerUrl("Csv")">CSV出力</a>
+    <span class="spacer"></span>
+    <div style="text-align:right">
+        <div class="bold text-primary">@Model.SummaryText</div>
+        <div class="text-sub">@Model.PendingText</div>
+    </div>
+</form>
+<p class="hint">行をダブルクリックすると、その工数を入力欄に写します (編集)。</p>
+
+@section Scripts {
+<script>
+(function () {
+    /* F5 で登録 (WinForms 版と同じ) */
+    document.addEventListener('keydown', function (e) {
+        if (e.key === 'F5') {
+            e.preventDefault();
+            document.getElementById('add-btn').click();
+        }
+    });
+    /* クリア : 時間 8・作業区分と作業内容を空・作業日を今日に */
+    document.getElementById('clear-btn').addEventListener('click', function () {
+        document.getElementById('in-hours').value = '8';
+        document.getElementById('in-type').value = '';
+        document.getElementById('in-desc').value = '';
+        var d = new Date();
+        document.getElementById('in-date').value = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    });
+})();
+</script>
+}

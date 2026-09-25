@@ -1,0 +1,235 @@
+@page
+@model ExpenseAccounting.Web.Pages.Admin.MasterModel
+@{
+    ViewData["Title"] = "マスタ保守";
+    var tab = Model.ActiveTab;
+    var back = Uri.EscapeDataString(Model.CurrentUrl);
+    var tabTitle = ExpenseAccounting.Web.Pages.Admin.MasterModel.Tabs.First(t => t.Key == tab).Title;
+}
+<div class="page-header">
+    <h1>マスタ保守</h1>
+    <p>利用者・部門・勘定科目・経費費目・取引先などの基礎情報を管理します。</p>
+</div>
+
+<div class="tabs">
+    @foreach (var (key, title) in ExpenseAccounting.Web.Pages.Admin.MasterModel.Tabs)
+    {
+        <a class="@(key == tab ? "active" : "")" href="/Admin/Master?tab=@key">@title</a>
+    }
+</div>
+
+@switch (tab)
+{
+    case "users":
+        <div class="card"><partial name="_Grid" model="Model.Grid" /></div>
+        <form method="post" class="toolbar">
+            <a class="btn primary" href="/Admin/MasterEdit?kind=user&returnUrl=@back">新規登録</a>
+            <a class="btn" data-grid="grid" data-need-select="対象の利用者を選択してください。" data-nav="/Admin/MasterEdit?kind=user&key={id}&returnUrl=@back">編集</a>
+            <a class="btn" data-grid="grid" data-need-select="対象の利用者を選択してください。" data-nav="/Admin/MasterEdit?kind=password&key={id}&returnUrl=@back">パスワード初期化</a>
+            <button type="submit" class="btn" asp-page-handler="Unlock" data-grid="grid" data-need-select="対象の利用者を選択してください。"
+                    data-confirm="{label} のロックを解除しますか?">ロック解除</button>
+        </form>
+        <p class="hint">行をダブルクリックすると編集を開きます。</p>
+        break;
+
+    case "depts":
+    case "accounts":
+    case "categories":
+    case "partners":
+        var kind = tab switch { "depts" => "dept", "accounts" => "account", "categories" => "category", _ => "partner" };
+        var need = tab switch
+        {
+            "depts" => "対象の部門を選択してください。",
+            "accounts" => "対象の勘定科目を選択してください。",
+            "categories" => "対象の費目を選択してください。",
+            _ => "対象の取引先を選択してください。",
+        };
+        <div class="card"><partial name="_Grid" model="Model.Grid" /></div>
+        <div class="toolbar">
+            <a class="btn primary" href="/Admin/MasterEdit?kind=@kind&returnUrl=@back">新規登録</a>
+            <a class="btn" data-grid="grid" data-need-select="@need" data-nav="/Admin/MasterEdit?kind=@kind&key={id}&returnUrl=@back">編集</a>
+        </div>
+        <p class="hint">行をダブルクリックすると編集を開きます。</p>
+        break;
+
+    case "taxes":
+    case "rules":
+        <div class="card"><partial name="_Grid" model="Model.Grid" /></div>
+        break;
+
+    case "types":
+        <div class="card">
+            <h2>申請種別</h2>
+            <partial name="_Grid" model="Model.Grid" />
+        </div>
+        <div class="card">
+            <h2>入力項目</h2>
+            <partial name="_Grid" model="Model.Fields" />
+        </div>
+        <p class="hint">申請種別と入力項目は m_request_type / m_request_field で定義します。承認ルートは「承認ルート」タブの系統と対応します。</p>
+        break;
+
+    case "features":
+        <p class="hint">利用者ごとにメニューの表示・非表示を設定します。「(既定)」はロールに応じた標準の表示です。<br />
+            表示を有効にしても、実際に操作できるかどうかは各機能の権限判定に従います。</p>
+        <div class="split" style="grid-template-columns: 260px minmax(0, 1fr)">
+            <div class="card">
+                <h2>利用者</h2>
+                <form method="get">
+                    <input type="hidden" name="tab" value="features" />
+                    <select name="userId" size="24" style="width:100%" data-autosubmit>
+                        @foreach (var u in Model.FeatureUsers)
+                        {
+                            <option value="@u.UserId" selected="@(u.UserId == Model.FeatureUser?.UserId)">@u.UserName</option>
+                        }
+                    </select>
+                </form>
+            </div>
+            <div class="card">
+                <h2>表示する機能</h2>
+                <form method="post" id="feature-form">
+                    <input type="hidden" name="userId" value="@Model.FeatureUser?.UserId" />
+                    <div class="grid-wrap" style="max-height:560px">
+                        <table class="grid" id="feature-table">
+                            <thead>
+                                <tr>
+                                    <th style="min-width:90px">分類</th>
+                                    <th style="min-width:200px">機能</th>
+                                    <th style="min-width:90px">ロール既定</th>
+                                    <th style="min-width:100px">個別設定</th>
+                                    <th style="min-width:90px">実際の表示</th>
+                                    <th style="min-width:420px">説明</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @if (Model.Visibility.Count == 0)
+                                {
+                                    <tr class="empty"><td colspan="6">該当するデータがありません。</td></tr>
+                                }
+                                @foreach (var v in Model.Visibility)
+                                {
+                                    <tr data-default="@(v.DefaultVisible ? "表示" : "非表示")" data-name="@v.Feature.FeatureName">
+                                        <td>@v.Feature.CategoryName</td>
+                                        <td>@v.Feature.FeatureName</td>
+                                        <td>@(v.DefaultVisible ? "表示" : "非表示")</td>
+                                        <td>
+                                            <input type="hidden" name="featureKeys" value="@v.Feature.FeatureKey" />
+                                            <select name="featureValues" class="override">
+                                                @foreach (var o in new[] { "(既定)", "表示", "非表示" })
+                                                {
+                                                    <option value="@o" selected="@(v.OverrideName == o)">@o</option>
+                                                }
+                                            </select>
+                                        </td>
+                                        <td class="effective">@(v.Effective ? "表示" : "非表示")</td>
+                                        <td>@(v.Feature.Description ?? "")</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                    <div class="toolbar">
+                        <button type="submit" class="btn primary" asp-page-handler="SaveFeatures" id="save-features">設定を保存</button>
+                        <button type="submit" class="btn" asp-page-handler="ResetFeatures"
+                                data-confirm="@(Model.FeatureUser?.UserName) の個別設定をすべて削除し、ロール既定に戻しますか?">ロール既定に戻す</button>
+                        <span class="spacer"></span>
+                        <span class="summary">@Model.FeatureInfo</span>
+                    </div>
+                </form>
+            </div>
+        </div>
+        break;
+
+    case "config":
+        <div class="card">
+            <h2>業態</h2>
+            <p class="hint">有効にした業態の機能だけがメニューに出ます。1 つの会社で複数の業態を兼ねられます (システム設定 BUSINESS_TYPES)。</p>
+            <form method="post" class="toolbar">
+                @foreach (var b in ExpenseAccounting.Web.Pages.Admin.MasterModel.BusinessTypes)
+                {
+                    <label class="inline" style="margin-right:16px"><input type="checkbox" name="businessTypes" value="@b" checked="@Model.EnabledBusinessTypes.Contains(b)" /> @Codes.BusinessTypeName(b)</label>
+                }
+                <button type="submit" class="btn" asp-page-handler="SaveBusinessTypes">業態を保存</button>
+            </form>
+        </div>
+        <form method="post" id="config-form">
+            <div class="card">
+                <h2>システム設定</h2>
+                <div class="grid-wrap" style="max-height:600px">
+                    <table class="grid">
+                        <thead>
+                            <tr>
+                                <th style="min-width:220px">設定キー</th>
+                                <th style="min-width:260px">設定値</th>
+                                <th style="min-width:480px">説明</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var (k, v, d) in Model.ConfigRows)
+                            {
+                                <tr>
+                                    <td>@k<input type="hidden" name="configKeys" value="@k" /></td>
+                                    <td><input name="configValues" value="@v" data-original="@v" data-key="@k" class="w-full" /></td>
+                                    <td>@d</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="toolbar">
+                <button type="submit" class="btn primary" asp-page-handler="SaveConfig" id="save-config">変更を保存</button>
+            </div>
+        </form>
+        break;
+}
+
+@section Scripts {
+<script>
+(function () {
+    /*--- 機能表示設定 : 実際の表示を出し直す (WinForms 版の UpdateEffective) ---*/
+    var ft = document.getElementById('feature-table');
+    if (ft) {
+        function update(tr) {
+            var def = tr.dataset.default === '表示';
+            var over = tr.querySelector('select.override').value;
+            var eff = over === '表示' ? true : over === '非表示' ? false : def;
+            var cell = tr.querySelector('.effective');
+            cell.textContent = eff ? '表示' : '非表示';
+            cell.className = 'effective ' + (eff ? 'text-accent' : 'text-sub') + (over === '(既定)' ? '' : ' bold');
+            /* ロールが許可していない機能を表示する設定は注意喚起する */
+            tr.querySelector('select.override').classList.toggle('text-warning', over === '表示' && !def);
+        }
+        ft.querySelectorAll('tbody tr[data-default]').forEach(update);
+        ft.addEventListener('change', function (e) {
+            var tr = e.target.closest('tr[data-default]');
+            if (tr) update(tr);
+        });
+
+        /* 保存の前に「権限の確認」(WinForms 版と同じ文言) */
+        document.getElementById('save-features').addEventListener('click', function (e) {
+            var beyond = [];
+            ft.querySelectorAll('tbody tr[data-default]').forEach(function (tr) {
+                if (tr.querySelector('select.override').value === '表示' && tr.dataset.default !== '表示') beyond.push('・' + tr.dataset.name);
+            });
+            if (beyond.length === 0) return;
+            var msg = '@Html.Raw(System.Text.Encodings.Web.JavaScriptEncoder.Default.Encode($"{Model.FeatureUser?.UserName} のロール ({Model.FeatureUser?.RoleName}) では標準で表示されない機能を表示する設定になっています。"))'
+                + '\n\n' + beyond.join('\n')
+                + '\n\nメニューには表示されますが、実際の操作は各機能の権限判定で拒否されます。\nこの内容で保存しますか?';
+            if (!confirm(msg)) e.preventDefault();
+        });
+    }
+
+    /*--- システム設定 : 変更点を見せて確認する (WinForms 版と同じ文言) ---*/
+    var save = document.getElementById('save-config');
+    if (save) save.addEventListener('click', function (e) {
+        var changes = [];
+        document.querySelectorAll('#config-form input[data-original]').forEach(function (i) {
+            if (i.value !== i.dataset.original) changes.push('・' + i.dataset.key + ' = ' + i.value);
+        });
+        if (changes.length === 0) { e.preventDefault(); alert('変更はありません。'); return; }
+        if (!confirm(changes.length + ' 件の設定を変更します。\n\n' + changes.join('\n'))) e.preventDefault();
+    });
+})();
+</script>
+}

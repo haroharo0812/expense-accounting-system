@@ -1,0 +1,80 @@
+@page
+@model ExpenseAccounting.Web.Pages.Bi.DashboardModel
+@{
+    ViewData["Title"] = "経営ダッシュボード";
+    var back = Uri.EscapeDataString(Model.CurrentUrl);
+}
+@section Head {
+<style>
+    .bi-board { display: grid; gap: 10px; }
+    .bi-board > .card { margin: 0; overflow: hidden; display: flex; flex-direction: column; }
+    .bi-board > .card .grid-wrap { flex: 1; }
+    .bi-board > .card svg.chart { flex: 1 1 0; min-height: 0; height: 100%; width: 100%; }
+    .bi-kpi { display: flex; gap: 48px; align-items: flex-end; background: #fff; border: 1px solid var(--border); padding: 10px 16px; margin-bottom: 12px; }
+    .bi-kpi .label { color: var(--text-sub); font-size: 12px; }
+    .bi-kpi .value { font-size: 26px; font-weight: bold; }
+    @@media (max-width: 1100px) { .bi-board { grid-template-columns: 1fr !important; } .bi-board > .card { grid-column: auto !important; } }
+</style>
+}
+<div class="page-header">
+    <h1>経営ダッシュボード</h1>
+    <p>売上・利益・予実・部門別の採算をグラフで見ます。出す指標とグラフの形は [表示設定] で変えられます。</p>
+</div>
+
+<form method="get" class="filter">
+    <label>年度
+        <select name="Year" data-autosubmit class="w-s">
+            @foreach (var y in Model.Years)
+            {
+                <option value="@y" selected="@(y == Model.Year)">@y</option>
+            }
+        </select>
+    </label>
+    <label>部門
+        <select name="Dept" data-autosubmit class="w-m">
+            <option value="">すべて</option>
+            @foreach (var d in Model.Departments)
+            {
+                <option value="@d.DeptCode" selected="@(d.DeptCode == Model.Dept)">@d.DeptCode @d.DeptName</option>
+            }
+        </select>
+    </label>
+    <button type="submit" class="btn">再集計</button>
+    <a class="btn" href="/Bi/DashboardLayout?returnUrl=@back">表示設定</a>
+</form>
+
+@if (Model.Setting.ShowKpi)
+{
+    <div class="bi-kpi">
+        <div>
+            <div class="label">年度累計の売上高</div>
+            <div class="value" style="color:var(--primary)">@Model.KpiRevenue</div>
+        </div>
+        <div>
+            <div class="label">営業利益</div>
+            <div class="value" style="color:@(Model.KpiProfitable ? "var(--accent)" : "var(--danger)")">@Model.KpiProfit</div>
+        </div>
+        <div class="text-sub" style="padding-bottom:6px">@Model.KpiNote</div>
+    </div>
+}
+
+<div class="bi-board" style="grid-template-columns: repeat(@Model.ColumnCount, minmax(0, 1fr)); grid-auto-rows: @(Model.Setting.CardHeight)px">
+    @foreach (var c in Model.Cards)
+    {
+        <div class="card" style="grid-column: span @c.Span">
+            <h2>@c.Title</h2>
+            @if (c.Table is not null)
+            {
+                <partial name="_Grid" model="c.Table" />
+            }
+            else if (c.Chart is not null)
+            {
+                @c.Chart.Render()
+            }
+        </div>
+    }
+</div>
+@if (Model.Cards.Count == 0)
+{
+    <p class="hint">出すカードがありません。[表示設定] でカードを選んでください。</p>
+}

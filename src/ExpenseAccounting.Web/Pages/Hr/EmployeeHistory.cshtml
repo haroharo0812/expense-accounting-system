@@ -1,0 +1,73 @@
+@page
+@model ExpenseAccounting.Web.Pages.Hr.EmployeeHistoryModel
+@{
+    ViewData["Title"] = $"人事異動の登録 - {Model.E.DisplayName}";
+    ViewData["Feature"] = Codes.Features.HrEmployee;
+}
+<div class="page-header">
+    <h1>人事異動</h1>
+    <p>発令日と種別を選んで記録します。異動後の所属・役職は必要なときだけ指定します。</p>
+</div>
+
+<form method="post" class="card" style="max-width:720px">
+    <input type="hidden" asp-for="Id" />
+    <input type="hidden" asp-for="ReturnUrl" />
+    <h2>内容 : @Model.E.DisplayName</h2>
+    <div class="form-grid">
+        <label asp-for="EventDate">発令日</label>
+        <div class="field-inline">
+            <input asp-for="EventDate" type="date" class="w-m" />
+            <span style="margin-left:12px">種別</span>
+            <select asp-for="EventType" class="w-m">
+                @foreach (var t in ExpenseAccounting.Web.Pages.Hr.EmployeeHistoryModel.EventTypes)
+                {
+                    <option value="@t">@Codes.HrEventName(t)</option>
+                }
+            </select>
+        </div>
+
+        <label asp-for="DeptCode">異動後の所属</label>
+        <select asp-for="DeptCode" class="w-m">
+            <option value="">(変更なし)</option>
+            @foreach (var d in Model.Departments)
+            {
+                <option value="@d.DeptCode">@d.ToString()</option>
+            }
+        </select>
+
+        <label asp-for="PositionCode">異動後の役職</label>
+        <select asp-for="PositionCode" class="w-m">
+            <option value="">(変更なし)</option>
+            @foreach (var p in Model.Positions)
+            {
+                <option value="@p.PositionCode">@p.PositionName</option>
+            }
+        </select>
+
+        <label asp-for="BasicSalary">基本給</label>
+        <div class="field-inline">
+            <input asp-for="BasicSalary" asp-format="{0:0}" type="text" class="money w-s" id="basic" />
+            <label class="field-inline" style="margin-left:8px"><input asp-for="HasBasic" id="has-basic" /> 基本給を記録する</label>
+        </div>
+
+        <label asp-for="Description">説明</label>
+        <input asp-for="Description" class="w-full" />
+    </div>
+
+    <div class="toolbar">
+        <span class="spacer"></span>
+        <button type="submit" class="btn primary">登録</button>
+        <a class="btn" href="@Model.Back">閉じる</a>
+    </div>
+</form>
+
+@section Scripts {
+<script>
+(function () {
+    var c = document.getElementById('has-basic'), i = document.getElementById('basic');
+    function sync() { i.disabled = !c.checked; }
+    c.addEventListener('change', sync);
+    sync();
+})();
+</script>
+}

@@ -1,0 +1,129 @@
+@page
+@model ExpenseAccounting.Web.Pages.Board.EditModel
+@{
+    var b = Model.B;
+    ViewData["Title"] = b.BulletinId == 0 ? "掲示の作成" : $"掲示の編集 - {b.Title}";
+    ViewData["Feature"] = Codes.Features.Board;
+}
+<div class="page-header">
+    <h1>掲示</h1>
+    <p>宛先は複数指定できます。全社を選ぶと全員に、部門やロールを選ぶとその範囲に届きます。</p>
+</div>
+
+<form method="post" id="bulletin-form">
+    <input type="hidden" asp-for="Id" />
+    <input type="hidden" asp-for="ReturnUrl" />
+    <input type="hidden" asp-for="RowVersion" />
+
+    <div class="card">
+        <div class="form-grid">
+            <label asp-for="Title" class="req">件名</label>
+            <input asp-for="Title" class="w-full" maxlength="200" />
+
+            <label asp-for="Category">分類</label>
+            <div class="field-inline">
+                <select asp-for="Category" class="w-m">
+                    @foreach (var c in ExpenseAccounting.Web.Pages.Board.EditModel.CategoryChoices)
+                    {
+                        <option value="@c">@Codes.BoardCategoryName(c)</option>
+                    }
+                </select>
+                <span style="margin-left:16px">重要度</span>
+                <select asp-for="Importance" class="w-s">
+                    @foreach (var i in ExpenseAccounting.Web.Pages.Board.EditModel.ImportanceChoices)
+                    {
+                        <option value="@i">@Codes.ImportanceName(i)</option>
+                    }
+                </select>
+                <label class="field-inline" style="margin-left:16px"><input asp-for="IsPinned" /> 先頭に固定</label>
+                <label class="field-inline" style="margin-left:12px"><input asp-for="RequiresAck" /> 既読の確認を求める</label>
+            </div>
+
+            <label asp-for="PublishFrom">掲載期間</label>
+            <div class="field-inline">
+                <input asp-for="PublishFrom" type="date" class="w-m" /> 〜
+                <input asp-for="PublishTo" type="date" class="w-m" id="publish-to" />
+                <label class="field-inline" style="margin-left:12px"><input asp-for="NoEnd" id="no-end" /> 期限なし</label>
+            </div>
+        </div>
+    </div>
+
+    <div class="card">
+        <h2>宛先</h2>
+        <table class="edit" id="targets" style="width:100%">
+            <thead>
+                <tr><th style="width:120px">種別</th><th style="width:320px">宛先</th><th>説明</th><th style="width:60px"></th></tr>
+            </thead>
+            <tbody id="target-rows">
+                @for (var i = 0; i < Model.Targets.Count; i++)
+                {
+                    <partial name="_TargetRow" model='new ExpenseAccounting.Web.Pages.Board.TargetRow("k" + i, Model.Targets[i], Model.KeyChoices)' />
+                }
+            </tbody>
+        </table>
+        <template id="target-template">
+            <partial name="_TargetRow" model='new ExpenseAccounting.Web.Pages.Board.TargetRow("__i__", new ExpenseAccounting.Web.Pages.Board.EditModel.TargetInput(), Model.KeyChoices)' />
+        </template>
+        <div class="toolbar">
+            <button type="button" class="btn" data-add-row="target-template" data-target="target-rows">宛先を追加</button>
+        </div>
+    </div>
+
+    <div class="card">
+        <h2>本文</h2>
+        <textarea asp-for="Body" rows="12" class="w-full"></textarea>
+    </div>
+
+    @if (Model.PendingWarnings is { Count: > 0 } warns)
+    {
+        <div class="flash warn pre">@string.Join("\n", warns.Select(i => $"[{i.Target}] {i.Message}"))
+
+このまま保存しますか?</div>
+        <input type="hidden" name="WarningsConfirmed" value="true" />
+    }
+
+    <div class="toolbar">
+        <span class="spacer"></span>
+        @if (Model.PendingWarnings is { Count: > 0 })
+        {
+            <button type="submit" class="btn primary" asp-page-handler="@(Model.PendingPublish ? "SavePublish" : "Save")">警告を確認して@(Model.PendingPublish ? "保存して公開" : "保存")</button>
+        }
+        else
+        {
+            <button type="submit" class="btn primary" asp-page-handler="Save">保存</button>
+            <button type="submit" class="btn primary" asp-page-handler="SavePublish">保存して公開</button>
+        }
+        <a class="btn" href="@Model.Back">閉じる</a>
+    </div>
+</form>
+
+@section Scripts {
+<script>
+(function () {
+    /* 期限なしなら終了日を入れさせない */
+    var noEnd = document.getElementById('no-end');
+    var to = document.getElementById('publish-to');
+    function syncEnd() { to.disabled = noEnd.checked; }
+    noEnd.addEventListener('change', syncEnd);
+    syncEnd();
+
+    /* 宛先の説明 (WinForms 版 UpdateTargetNote と同じ文言) */
+    function note(type, key) {
+        switch (type) {
+            case '全社': return '全利用者に届きます';
+            case '部門': return key ? key + ' に所属する人' : '部門を選んでください';
+            case 'ロール': return key ? key + ' の人' : 'ロールを選んでください';
+            case '個人': return key || '利用者を選んでください';
+            default: return '';
+        }
+    }
+    document.getElementById('targets').addEventListener('change', function (e) {
+        var tr = e.target.closest('tr');
+        if (!tr) return;
+        var type = tr.querySelector('.target-type').value;
+        var key = tr.querySelector('.target-key').value;
+        tr.querySelector('.target-note').textContent = note(type, key);
+    });
+})();
+</script>
+}

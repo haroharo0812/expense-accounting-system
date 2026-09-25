@@ -1,4 +1,4 @@
-using ExpenseAccounting.Core.Models;
+﻿using ExpenseAccounting.Core.Models;
 
 namespace ExpenseAccounting.App.Forms;
 
@@ -199,7 +199,11 @@ public sealed class MainForm : Form
             ? "会計期間が未登録です"
             : $"{period.DisplayName} : {(period.IsClosed ? "締め済み" : "オープン")}";
 
-        _statusLabel.Text = $"会計年度 {_session.CurrentFiscalYear}年度   |   {periodText}   |   接続先 {DescribeServer()}";
+        var company = _session.CurrentCompany is { } c
+            ? $"{c.CompanyName}{(c.IsParent ? " (親会社)" : "")}   |   "
+            : "";
+
+        _statusLabel.Text = $"{company}会計年度 {_session.CurrentFiscalYear}年度   |   {periodText}   |   接続先 {DescribeServer()}";
     }
 
     private string DescribeServer()
@@ -400,51 +404,105 @@ public sealed class MainForm : Form
         UpdateStatus();
     }
 
-    private ViewBase? CreateView(string key) => key switch
+    /// <summary>
+    /// 機能キーに対応する画面を作る。
+    ///
+    /// 画面を PNG に撮る道具 (機能仕様説明書のスクリーンショット) からも
+    /// 同じ対応を使えるよう static にしてある。
+    /// ここと説明書が別々に対応を持つと、<b>実物と違う画面を載せた説明書</b>ができる。
+    /// </summary>
+    public static ViewBase? CreateView(Session session, string key) => key switch
     {
-        Codes.Features.Dashboard     => new DashboardView(_session),
-        Codes.Features.ExpenseList   => new ExpenseListView(_session),
-        Codes.Features.GeneralList   => new GeneralRequestListView(_session),
-        Codes.Features.Approval      => new ApprovalInboxView(_session),
-        Codes.Features.AccJournalize => new JournalizeView(_session),
-        Codes.Features.AccJournal    => new JournalListView(_session),
-        Codes.Features.AccPayable    => new PayableView(_session),
-        Codes.Features.ProcQuotation => new QuotationListView(_session),
-        Codes.Features.ProcOrder     => new PurchaseOrderListView(_session),
-        Codes.Features.SalesProduct   => new ProductListView(_session),
-        Codes.Features.SalesQuote     => new SalesQuotationListView(_session),
-        Codes.Features.SalesProfit    => new SalesProfitView(_session),
-        Codes.Features.ConstProject   => new ProjectListView(_session),
-        Codes.Features.ConstLabor     => new ProjectLaborView(_session),
-        Codes.Features.ConstProgress  => new ProjectProgressView(_session),
-        Codes.Features.ConstCost      => new ProjectCostView(_session),
-        Codes.Features.MfgLot         => new LotListView(_session),
-        Codes.Features.MfgInventory   => new InventoryView(_session),
-        Codes.Features.MfgProcess     => new ProcessListView(_session),
-        Codes.Features.Board          => new BulletinView(_session),
-        Codes.Features.Task           => new TaskListView(_session),
-        Codes.Features.HrEmployee     => new EmployeeListView(_session),
-        Codes.Features.HrPayroll      => new PayrollView(_session),
-        Codes.Features.HrWithholding  => new WithholdingSlipView(_session),
-        Codes.Features.HrAssignment   => new AssignmentView(_session),
-        Codes.Features.BiBudget       => new BudgetView(_session),
-        Codes.Features.BiVariance     => new VarianceView(_session),
-        Codes.Features.BiManagement   => new ManagementView(_session),
-        Codes.Features.BiDashboard    => new BiDashboardView(_session),
-        Codes.Features.BiExport       => new BiExportView(_session),
-        Codes.Features.ArInvoice      => new InvoiceListView(_session),
-        Codes.Features.ArReceipt      => new ReceiptListView(_session),
-        Codes.Features.ProcEdi        => new EdiView(_session),
-        Codes.Features.TaxReturn      => new TaxReturnView(_session),
-        Codes.Features.RepTrial      => new TrialBalanceView(_session),
-        Codes.Features.RepLedger     => new LedgerView(_session),
-        Codes.Features.RepStatement  => new StatementView(_session),
-        Codes.Features.RepExpense    => new ExpenseSummaryView(_session),
-        Codes.Features.Closing       => new ClosingView(_session),
-        Codes.Features.Master        => new MasterView(_session),
-        Codes.Features.Audit         => new AuditLogView(_session),
+        Codes.Features.Dashboard     => new DashboardView(session),
+        Codes.Features.ExpenseList   => new ExpenseListView(session),
+        Codes.Features.GeneralList   => new GeneralRequestListView(session),
+        Codes.Features.Approval      => new ApprovalInboxView(session),
+        Codes.Features.AccJournalize => new JournalizeView(session),
+        Codes.Features.AccJournal    => new JournalListView(session),
+        Codes.Features.AccPayable    => new PayableView(session),
+        Codes.Features.ProcQuotation => new QuotationListView(session),
+        Codes.Features.ProcOrder     => new PurchaseOrderListView(session),
+        Codes.Features.SalesProduct   => new ProductListView(session),
+        Codes.Features.SalesQuote     => new SalesQuotationListView(session),
+        Codes.Features.SalesProfit    => new SalesProfitView(session),
+        Codes.Features.ConstProject   => new ProjectListView(session),
+        Codes.Features.ConstLabor     => new ProjectLaborView(session),
+        Codes.Features.ConstProgress  => new ProjectProgressView(session),
+        Codes.Features.ConstCost      => new ProjectCostView(session),
+        Codes.Features.MfgLot         => new LotListView(session),
+        Codes.Features.MfgInventory   => new InventoryView(session),
+        Codes.Features.MfgProcess     => new ProcessListView(session),
+        Codes.Features.Board          => new BulletinView(session),
+        Codes.Features.Task           => new TaskListView(session),
+        Codes.Features.HrEmployee     => new EmployeeListView(session),
+        Codes.Features.HrPayroll      => new PayrollView(session),
+        Codes.Features.HrWithholding  => new WithholdingSlipView(session),
+        Codes.Features.HrAssignment   => new AssignmentView(session),
+        Codes.Features.BiBudget       => new BudgetView(session),
+        Codes.Features.BiVariance     => new VarianceView(session),
+        Codes.Features.BiManagement   => new ManagementView(session),
+        Codes.Features.BiDashboard    => new BiDashboardView(session),
+        Codes.Features.BiExport       => new BiExportView(session),
+        Codes.Features.ArInvoice      => new InvoiceListView(session),
+        Codes.Features.ArReceipt      => new ReceiptListView(session),
+        Codes.Features.ProcEdi        => new EdiView(session),
+        Codes.Features.TaxReturn      => new TaxReturnView(session),
+        Codes.Features.RepTrial      => new TrialBalanceView(session),
+        Codes.Features.RepLedger     => new LedgerView(session),
+        Codes.Features.RepStatement  => new StatementView(session),
+        Codes.Features.RepExpense    => new ExpenseSummaryView(session),
+        Codes.Features.Closing       => new ClosingView(session),
+        Codes.Features.Master        => new MasterView(session),
+        Codes.Features.Audit         => new AuditLogView(session),
+
+        /*--- グループ会社・連結 (親会社でログインしたときだけ出る) ---*/
+        Codes.Features.GroupCompany    => new GroupCompanyView(session),
+        Codes.Features.ConsolPackage   => new ConsolidationView(session),
+        Codes.Features.ConsolWorksheet => new ConsolWorksheetView(session),
+        Codes.Features.ConsolBi        => new GroupBiView(session),
+        Codes.Features.ConsolTax       => new GroupTaxView(session),
+
+        /*--- 分散処理 ---*/
+        Codes.Features.ClusterMonitor  => new ClusterMonitorView(session),
+
+        /*--- 工事 ---*/
+        Codes.Features.ConstEstimate   => new EstimateListView(session),
+        Codes.Features.ConstKeishin    => new KeishinView(session),
+        Codes.Features.ConstAcceptance => new AcceptanceView(session),
+
+        /*--- 期日管理・明細検索 ---*/
+        Codes.Features.FinNote         => new NoteView(session),
+        Codes.Features.FinDueSchedule  => new DueScheduleView(session),
+        Codes.Features.RepDetail       => new DetailSearchView(session),
+        Codes.Features.RepLayout       => new ReportLayoutView(session),
+
+        /*--- EB データ (銀行の入出金明細) ---*/
+        Codes.Features.ArEbImport      => new EbImportView(session),
+        Codes.Features.ArEbFormat      => new EbFormatView(session),
+
+        /*--- データベースの負荷と使用状況 ---*/
+        Codes.Features.SysDbLoad       => new DbLoadView(session),
+        Codes.Features.SysDbUsage      => new DbUsageView(session),
+
+        /*--- 製造 ---*/
+        Codes.Features.MfgPlan         => new ProductionPlanView(session),
+        Codes.Features.MfgMrp          => new MrpView(session),
+        Codes.Features.MfgLoad         => new WorkcenterLoadView(session),
+        Codes.Features.MfgSubcontract  => new SubcontractView(session),
+
+        /*--- 製造小売 (SPA) ---*/
+        Codes.Features.SpaStore        => new StoreView(session),
+        Codes.Features.SpaSalesPlan    => new SalesPlanView(session),
+        Codes.Features.SpaSellThrough  => new SellThroughView(session),
+
+        /*--- 導入残高・デモデータの切替 ---*/
+        Codes.Features.AccOpening      => new OpeningView(session),
+        Codes.Features.SysDemoData     => new DemoDataView(session),
+
         _                            => null,
     };
+
+    private ViewBase? CreateView(string key) => CreateView(_session, key);
 
     private void OpenNewExpense()
     {

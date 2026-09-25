@@ -1,0 +1,97 @@
+@*
+    コード入力 (input.code-input + datalist) を、WinForms 版 CodePickerBox と同じ考え方で確定させる。
+    ・コードが完全一致したらそのまま
+    ・数字だけならコードの前方一致、それ以外はコード前方一致・名称/カナの部分一致で、候補が 1 件ならそのコードに置き換える
+    ・決まらなければ直前の値に戻す (空欄は「未選択」)
+    ・Ctrl+Delete で空にする
+    datalist の option は value=コード、label=「名称 カナ」、data-name=名称。
+    確定したら input に 'code-resolved' イベントを出す (科目から既定の税区分を補うのに使う)。
+*@
+<script>
+(function () {
+    function items(input) {
+        var list = input.list;
+        if (!list) return [];
+        return Array.prototype.map.call(list.options, function (o) {
+            return { code: o.value, label: o.label || '', name: o.dataset.name || o.label || '' };
+        });
+    }
+    function filter(src, t) {
+        t = t.trim();
+        if (!t) return src.slice();
+        var lower = t.toLowerCase();
+        if (/^[0-9]+$/.test(t)) {
+            var byCode = src.filter(function (x) { return x.code.toLowerCase().indexOf(lower) === 0; });
+            if (byCode.length) return byCode;
+        }
+        return src.filter(function (x) {
+            return x.code.toLowerCase().indexOf(lower) === 0 || x.label.toLowerCase().indexOf(lower) >= 0;
+        });
+    }
+    function nameOut(input) { return document.querySelector('[data-picker-name-for="' + input.id + '"]'); }
+    function show(input, item) {
+        var out = nameOut(input);
+        if (!out) return;
+        out.textContent = item ? item.name : '';
+        out.classList.remove('text-danger');
+        input.title = item ? item.code + '  ' + item.name : '';
+    }
+    function resolve(input) {
+        var src = items(input);
+        var text = input.value.trim();
+        var prev = input.dataset.code || '';
+        var picked = null;
+        if (text) {
+            var sp = text.indexOf(' ');
+            if (sp > 0 && src.some(function (x) { return x.code.toLowerCase() === text.slice(0, sp).toLowerCase(); })) text = text.slice(0, sp);
+            picked = src.filter(function (x) { return x.code.toLowerCase() === text.toLowerCase(); })[0] || null;
+            if (!picked) {
+                var m = filter(src, text);
+                if (m.length === 1) picked = m[0];
+            }
+            if (!picked) {
+                /* 解決できないときは直前の選択に戻す */
+                picked = src.filter(function (x) { return x.code === prev; })[0] || null;
+            }
+        }
+        input.value = picked ? picked.code : '';
+        input.dataset.code = input.value;
+        show(input, picked);
+        if (input.value !== prev) input.dispatchEvent(new CustomEvent('code-resolved', { bubbles: true, detail: { code: input.value } }));
+    }
+    function live(input) {
+        /* 入力中 : 完全一致なら名称、そうでなければ候補の件数を出す */
+        var out = nameOut(input);
+        if (!out) return;
+        var text = input.value.trim();
+        if (!text) { out.textContent = ''; return; }
+        var src = items(input);
+        var exact = src.filter(function (x) { return x.code.toLowerCase() === text.toLowerCase(); })[0];
+        if (exact) { out.textContent = exact.name; out.classList.remove('text-danger'); return; }
+        var n = filter(src, text).length;
+        out.textContent = n === 0 ? '該当なし' : '候補 ' + n + ' 件';
+        out.classList.toggle('text-danger', n === 0);
+    }
+
+    document.addEventListener('input', function (e) {
+        if (e.target.matches && e.target.matches('input.code-input')) setTimeout(function () { live(e.target); }, 0);
+    });
+    document.addEventListener('focusout', function (e) {
+        if (e.target.matches && e.target.matches('input.code-input') && !e.target.readOnly) resolve(e.target);
+    });
+    document.addEventListener('keydown', function (e) {
+        if (!e.target.matches || !e.target.matches('input.code-input')) return;
+        if (e.key === 'Delete' && e.ctrlKey) { e.preventDefault(); e.target.value = ''; resolve(e.target); }
+    });
+    /* 最初に表示するとき、登録済みのコードの名称を出す */
+    window.kikanCodeInit = function (root) {
+        (root || document).querySelectorAll('input.code-input').forEach(function (i) {
+            i.dataset.code = i.value;
+            var it = items(i).filter(function (x) { return x.code === i.value; })[0] || null;
+            show(i, it);
+        });
+    };
+    window.kikanCodeInit();
+    document.addEventListener('row-added', function (e) { window.kikanCodeInit(e.target); });
+})();
+</script>

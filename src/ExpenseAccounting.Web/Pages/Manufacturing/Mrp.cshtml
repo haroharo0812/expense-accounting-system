@@ -1,0 +1,58 @@
+@page
+@model ExpenseAccounting.Web.Pages.Manufacturing.MrpModel
+@{
+    ViewData["Title"] = "所要量計算";
+}
+<div class="page-header">
+    <h1>所要量計算</h1>
+    <p>部品表を展開して、足りない分を製造・購買・外注へ振り分けます。品目が多いときは分散処理で流せます。</p>
+</div>
+
+<form method="get" class="filter">
+    <label>生産計画
+        <select name="Plan" class="w-xl" data-autosubmit>
+            @foreach (var p in Model.Plans)
+            {
+                <option value="@p.PlanId" selected="@(p.PlanId == Model.Plan)">@p.PlanNo&nbsp;&nbsp;@p.Title</option>
+            }
+        </select>
+    </label>
+    @if (Model.Run is { } run)
+    {
+        <input type="hidden" name="Run" value="@run" />
+    }
+    <label><input type="checkbox" name="ShortageOnly" value="true" checked="@Model.ShortageOnlyOn" data-autosubmit /><input type="hidden" name="ShortageOnly" value="false" /> 手配が要るものだけ</label>
+    <label><input type="checkbox" name="Distributed" value="true" form="actions" /> 分散処理で流す</label>
+</form>
+
+<div class="card">
+    <h2>実行履歴</h2>
+    <partial name="_Grid" model="Model.Runs" />
+</div>
+
+<div class="card">
+    <h2>計算結果</h2>
+    <partial name="_Grid" model="Model.Results" />
+</div>
+
+<form method="post" class="toolbar" id="actions">
+    <button class="btn primary" asp-page-handler="RunMrp">所要量を計算</button>
+    <button class="btn" asp-page-handler="ReleaseMake" data-grid="runs" data-need-select="計算結果を選んでください。"
+            data-confirm="自社製造の手配が必要な品目について、製造ロットを起こします。&#10;部門 : @Model.Me.DeptCode">製造ロットを起こす</button>
+    <a class="btn" href="@Model.HandlerUrl("Csv")">CSV出力</a>
+    <span class="summary">@Model.Summary</span>
+</form>
+
+@section Scripts {
+<script>
+(function () {
+    /* 実行履歴を選ぶと、その計算結果を出す (WinForms 版の SelectionChanged) */
+    var url = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.SelectUrlTemplate()));
+    var t = document.getElementById('runs');
+    if (t) t.addEventListener('grid-select', function (e) {
+        if (e.detail.key === '@Model.Current?.MrpRunId') return;
+        location.href = url.replace('__K__', encodeURIComponent(e.detail.key));
+    });
+})();
+</script>
+}

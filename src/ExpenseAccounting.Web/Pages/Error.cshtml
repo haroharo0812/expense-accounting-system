@@ -1,0 +1,14 @@
+@page
+@model ErrorModel
+@{
+    ViewData["Title"] = "エラー";
+}
+<div class="page-header"><h1>処理中にエラーが発生しました</h1></div>
+<div class="card">
+    <p>時間をおいてもう一度お試しください。繰り返す場合はシステム管理者に連絡してください。</p>
+    @if (!string.IsNullOrEmpty(Model.RequestId))
+    {
+        <p class="hint">要求 ID : @Model.RequestId</p>
+    }
+    <a class="btn" href="/Dashboard">ダッシュボードへ</a>
+</div>

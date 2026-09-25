@@ -1,0 +1,98 @@
+@page
+@model ExpenseAccounting.Web.Pages.Board.IndexModel
+@{
+    ViewData["Title"] = "掲示板";
+    var back = Uri.EscapeDataString(Model.CurrentUrl);
+}
+<div class="page-header">
+    <h1>掲示板</h1>
+    <p>全社・部門・ロール・個人あてのお知らせです。宛先に含まれる掲示だけが表示されます。</p>
+</div>
+
+<form method="get" class="filter">
+    <label>分類
+        <select asp-for="Category" data-autosubmit>
+            @foreach (var c in ExpenseAccounting.Web.Pages.Board.IndexModel.Categories)
+            {
+                <option value="@c.Code">@c.Name</option>
+            }
+        </select>
+    </label>
+    <label>キーワード <input asp-for="Keyword" placeholder="件名・本文" class="w-m" /></label>
+    <label class="field-inline"><input type="checkbox" name="UnreadOnly" value="true" @(Model.UnreadOnly ? "checked" : "") data-autosubmit /> 未読のみ</label>
+    <label class="field-inline"><input type="checkbox" name="AllPosts" value="true" @(Model.AllPosts ? "checked" : "") data-autosubmit /> 自分宛て以外も表示</label>
+    <button type="submit" class="btn primary">検索</button>
+</form>
+
+<div class="split" style="grid-template-columns: minmax(0, 64fr) minmax(300px, 36fr)">
+    <div class="card">
+        <partial name="_Grid" model="Model.Grid" />
+    </div>
+    <div class="card">
+        <h2>本文</h2>
+        <div id="detail-title" style="font-size:17px;font-weight:bold;color:var(--primary-dark)"></div>
+        <div id="detail-info" class="hint" style="margin:6px 0 10px">掲示を選ぶと本文が表示されます。</div>
+        <div id="detail-body" class="pre"></div>
+    </div>
+</div>
+
+<form method="post" class="toolbar" id="board-actions">
+    <a class="btn primary" href="/Board/Edit?returnUrl=@back">掲示を作成</a>
+    <a class="btn" data-grid="grid" data-need-select="対象の掲示を選択してください。" data-nav="/Board/Edit?id={id}&returnUrl=@back">編集</a>
+    <button class="btn" asp-page-handler="Publish" id="publish-btn" data-grid="grid" data-need-select="対象の掲示を選択してください。"
+            data-confirm="{label}を公開します。&#10;よろしいですか?">公開</button>
+    <button class="btn" asp-page-handler="Close" data-grid="grid" data-need-select="対象の掲示を選択してください。"
+            data-confirm="{label}の掲載を終了します。よろしいですか?">掲載終了</button>
+    <a class="btn" data-grid="grid" data-need-select="対象の掲示を選択してください。" data-nav="/Board/Readers?id={id}&returnUrl=@back">既読状況</a>
+    <button class="btn" asp-page-handler="Delete" data-grid="grid" data-need-select="対象の掲示を選択してください。"
+            data-confirm="{label}を削除します。よろしいですか?">削除</button>
+    <span class="spacer"></span>
+    <span class="summary bold @(Model.UnreadCount > 0 ? "text-danger" : "text-primary")" id="board-summary">@Model.Summary</span>
+</form>
+
+@section Scripts {
+<script>
+(function () {
+    var details = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.Details));
+    var total = @Model.Rows.Count;
+    var unread = @Model.UnreadCount;
+    var grid = document.getElementById('grid');
+    var publish = document.getElementById('publish-btn');
+    var form = document.getElementById('board-actions');
+    var markUrl = '@Html.Raw(Model.HandlerUrl("MarkRead"))';
+
+    function summary() {
+        var el = document.getElementById('board-summary');
+        el.textContent = total + ' 件' + (unread > 0 ? '   未読 ' + unread + ' 件' : '   未読はありません');
+        el.classList.toggle('text-danger', unread > 0);
+        el.classList.toggle('text-primary', unread === 0);
+    }
+
+    /* 選んだ掲示の本文を出し、掲載中なら既読にする (WinForms 版 ShowDetail) */
+    grid.addEventListener('grid-select', function (e) {
+        var d = details[e.detail.key];
+        if (!d) return;
+        document.getElementById('detail-title').textContent = d.title;
+        document.getElementById('detail-info').textContent = d.info;
+        document.getElementById('detail-body').textContent = d.body;
+        publish.dataset.confirm = '「' + d.title + '」を公開します。\n宛先 : ' + d.target + '\nよろしいですか?';
+
+        if (!d.isRead && d.isPublished) {
+            var token = form.querySelector('input[name=__RequestVerificationToken]');
+            var body = new FormData();
+            body.append('id', e.detail.key);
+            if (token) body.append('__RequestVerificationToken', token.value);
+            fetch(markUrl, { method: 'POST', body: body, credentials: 'same-origin' }).then(function (res) {
+                if (!res.ok) return;
+                d.isRead = true;
+                unread = Math.max(0, unread - 1);
+                var row = e.detail.row;
+                if (row.cells[1]) { row.cells[1].textContent = ''; }
+                if (row.cells[4]) { row.cells[4].classList.remove('bold'); }
+                summary();
+            }).catch(function () { /* 既読の記録に失敗しても閲覧は妨げない */ });
+        }
+    });
+})();
+</script>
+}

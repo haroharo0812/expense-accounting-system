@@ -1,0 +1,84 @@
+@page
+@model ExpenseAccounting.Web.Pages.Construction.EngineerEditModel
+@{
+    ViewData["Title"] = Model.Id > 0 ? $"技術職員 - {Model.HeadName}" : "技術職員の追加";
+    ViewData["Feature"] = Codes.Features.ConstKeishin;
+}
+<div class="page-header">
+    <h1>@(Model.Id > 0 ? $"技術職員 - {Model.HeadName}" : "技術職員の追加")</h1>
+    <p>経営事項審査の技術職員名簿に載せる技術者を登録します。</p>
+</div>
+
+<form method="post" class="card" style="max-width:760px">
+    <input type="hidden" asp-for="Id" />
+    <input type="hidden" asp-for="ReturnUrl" />
+
+    <div class="form-grid">
+        <label asp-for="EngineerName" class="req">氏名</label>
+        <input asp-for="EngineerName" class="w-l" maxlength="100" />
+
+        <label asp-for="EngineerKana">カナ</label>
+        <input asp-for="EngineerKana" class="w-l" maxlength="100" />
+
+        <label asp-for="EmployeeCode">社員番号</label>
+        <input asp-for="EmployeeCode" class="w-m" maxlength="30" />
+
+        <label asp-for="BirthDate">生年月日</label>
+        <div><input asp-for="BirthDate" type="date" class="w-m" /> <label class="field-inline"><input asp-for="HasBirth" /> 生年月日あり</label></div>
+
+        <label asp-for="HireDate">入社日</label>
+        <div><input asp-for="HireDate" type="date" class="w-m" /> <label class="field-inline"><input asp-for="HasHire" /> 入社日あり</label></div>
+
+        <label asp-for="GradeCode">区分</label>
+        <select asp-for="GradeCode" class="w-l">
+            @foreach (var g in ExpenseAccounting.Web.Pages.Construction.EngineerEditModel.Grades)
+            {
+                <option value="@g">@Codes.EngineerGradeName(g)</option>
+            }
+        </select>
+
+        <label asp-for="QualificationName">資格</label>
+        <input asp-for="QualificationName" class="w-xl" maxlength="200" />
+
+        <label asp-for="ConstTypeCode1">業種 (主)</label>
+        <select asp-for="ConstTypeCode1" class="w-l">
+            <option value="">(なし)</option>
+            @foreach (var t in Model.Types)
+            {
+                <option value="@t.ConstTypeCode">@t.Display</option>
+            }
+        </select>
+
+        <label asp-for="ConstTypeCode2">業種 (従)</label>
+        <select asp-for="ConstTypeCode2" class="w-l">
+            <option value="">(なし)</option>
+            @foreach (var t in Model.Types)
+            {
+                <option value="@t.ConstTypeCode">@t.Display</option>
+            }
+        </select>
+
+        <label asp-for="CpdUnits">CPD 単位</label>
+        <input asp-for="CpdUnits" type="number" min="0" max="999" step="0.1" class="w-s" />
+
+        <label></label>
+        <label class="field-inline"><input asp-for="IsRetired" /> 退職</label>
+
+        <label asp-for="Remarks">備考</label>
+        <input asp-for="Remarks" class="w-xl" maxlength="500" />
+
+        <label></label>
+        <p class="hint pre">審査基準日に在籍が 6 か月を超えている人だけが評価の対象になります。
+1 人につき評価できる業種は 2 つまでです。</p>
+    </div>
+
+    <div class="toolbar">
+        @if (Model.Id > 0)
+        {
+            <button type="submit" class="btn danger" asp-page-handler="Delete" data-confirm="@Model.HeadName を削除します。">削除</button>
+        }
+        <span class="spacer"></span>
+        <button type="submit" class="btn primary" asp-page-handler="Save">保存</button>
+        <a class="btn" href="@Model.Back">キャンセル</a>
+    </div>
+</form>

@@ -1,0 +1,353 @@
+@page
+@model ExpenseAccounting.Web.Pages.Admin.MasterEditModel
+@{
+    ViewData["Title"] = Model.Title;
+    ViewData["Feature"] = Codes.Features.Master;
+    var kind = Model.KindKey;
+    var M = ExpenseAccounting.Web.Pages.Admin.MasterEditModel.Roles;
+    var accTypes = ExpenseAccounting.Web.Pages.Admin.MasterEditModel.AccTypes;
+}
+<div class="page-header">
+    <h1>@Model.Title</h1>
+    <p>マスタ保守 : 利用者・部門・勘定科目・経費費目・取引先などの基礎情報を管理します。</p>
+</div>
+
+<form method="post" id="master-form">
+    <input type="hidden" asp-for="Kind" />
+    <input type="hidden" asp-for="Key" />
+    <input type="hidden" asp-for="ReturnUrl" />
+
+    <div class="card">
+    @switch (kind)
+    {
+        case "user":
+            <div class="form-grid">
+                <label asp-for="U.LoginId" class="req">ログインID</label>
+                @if (Model.IsEdit)
+                {
+                    <input asp-for="U.LoginId" class="w-m" readonly style="background:var(--surface)" />
+                }
+                else
+                {
+                    <input asp-for="U.LoginId" class="w-m" maxlength="50" />
+                }
+                <label asp-for="U.UserName" class="req">氏名</label>
+                <input asp-for="U.UserName" class="w-l" maxlength="100" />
+                <label asp-for="U.Role">ロール</label>
+                <select asp-for="U.Role" class="w-m">
+                    @for (var i = 0; i < M.Length; i++)
+                    {
+                        <option value="@i">@M[i].Name</option>
+                    }
+                </select>
+                <label asp-for="U.DeptCode" class="req">所属部門</label>
+                <select asp-for="U.DeptCode" class="w-l">
+                    @foreach (var d in Model.Departments)
+                    {
+                        <option value="@d.DeptCode">@d.DeptName</option>
+                    }
+                </select>
+                <label asp-for="U.Email">メールアドレス</label>
+                <input asp-for="U.Email" type="email" class="w-xl" maxlength="200" />
+                @if (!Model.IsEdit)
+                {
+                    <label asp-for="U.Password">初期パスワード</label>
+                    <input asp-for="U.Password" type="password" class="w-m" autocomplete="new-password" />
+                }
+                @if (Model.IsEdit && Model.EntraConfigured)
+                {
+                    <div class="full hint">Microsoft Entra ID (オブジェクト ID を登録するとサインインで照合されます)</div>
+                    <label asp-for="U.EntraObjectId">オブジェクト ID</label>
+                    <input asp-for="U.EntraObjectId" class="w-xl" placeholder="未設定 (初回サインイン時にメールアドレスで自動紐づけ)" />
+                }
+                <div class="full hint">振込先口座 (立替精算の支払・全銀データ出力に使用します)</div>
+                <label asp-for="U.BankCode">銀行コード</label>
+                <input asp-for="U.BankCode" class="w-xs" maxlength="4" />
+                <label asp-for="U.BranchCode">支店コード</label>
+                <input asp-for="U.BranchCode" class="w-xs" maxlength="3" />
+                <label asp-for="U.AccType">預金種目</label>
+                <select asp-for="U.AccType" class="w-s">
+                    @for (var i = 0; i < accTypes.Length; i++)
+                    {
+                        <option value="@i">@accTypes[i]</option>
+                    }
+                </select>
+                <label asp-for="U.AccNo">口座番号</label>
+                <input asp-for="U.AccNo" class="w-s" maxlength="7" />
+                <label asp-for="U.AccKana">口座名義 (半角カナ)</label>
+                <input asp-for="U.AccKana" class="w-l" maxlength="30" />
+                <span></span>
+                <label class="inline"><input asp-for="U.Active" /> 有効</label>
+            </div>
+            break;
+
+        case "dept":
+            <div class="form-grid">
+                <label asp-for="D.Code" class="req">部門コード</label>
+                @if (Model.IsEdit)
+                {
+                    <input asp-for="D.Code" class="w-s" readonly style="background:var(--surface)" />
+                }
+                else
+                {
+                    <input asp-for="D.Code" class="w-s" maxlength="20" />
+                }
+                <label asp-for="D.Name" class="req">部門名</label>
+                <input asp-for="D.Name" class="w-l" maxlength="100" />
+                <label asp-for="D.Parent">上位部門</label>
+                <select asp-for="D.Parent" class="w-l">
+                    <option value="">(なし)</option>
+                    @foreach (var d in Model.Departments.Where(d => !Model.IsEdit || d.DeptCode != Model.D.Code))
+                    {
+                        <option value="@d.DeptCode">@d.ToString()</option>
+                    }
+                </select>
+                <label asp-for="D.Manager">部門長</label>
+                <select asp-for="D.Manager" class="w-l">
+                    <option value="">(未設定)</option>
+                    @foreach (var u in Model.Users)
+                    {
+                        <option value="@u.UserId">@u.ToString()</option>
+                    }
+                </select>
+                <label asp-for="D.Order">表示順</label>
+                <input asp-for="D.Order" type="number" min="0" max="9999" class="w-s" />
+                <span></span>
+                <label class="inline"><input asp-for="D.Active" /> 有効</label>
+            </div>
+            break;
+
+        case "account":
+            <div class="form-grid">
+                <label asp-for="A.Code" class="req">科目コード</label>
+                @if (Model.IsEdit)
+                {
+                    <input asp-for="A.Code" class="w-s" readonly style="background:var(--surface)" />
+                }
+                else
+                {
+                    <input asp-for="A.Code" class="w-s" maxlength="20" />
+                }
+                <label asp-for="A.Name" class="req">科目名</label>
+                <input asp-for="A.Name" class="w-l" maxlength="100" />
+                <label asp-for="A.Kana">カナ</label>
+                <input asp-for="A.Kana" class="w-l" maxlength="100" />
+                <label asp-for="A.Type">区分</label>
+                <select asp-for="A.Type" id="acc-type" class="w-m">
+                    @for (var i = 0; i < ExpenseAccounting.Web.Pages.Admin.MasterEditModel.AccountTypes.Length; i++)
+                    {
+                        <option value="@i">@ExpenseAccounting.Web.Pages.Admin.MasterEditModel.AccountTypes[i].Name</option>
+                    }
+                </select>
+                <label asp-for="A.NormalBalance">正常残高</label>
+                <select asp-for="A.NormalBalance" id="acc-balance" class="w-s">
+                    <option value="0">借方</option>
+                    <option value="1">貸方</option>
+                </select>
+                <label asp-for="A.Statement">表示帳票</label>
+                <select asp-for="A.Statement" id="acc-statement" class="w-s">
+                    <option value="0">貸借対照表</option>
+                    <option value="1">損益計算書</option>
+                </select>
+                <label asp-for="A.Category">表示区分</label>
+                <select asp-for="A.Category" id="acc-category" class="w-l">
+                    @foreach (var (code, name) in Model.A.Statement == 0 ? ExpenseAccounting.Web.Pages.Admin.MasterEditModel.BsCategories : ExpenseAccounting.Web.Pages.Admin.MasterEditModel.PlCategories)
+                    {
+                        <option value="@code">@name</option>
+                    }
+                </select>
+                <label asp-for="A.Order">表示順</label>
+                <input asp-for="A.Order" type="number" min="0" max="999999" class="w-s" />
+                <span></span>
+                <label class="inline"><input asp-for="A.RequiresDept" /> 部門の入力を必須にする</label>
+                <span></span>
+                <label class="inline"><input asp-for="A.RequiresPartner" /> 取引先の入力を必須にする</label>
+                <span></span>
+                <label class="inline"><input asp-for="A.IsTax" /> 消費税の科目</label>
+                <span></span>
+                <label class="inline"><input asp-for="A.IsControl" /> 集計専用 (直接仕訳できない)</label>
+                <span></span>
+                <label class="inline"><input asp-for="A.Active" /> 有効</label>
+            </div>
+            break;
+
+        case "category":
+            <div class="form-grid">
+                <label asp-for="C.Code" class="req">費目コード</label>
+                @if (Model.IsEdit)
+                {
+                    <input asp-for="C.Code" class="w-s" readonly style="background:var(--surface)" />
+                }
+                else
+                {
+                    <input asp-for="C.Code" class="w-s" maxlength="20" />
+                }
+                <label asp-for="C.Name" class="req">費目名</label>
+                <input asp-for="C.Name" class="w-l" maxlength="100" />
+                <label asp-for="C.Account" class="req">対応する勘定科目</label>
+                <select asp-for="C.Account" class="w-l">
+                    @foreach (var a in Model.PlAccounts)
+                    {
+                        <option value="@a.AccountCode">@a.ToString()</option>
+                    }
+                </select>
+                <label asp-for="C.Tax" class="req">既定の税区分</label>
+                <select asp-for="C.Tax" class="w-l">
+                    @foreach (var t in Model.Taxes)
+                    {
+                        <option value="@t.TaxCode">@t.TaxName</option>
+                    }
+                </select>
+                <span></span>
+                <label class="inline"><input asp-for="C.HasLimit" id="has-limit" /> 1件あたりの上限を設ける</label>
+                <label asp-for="C.Limit">1件あたり上限</label>
+                <input asp-for="C.Limit" id="limit" type="text" class="money w-m" asp-format="{0:0.##}" />
+                <label asp-for="C.Receipt">領収書必須の超過額</label>
+                <input asp-for="C.Receipt" type="text" class="money w-m" asp-format="{0:0.##}" />
+                <div class="full hint">この金額を超える明細は領収書が必須になります。0 円なら常に必須です。</div>
+                <span></span>
+                <label class="inline"><input asp-for="C.RequiresPartner" /> 取引先の入力を必須にする</label>
+                <span></span>
+                <label class="inline"><input asp-for="C.RequiresAttendees" /> 参加者・相手先の入力を必須にする</label>
+                <label asp-for="C.Description">運用ルール</label>
+                <input asp-for="C.Description" class="w-xl" maxlength="400" />
+                <label asp-for="C.Order">表示順</label>
+                <input asp-for="C.Order" type="number" min="0" max="9999" class="w-s" />
+                <span></span>
+                <label class="inline"><input asp-for="C.Active" /> 有効</label>
+            </div>
+            break;
+
+        case "partner":
+            <div class="form-grid">
+                <label asp-for="P.Code" class="req">取引先コード</label>
+                @if (Model.IsEdit)
+                {
+                    <input asp-for="P.Code" class="w-s" readonly style="background:var(--surface)" />
+                }
+                else
+                {
+                    <input asp-for="P.Code" class="w-s" maxlength="20" />
+                }
+                <label asp-for="P.Name" class="req">取引先名</label>
+                <input asp-for="P.Name" class="w-xl" maxlength="200" />
+                <label asp-for="P.Kana">カナ</label>
+                <input asp-for="P.Kana" class="w-xl" maxlength="200" />
+                <label asp-for="P.Invoice">登録番号</label>
+                <input asp-for="P.Invoice" class="w-m" maxlength="14" />
+                <div class="full hint">適格請求書発行事業者の登録番号 (T + 数字13桁)。未登録の場合は空欄にしてください。</div>
+                <label asp-for="P.BankCode">銀行コード</label>
+                <input asp-for="P.BankCode" class="w-xs" maxlength="4" />
+                <label asp-for="P.BranchCode">支店コード</label>
+                <input asp-for="P.BranchCode" class="w-xs" maxlength="3" />
+                <label asp-for="P.AccType">預金種目</label>
+                <select asp-for="P.AccType" class="w-s">
+                    @for (var i = 0; i < accTypes.Length; i++)
+                    {
+                        <option value="@i">@accTypes[i]</option>
+                    }
+                </select>
+                <label asp-for="P.AccNo">口座番号</label>
+                <input asp-for="P.AccNo" class="w-s" maxlength="7" />
+                <label asp-for="P.AccKana">口座名義 (半角カナ)</label>
+                <input asp-for="P.AccKana" class="w-l" maxlength="30" />
+                <label asp-for="P.ClosingDay">締日 (31=末日)</label>
+                <input asp-for="P.ClosingDay" type="number" min="0" max="31" class="w-xs" />
+                <label asp-for="P.PayOffset">支払月 (翌月=1)</label>
+                <input asp-for="P.PayOffset" type="number" min="0" max="12" class="w-xs" />
+                <label asp-for="P.PayDay">支払日 (31=末日)</label>
+                <input asp-for="P.PayDay" type="number" min="0" max="31" class="w-xs" />
+                <span></span>
+                <label class="inline"><input asp-for="P.Active" /> 有効</label>
+            </div>
+            break;
+
+        default:
+            <h2>パスワードの設定</h2>
+            <p class="hint pre">@(Model.Target is { } t ? $"{t.UserName} ({t.LoginId}) のパスワードを初期化します。" : "")
+8文字以上・英大小文字/数字/記号のうち3種類以上。</p>
+            <div class="form-grid">
+                <label asp-for="Pw.Pw1" class="req">新しいパスワード</label>
+                <input asp-for="Pw.Pw1" type="password" class="w-l" autocomplete="new-password" />
+                <label asp-for="Pw.Pw2" class="req">確認のため再入力</label>
+                <input asp-for="Pw.Pw2" type="password" class="w-l" autocomplete="new-password" />
+            </div>
+            break;
+    }
+    </div>
+
+    @if (Model.InvoiceWarning is { } warn)
+    {
+        <div class="flash warn pre">@warn</div>
+    }
+
+    <div class="toolbar">
+        <span class="spacer"></span>
+        @if (Model.InvoiceWarning is not null)
+        {
+            <input type="hidden" name="P.InvoiceConfirmed" value="true" />
+            <button type="submit" class="btn primary" asp-page-handler="Save">このまま保存</button>
+        }
+        else
+        {
+            <button type="submit" class="btn primary" asp-page-handler="Save">@(kind == "password" ? "設定する" : "保存")</button>
+        }
+        <a class="btn" href="@Model.Back">キャンセル</a>
+    </div>
+</form>
+
+@section Scripts {
+<script>
+(function () {
+    /*--- 勘定科目 : 表示帳票で表示区分の選択肢を替える。新規なら区分から既定値を補う ---*/
+    var statement = document.getElementById('acc-statement');
+    if (statement) {
+        var bs = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(ExpenseAccounting.Web.Pages.Admin.MasterEditModel.BsCategories.Select(c => new[] { c.Code, c.Name })));
+        var pl = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(ExpenseAccounting.Web.Pages.Admin.MasterEditModel.PlCategories.Select(c => new[] { c.Code, c.Name })));
+        var category = document.getElementById('acc-category');
+        var balance = document.getElementById('acc-balance');
+        var type = document.getElementById('acc-type');
+        var isNew = @(Model.IsEdit ? "false" : "true");
+
+        function loadCategories() {
+            /* 同じ名前の区分があればそれを選んだままにする (WinForms 版と同じ) */
+            var selectedName = category.selectedOptions.length ? category.selectedOptions[0].textContent : null;
+            var source = statement.value === '0' ? bs : pl;
+            category.innerHTML = '';
+            var idx = 0;
+            source.forEach(function (c, i) {
+                var o = document.createElement('option');
+                o.value = c[0]; o.textContent = c[1];
+                category.appendChild(o);
+                if (c[1] === selectedName) idx = i;
+            });
+            category.selectedIndex = idx;
+        }
+        statement.addEventListener('change', loadCategories);
+
+        type.addEventListener('change', function () {
+            if (!isNew) return;
+            /* 新規登録時は区分から既定値を補完する */
+            switch (type.selectedIndex) {
+                case 0: balance.value = '0'; statement.value = '0'; break;             // 資産
+                case 1: case 2: balance.value = '1'; statement.value = '0'; break;     // 負債・純資産
+                case 3: balance.value = '1'; statement.value = '1'; break;             // 収益
+                case 4: balance.value = '0'; statement.value = '1'; break;             // 費用
+            }
+            loadCategories();
+        });
+    }
+
+    /*--- 経費費目 : 上限を設けるときだけ上限を入れられる ---*/
+    var hasLimit = document.getElementById('has-limit');
+    if (hasLimit) {
+        var limit = document.getElementById('limit');
+        function sync() { limit.disabled = !hasLimit.checked; }
+        hasLimit.addEventListener('change', sync);
+        sync();
+        /* 送るときは無効の欄も送る (値は使わない) */
+        document.getElementById('master-form').addEventListener('submit', function () { limit.disabled = false; });
+    }
+})();
+</script>
+}

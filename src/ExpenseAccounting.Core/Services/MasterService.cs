@@ -1,4 +1,4 @@
-using Microsoft.Data.SqlClient;
+﻿using Microsoft.Data.SqlClient;
 using ExpenseAccounting.Core.Data;
 using ExpenseAccounting.Core.Models;
 
@@ -323,13 +323,14 @@ ORDER BY DisplayOrder, TaxCode;", MapTax, ("@ActiveOnly", activeOnly));
         ClosingDay = Database.GetIntOrNull(r, "ClosingDay"),
         PaymentMonthOffset = Database.GetIntOrNull(r, "PaymentMonthOffset"),
         PaymentDay = Database.GetIntOrNull(r, "PaymentDay"),
+        GroupCompanyCode = Database.GetStringOrNull(r, "GroupCompanyCode"),
         IsActive = Database.GetBool(r, "IsActive"),
     };
 
     private const string PartnerSelect = @"
 SELECT PartnerCode, PartnerName, PartnerKana, InvoiceRegNo, BankCode, BranchCode,
        BankAccountType, BankAccountNo, BankAccountKana, ClosingDay,
-       PaymentMonthOffset, PaymentDay, IsActive
+       PaymentMonthOffset, PaymentDay, GroupCompanyCode, IsActive
 FROM dbo.m_partner";
 
     public List<Partner> ListPartners(bool activeOnly = true)
@@ -352,6 +353,7 @@ ORDER BY PartnerCode;", MapPartner, ("@ActiveOnly", activeOnly));
             ("@Inv", p.InvoiceRegNo), ("@BankCode", p.BankCode), ("@BranchCode", p.BranchCode),
             ("@AccType", p.BankAccountType), ("@AccNo", p.BankAccountNo), ("@AccKana", p.BankAccountKana),
             ("@Closing", p.ClosingDay), ("@Offset", p.PaymentMonthOffset), ("@PayDay", p.PaymentDay),
+            ("@Group", string.IsNullOrWhiteSpace(p.GroupCompanyCode) ? null : p.GroupCompanyCode),
             ("@Active", p.IsActive),
         };
 
@@ -360,9 +362,10 @@ ORDER BY PartnerCode;", MapPartner, ("@ActiveOnly", activeOnly));
             _db.Execute(@"
 INSERT INTO dbo.m_partner
  (PartnerCode, PartnerName, PartnerKana, InvoiceRegNo, BankCode, BranchCode,
-  BankAccountType, BankAccountNo, BankAccountKana, ClosingDay, PaymentMonthOffset, PaymentDay, IsActive)
+  BankAccountType, BankAccountNo, BankAccountKana, ClosingDay, PaymentMonthOffset, PaymentDay,
+  GroupCompanyCode, IsActive)
 VALUES (@Code, @Name, @Kana, @Inv, @BankCode, @BranchCode,
-        @AccType, @AccNo, @AccKana, @Closing, @Offset, @PayDay, @Active);", ps);
+        @AccType, @AccNo, @AccKana, @Closing, @Offset, @PayDay, @Group, @Active);", ps);
         }
         else
         {
@@ -371,7 +374,8 @@ UPDATE dbo.m_partner
 SET PartnerName = @Name, PartnerKana = @Kana, InvoiceRegNo = @Inv,
     BankCode = @BankCode, BranchCode = @BranchCode, BankAccountType = @AccType,
     BankAccountNo = @AccNo, BankAccountKana = @AccKana, ClosingDay = @Closing,
-    PaymentMonthOffset = @Offset, PaymentDay = @PayDay, IsActive = @Active
+    PaymentMonthOffset = @Offset, PaymentDay = @PayDay,
+    GroupCompanyCode = @Group, IsActive = @Active
 WHERE PartnerCode = @Code;", ps);
         }
         _audit.Log(actor, isNew ? "PARTNER_CREATED" : "PARTNER_UPDATED", "PARTNER", p.PartnerCode, p.PartnerName);

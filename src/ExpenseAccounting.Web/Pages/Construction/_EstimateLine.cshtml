@@ -1,0 +1,33 @@
+@model (string Key, ExpenseAccounting.Web.Pages.Construction.EstimateEditModel.LineInput Line)
+@{
+    var k = Model.Key;
+    var l = Model.Line;
+    string N(string field) => $"Lines[{k}].{field}";
+}
+<tr class="level-@l.Level">
+    <td>
+        <input type="hidden" name="Lines.Index" value="@k" />
+        <select name="@N("Level")" class="lv">
+            @foreach (var (level, name) in ExpenseAccounting.Web.Pages.Construction.EstimateEditModel.Levels)
+            {
+                <option value="@level" selected="@(level == l.Level)">@name</option>
+            }
+        </select>
+    </td>
+    <td><input name="@N("ItemName")" value="@l.ItemName" class="nm" maxlength="200" /></td>
+    <td><input name="@N("Spec")" value="@l.Spec" class="sp" maxlength="200" /></td>
+    <td>
+        <select name="@N("CostType")" class="ty">
+            @foreach (var c in ExpenseAccounting.Web.Pages.Construction.EstimateEditModel.CostTypes)
+            {
+                <option value="@c" selected="@(c == l.CostType)">@Codes.CostTypeName(c)</option>
+            }
+        </select>
+    </td>
+    <td><input name="@N("UnitName")" value="@l.UnitName" class="un" maxlength="20" /></td>
+    <td><input name="@N("Quantity")" value="@l.Quantity" class="qty" style="text-align:right" /></td>
+    <td><input name="@N("UnitPrice")" value="@l.UnitPrice" class="money price" /></td>
+    <td class="num amount">@(string.IsNullOrWhiteSpace(l.ItemName) ? "" : GridModel.Yen(l.Amount))</td>
+    <td><input name="@N("Remarks")" value="@l.Remarks" class="rm" maxlength="200" /></td>
+    <td><button type="button" class="btn small row-remove">行を削除</button></td>
+</tr>

@@ -1,0 +1,73 @@
+@page
+@model ExpenseAccounting.Web.Pages.Reports.StatementModel
+@{
+    ViewData["Title"] = "損益計算書・貸借対照表";
+    var tab = Model.IsBs ? "bs" : "pl";
+}
+@section Head {
+<style>
+    table.grid tr.section td { color: var(--primary-dark); }
+    table.grid tr.subtotal td { background: #f5f8fc; }
+    table.grid tr.total td { color: var(--primary-dark); }
+    table.grid tr.blank td { height: 8px; padding: 0; background: #fff; }
+</style>
+}
+<div class="page-header">
+    <h1>損益計算書・貸借対照表</h1>
+    <p>期首から指定期間末までの累計で作成します。損益振替仕訳は除外し、当期純利益を純資産に加算して表示します。</p>
+</div>
+
+<form method="get" class="filter">
+    <input type="hidden" name="Tab" value="@tab" />
+    <label>会計年度
+        <select name="Year" data-reset-on-change="To">
+            @foreach (var y in Model.Years)
+            {
+                <option value="@y.Year" selected="@(y.Year == Model.Year)">@y.Year</option>
+            }
+        </select>
+    </label>
+    <label>集計期間末
+        <select name="To" class="w-l">
+            @foreach (var p in Model.Periods)
+            {
+                <option value="@p.PeriodNo" selected="@(p.PeriodNo == Model.To)">@p.DisplayName</option>
+            }
+        </select>
+    </label>
+    <label>部門
+        <select name="Dept" class="w-m">
+            <option value="">(全社)</option>
+            @foreach (var d in Model.Departments)
+            {
+                <option value="@d.DeptCode" selected="@(d.DeptCode == Model.Dept)">@d</option>
+            }
+        </select>
+    </label>
+    <button type="submit" class="btn primary">表示</button>
+    <span class="bold" style="color:var(--primary-dark)">@Model.Caption</span>
+</form>
+
+<div class="tabs">
+    <a class="@(Model.IsBs ? "" : "active")" href="@Model.TabUrl("pl")">損益計算書 (P/L)</a>
+    <a class="@(Model.IsBs ? "active" : "")" href="@Model.TabUrl("bs")">貸借対照表 (B/S)</a>
+</div>
+
+<partial name="_Grid" model='Model.IsBs ? Model.Bs : Model.Pl' />
+
+<div class="toolbar">
+    <a class="btn" href="@Model.HandlerUrl("Csv")">CSV出力</a>
+    <partial name="_ReportButtons" model='new ReportButtons(Model.ReportKey, tab)' />
+</div>
+
+@section Scripts {
+<script>
+/* 会計年度を変えたら、集計期間末は新しい年度の既定に戻す (WinForms 版と同じ) */
+document.querySelectorAll('[data-reset-on-change]').forEach(function (el) {
+    el.addEventListener('change', function () {
+        el.dataset.resetOnChange.split(',').forEach(function (n) { var x = el.form.elements[n]; if (x) x.disabled = true; });
+        el.form.submit();
+    });
+});
+</script>
+}

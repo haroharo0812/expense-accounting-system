@@ -1,0 +1,26 @@
+@model ExpenseAccounting.Web.Pages.Construction.JvMemberRow
+@{
+    var k = Model.Key;
+    var m = Model.Member;
+    string N(string field) => $"Members[{k}].{field}";
+}
+<tr>
+    <td>
+        <input type="hidden" name="Members.Index" value="@k" />
+        <input name="@N("MemberName")" value="@m.MemberName" maxlength="200" />
+    </td>
+    <td>
+        <select name="@N("PartnerCode")">
+            <option value=""></option>
+            @foreach (var p in Model.Page.Partners)
+            {
+                <option value="@p.PartnerCode" selected="@(p.PartnerCode == m.PartnerCode)">@p.PartnerCode @p.PartnerName</option>
+            }
+        </select>
+    </td>
+    <td><input name="@N("ShareRate")" value="@m.ShareRate" class="jv-rate" style="text-align:right" /></td>
+    <td style="text-align:center"><input type="checkbox" name="@N("IsSelf")" value="true" @(m.IsSelf ? "checked" : "") style="width:auto" /></td>
+    <td style="text-align:center"><input type="checkbox" name="@N("IsSponsor")" value="true" @(m.IsSponsor ? "checked" : "") style="width:auto" /></td>
+    <td><input name="@N("Remarks")" value="@m.Remarks" maxlength="200" /></td>
+    <td><button type="button" class="btn small row-remove">削除</button></td>
+</tr>

@@ -1,0 +1,58 @@
+@page
+@model ExpenseAccounting.Web.Pages.Hr.WithholdingModel
+@{
+    ViewData["Title"] = "源泉徴収票";
+    var back = Uri.EscapeDataString($"/Hr/Withholding?year={Model.TargetYear}");
+}
+<div class="page-header">
+    <h1>源泉徴収票</h1>
+    <p>その年に確定した給与を集計して作ります。年末調整の控除は含みません (制約事項を参照)。</p>
+</div>
+
+<form method="get" class="filter">
+    <label>対象年
+        <select name="year" data-autosubmit>
+            @for (var y = DateTime.Today.Year - 3; y <= DateTime.Today.Year; y++)
+            {
+                <option value="@y" selected="@(y == Model.TargetYear)">@y</option>
+            }
+        </select>
+    </label>
+</form>
+
+<form method="post" id="actions">
+    <div class="card">
+        <h2>源泉徴収票</h2>
+        <partial name="_Grid" model="Model.Grid" />
+    </div>
+    <div class="toolbar">
+        <button type="submit" class="btn primary" asp-page-handler="Create"
+                data-confirm="@(Model.TargetYear)年に確定した給与を集計して源泉徴収票を作ります。よろしいですか?">集計して作成</button>
+        <a class="btn" data-grid="grid" data-need-select="表示する源泉徴収票を選んでください。"
+           data-nav="/Hr/WithholdingSlip?year=@(Model.TargetYear)&id={id}&returnUrl=@back">表示・印刷</a>
+        <button type="submit" class="btn" asp-page-handler="Fix" id="btn-fix" data-grid="grid" data-need-select="確定する源泉徴収票を選んでください。"
+                data-confirm="{label} の源泉徴収票を確定します。以後、集計し直しの対象から外れます。よろしいですか?">確定</button>
+        <a class="btn" href="@Model.HandlerUrl("Csv")">CSV出力</a>
+        <span class="spacer"></span>
+        <span class="summary">@Model.Summary</span>
+    </div>
+</form>
+<p class="hint">行をダブルクリックすると源泉徴収票を開きます。</p>
+
+@section Scripts {
+<script>
+(function () {
+    var statuses = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.Statuses));
+    /* 確定済みは確認を出す前に止める */
+    window.addEventListener('click', function (e) {
+        if (!e.target.closest || !e.target.closest('#btn-fix')) return;
+        var row = window.kikan.selectedRow('grid');
+        if (row && statuses[row.dataset.key] === '@Codes.SlipFixed') {
+            e.preventDefault();
+            e.stopPropagation();
+            alert('この源泉徴収票は既に確定しています。');
+        }
+    }, true);
+})();
+</script>
+}

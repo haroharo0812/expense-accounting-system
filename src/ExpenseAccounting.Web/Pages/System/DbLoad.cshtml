@@ -1,0 +1,83 @@
+@page
+@model ExpenseAccounting.Web.Pages.SystemPages.DbLoadModel
+@{
+    ViewData["Title"] = "テーブル負荷状況";
+}
+<div class="page-header">
+    <h1>テーブル負荷状況</h1>
+    <p>どの機能がどれだけデータを持ち、どれだけ読み書きされているかを見ます。読み書きの回数はデータベースが開いてからの累計です。</p>
+</div>
+
+<form method="get" class="filter" id="load-filter">
+    <input type="hidden" asp-for="Feature" id="feature-filter" />
+    <label>並び
+        <select asp-for="Sort" class="w-m" data-autosubmit>
+            @for (var i = 0; i < ExpenseAccounting.Web.Pages.SystemPages.DbLoadModel.Sorts.Length; i++)
+            {
+                <option value="@i">@ExpenseAccounting.Web.Pages.SystemPages.DbLoadModel.Sorts[i]</option>
+            }
+        </select>
+    </label>
+    <label>区分
+        <select asp-for="Category" class="w-m" id="category">
+            <option value="">すべて</option>
+            @foreach (var c in Model.Categories)
+            {
+                <option value="@c">@c</option>
+            }
+        </select>
+    </label>
+    <label class="inline"><input asp-for="WithFragment" data-autosubmit /> 索引の断片化も調べる</label>
+    <label class="inline"><input asp-for="ShowTable" data-autosubmit /> テーブル名も出す</label>
+    <button type="submit" class="btn primary">最新にする</button>
+    <button type="submit" class="btn" form="take-form" asp-page-handler="Take">記録を取る</button>
+    <a class="btn" href="@Model.HandlerUrl("Csv")">CSV 出力</a>
+    <span class="spacer"></span>
+    <span class="text-sub" style="font-size:12px;line-height:1.5">@Model.Summary<br />@Model.Since</span>
+</form>
+<form method="post" id="take-form"></form>
+
+@if (Model.Result.StatsNote is { } note)
+{
+    <p class="text-warning" style="font-size:12px">@note</p>
+}
+
+<div class="split" style="grid-template-columns: minmax(0, 1fr) 460px">
+    <div class="card">
+        <h2>機能ごと</h2>
+        <partial name="_Grid" model="Model.Features" />
+    </div>
+    <div class="card">
+        <h2>大きさの上位 (機能)</h2>
+        @Model.Chart.Render()
+    </div>
+</div>
+
+<div class="card">
+    <h2>テーブルごと (上の機能を押すと、その機能だけになります)</h2>
+    <partial name="_Grid" model="Model.Tables" />
+</div>
+
+@section Scripts {
+<script>
+(function () {
+    var form = document.getElementById('load-filter');
+    var feature = document.getElementById('feature-filter');
+
+    /* 区分を変えたら、機能の絞り込みは外す (WinForms 版と同じ) */
+    document.getElementById('category').addEventListener('change', function () {
+        feature.value = '';
+        form.submit();
+    });
+
+    /* 押した行の機能だけにする。同じ行をもう一度押すと元に戻す */
+    var grid = document.getElementById('features');
+    if (grid) grid.addEventListener('click', function (e) {
+        var tr = e.target.closest('tbody tr');
+        if (!tr || !tr.dataset.key) return;
+        feature.value = feature.value === tr.dataset.key ? '' : tr.dataset.key;
+        form.submit();
+    });
+})();
+</script>
+}

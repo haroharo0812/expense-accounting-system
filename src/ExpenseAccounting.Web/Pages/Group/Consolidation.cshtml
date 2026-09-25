@@ -1,0 +1,103 @@
+@page
+@model ExpenseAccounting.Web.Pages.Group.ConsolidationModel
+@{
+    ViewData["Title"] = "連結パッケージ";
+    var cur = Model.Current;
+    var back = Uri.EscapeDataString(Model.CurrentUrl);
+    string TabUrl(string tab) => $"/Group/Consolidation?id={cur?.ConsolidationId}&tab={tab}";
+}
+<div class="page-header">
+    <h1>連結パッケージ</h1>
+    <p>各社の残高を取り込み、内部取引を消去して連結を組みます。取込は会社ごとに分けて並行で流します。</p>
+</div>
+
+<details class="card" @(Model.CreateOpen ? "open" : "")>
+    <summary class="bold" style="cursor:pointer">連結パッケージの新規作成</summary>
+    <form method="post" style="margin-top:10px">
+        <input type="hidden" name="id" value="@cur?.ConsolidationId" />
+        <div class="form-grid">
+            <label asp-for="NewFiscalYear">会計年度</label>
+            <input asp-for="NewFiscalYear" type="number" min="2000" max="2999" class="w-s" />
+            <label asp-for="NewPeriod">対象</label>
+            <select asp-for="NewPeriod" class="w-m">
+                @for (var i = 0; i < ExpenseAccounting.Web.Pages.Group.ConsolidationModel.Periods.Length; i++)
+                {
+                    <option value="@i">@ExpenseAccounting.Web.Pages.Group.ConsolidationModel.Periods[i]</option>
+                }
+            </select>
+            <label asp-for="NewTitle" class="req">件名</label>
+            <input asp-for="NewTitle" class="w-xl" maxlength="200" />
+            <label asp-for="NewBaseDate">連結決算日</label>
+            <input asp-for="NewBaseDate" type="date" class="w-m" />
+        </div>
+        <div class="toolbar">
+            <button type="submit" class="btn primary" asp-page-handler="Create">作成</button>
+        </div>
+    </form>
+</details>
+
+<div class="split" style="grid-template-columns: minmax(0, 5fr) minmax(0, 6fr)">
+    <div class="card">
+        <h2>連結パッケージ</h2>
+        <partial name="_Grid" model="Model.List" />
+    </div>
+
+    <div class="card">
+        <h2>内訳@(cur is null ? "" : $" - {cur.ConsolNo} {cur.Title}")</h2>
+        <div class="tabs">
+            <a class="@(Model.ActiveTab == "companies" ? "active" : "")" href="@TabUrl("companies")">対象会社と取込</a>
+            <a class="@(Model.ActiveTab == "interco" ? "active" : "")" href="@TabUrl("interco")">内部取引の照合</a>
+            <a class="@(Model.ActiveTab == "elims" ? "active" : "")" href="@TabUrl("elims")">消去仕訳</a>
+        </div>
+        @switch (Model.ActiveTab)
+        {
+            case "interco":
+                <partial name="_Grid" model="Model.Interco" />
+                break;
+            case "elims":
+                <partial name="_Grid" model="Model.Elims" />
+                <p class="hint">行をダブルクリックすると消去仕訳を編集します。</p>
+                break;
+            default:
+                <partial name="_Grid" model="Model.Companies" />
+                break;
+        }
+    </div>
+</div>
+
+<form method="post" class="toolbar">
+    <input type="hidden" name="id" value="@cur?.ConsolidationId" />
+    <button type="button" class="btn primary" onclick="var d = document.querySelector('details.card'); d.open = true; d.scrollIntoView(); document.getElementById('NewTitle').focus();">新規作成</button>
+    <button type="submit" class="btn primary" asp-page-handler="Import" disabled="@(cur is null)">各社の残高を取込</button>
+    <button type="submit" class="btn" asp-page-handler="Interco" disabled="@(cur is null)">内部取引を抽出</button>
+    <button type="submit" class="btn" asp-page-handler="Generate" disabled="@(cur is null)"
+            data-confirm="自動で作った消去仕訳を作り直します。&#10;手で入力した消去仕訳はそのまま残ります。">消去仕訳を自動作成</button>
+    @if (cur is not null && !cur.IsEditable)
+    {
+        <button type="button" class="btn" onclick="alert('確定済みの連結は変更できません。')">消去仕訳を追加</button>
+    }
+    else
+    {
+        <a class="btn @(cur is null ? "disabled" : "")" href="/Group/Elimination?consolidationId=@cur?.ConsolidationId&returnUrl=@back">消去仕訳を追加</a>
+    }
+    <button type="submit" class="btn" asp-page-handler="Fix" disabled="@(cur is null)"
+            data-confirm="@cur?.ConsolNo を確定します。確定後は変更できません。">確定</button>
+    <button type="submit" class="btn danger" asp-page-handler="Delete" disabled="@(cur is null)"
+            data-confirm="@cur?.ConsolNo を削除します。取り込んだ残高と消去仕訳もすべて消えます。">削除</button>
+</form>
+<div class="hint" style="min-height:18px">@Model.ProgressText</div>
+<div class="summary text-sub">@Model.Summary</div>
+<p class="hint">一覧の行を選ぶと、その連結パッケージの内訳を右に出します。[各社の残高を取込] と [内部取引を抽出] は、分散処理のジョブとして流します (進み具合は「分散処理モニタ」で見られます)。</p>
+
+@section Scripts {
+<script>
+(function () {
+    /* 一覧で行を選んだら、その連結パッケージの内訳を出す (WinForms 版の SelectionChanged) */
+    var list = document.getElementById('list');
+    if (list) list.addEventListener('grid-select', function (e) {
+        if (e.detail.key === '@cur?.ConsolidationId') return;
+        location.href = '/Group/Consolidation?id=' + encodeURIComponent(e.detail.key) + '&tab=@Model.ActiveTab';
+    });
+})();
+</script>
+}

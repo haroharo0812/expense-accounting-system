@@ -1,4 +1,4 @@
-namespace ExpenseAccounting.Core.Models;
+﻿namespace ExpenseAccounting.Core.Models;
 
 /// <summary>メニュー・画面の単位。利用者ごとに表示/非表示を切り替えられる。</summary>
 public sealed class Feature
@@ -17,6 +17,12 @@ public sealed class Feature
     /// </summary>
     public string? BusinessType { get; set; }
 
+    /// <summary>
+    /// 連結の頂点 (親会社) でだけ出す機能か。
+    /// 連結決算・統合 BI・連結税務がこれにあたる。
+    /// </summary>
+    public bool ParentOnly { get; set; }
+
     public int DisplayOrder { get; set; }
     public bool IsActive { get; set; } = true;
 
@@ -27,14 +33,36 @@ public sealed class Feature
     public bool IsDefaultVisibleFor(string roleCode) =>
         Roles.Contains(roleCode, StringComparer.OrdinalIgnoreCase);
 
+    /// <summary>
+    /// この機能が要求する業態。
+    /// <c>MANUFACTURING+RETAIL</c> のように「+」で連ねたものは、
+    /// そのすべてを使っている会社でだけ出す、という意味になる。
+    /// </summary>
+    public IReadOnlyList<string> RequiredBusinessTypes =>
+        string.IsNullOrWhiteSpace(BusinessType)
+            ? Array.Empty<string>()
+            : BusinessType.Split('+', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
     /// <summary>業態の名前 (共通機能は「共通」)。</summary>
     public string BusinessTypeName =>
-        string.IsNullOrWhiteSpace(BusinessType) ? "共通" : Codes.BusinessTypeName(BusinessType);
+        RequiredBusinessTypes.Count == 0
+            ? "共通"
+            : string.Join(" + ", RequiredBusinessTypes.Select(Codes.BusinessTypeName));
 
-    /// <summary>有効な業態の一覧に照らして、この機能を使えるか。</summary>
+    /// <summary>
+    /// 有効な業態の一覧に照らして、この機能を使えるか。
+    ///
+    /// 製造小売 (SPA) の画面は、作る側と売る側の両方があって初めて意味を持つ。
+    /// 作るだけの会社に店舗の画面を出しても使いようがなく、
+    /// 仕入れて売るだけの会社に生産計画への展開を出しても押せない。
+    /// そのため「+」で連ねたものは、すべて満たすことを求める。
+    /// </summary>
     public bool IsEnabledFor(IReadOnlyCollection<string> enabledBusinessTypes) =>
-        string.IsNullOrWhiteSpace(BusinessType) ||
-        enabledBusinessTypes.Contains(BusinessType, StringComparer.OrdinalIgnoreCase);
+        RequiredBusinessTypes.Count == 0 ||
+        RequiredBusinessTypes.All(t => enabledBusinessTypes.Contains(t, StringComparer.OrdinalIgnoreCase));
+
+    /// <summary>いま開いている会社で、この機能を出してよいか。</summary>
+    public bool IsAllowedForCompany(bool isParentCompany) => !ParentOnly || isParentCompany;
 
     public override string ToString() => $"{CategoryName} / {FeatureName}";
 }

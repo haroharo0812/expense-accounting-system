@@ -1,0 +1,35 @@
+@page
+@model ExpenseAccounting.Web.Pages.Manufacturing.SubcontractReceiveModel
+@{
+    ViewData["Title"] = "外注加工の受入";
+    ViewData["Feature"] = Codes.Features.MfgSubcontract;
+}
+<div class="page-header">
+    <h1>外注加工の受入</h1>
+    <p>受入れた良品と不良の数量を入れます。</p>
+</div>
+
+<form method="post">
+    <input type="hidden" asp-for="Id" />
+    <input type="hidden" asp-for="ReturnUrl" />
+    <div class="card" style="max-width:640px">
+        <p class="bold">@Model.Head</p>
+        <div class="form-grid">
+            <label asp-for="ReceivedDate">受入日</label>
+            <input asp-for="ReceivedDate" type="date" class="w-m" />
+            <label asp-for="GoodQty">良品数</label>
+            <input asp-for="GoodQty" type="number" step="0.01" min="0" max="9999999" class="number w-m" />
+            <label asp-for="DefectQty">不良数</label>
+            <input asp-for="DefectQty" type="number" step="0.01" min="0" max="9999999" class="number w-m" />
+            <label asp-for="Note">メモ</label>
+            <input asp-for="Note" class="w-xl" />
+            <span></span>
+            <span class="hint">@Model.Info</span>
+        </div>
+        <div class="toolbar">
+            <span class="spacer"></span>
+            <button type="submit" class="btn primary" asp-page-handler="Receive">受入</button>
+            <a class="btn" href="@Model.Back">キャンセル</a>
+        </div>
+    </div>
+</form>

@@ -1,0 +1,76 @@
+@page
+@model ExpenseAccounting.Web.Pages.Manufacturing.PlanEditModel
+@using ExpenseAccounting.Web.Pages.Manufacturing
+@{
+    ViewData["Title"] = Model.Heading;
+    ViewData["Feature"] = Codes.Features.MfgPlan;
+}
+<div class="page-header">
+    <h1>@Model.Heading</h1>
+    <p>いつまでに何をいくつ作るかを決めます。品目・完成希望日・計画数量のそろった行だけを保存します。</p>
+</div>
+
+<form method="post">
+    <input type="hidden" asp-for="Id" />
+    <input type="hidden" asp-for="ReturnUrl" />
+
+    <div class="card">
+        <div class="form-grid two">
+            <label asp-for="Title">件名</label>
+            <input asp-for="Title" class="w-full" />
+            <label asp-for="DeptCode">部門</label>
+            <select asp-for="DeptCode" class="w-l">
+                @foreach (var d in Model.Departments)
+                {
+                    <option value="@d.DeptCode">@d.DeptCode @d.DeptName</option>
+                }
+            </select>
+
+            <label>期間</label>
+            <div><input asp-for="PlanFrom" type="date" /> 〜 <input asp-for="PlanTo" type="date" /></div>
+            <label asp-for="BucketIndex">粒度</label>
+            <select asp-for="BucketIndex" class="w-s">
+                @for (var i = 0; i < PlanEditModel.BucketNames.Length; i++)
+                {
+                    <option value="@i">@PlanEditModel.BucketNames[i]</option>
+                }
+            </select>
+        </div>
+    </div>
+
+    <div class="card">
+        <h2>明細</h2>
+        <div class="grid-wrap">
+            <table class="edit">
+                <thead>
+                    <tr>
+                        <th style="width:300px">品目</th>
+                        <th style="width:150px">完成希望日</th>
+                        <th style="width:110px">計画数量</th>
+                        <th style="width:120px">需要区分</th>
+                        <th>備考</th>
+                        <th style="width:90px"></th>
+                    </tr>
+                </thead>
+                <tbody id="lines">
+                    @for (var i = 0; i < Model.Lines.Count; i++)
+                    {
+                        @await Html.PartialAsync("_PlanLine", (Key: "k" + i, Line: Model.Lines[i], Products: Model.Products))
+                    }
+                </tbody>
+            </table>
+        </div>
+        <template id="line-template">
+            @await Html.PartialAsync("_PlanLine", (Key: "__i__", Line: new PlanEditModel.LineInput { Demand = "見込" }, Products: Model.Products))
+        </template>
+        <div class="toolbar">
+            <button type="button" class="btn" data-add-row="line-template" data-target="lines">行を追加</button>
+        </div>
+    </div>
+
+    <div class="toolbar">
+        <span class="spacer"></span>
+        <button type="submit" class="btn primary" asp-page-handler="Save">保存</button>
+        <a class="btn" href="@Model.Back">キャンセル</a>
+    </div>
+</form>

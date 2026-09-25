@@ -1,0 +1,229 @@
+@page
+@model ExpenseAccounting.Web.Pages.Procurement.OrderEditModel
+@using ExpenseAccounting.Web.Pages.Procurement
+@{
+    ViewData["Title"] = Model.PageTitle;
+    ViewData["Feature"] = Codes.Features.ProcOrder;
+    var requests = Model.Requests.ToList();
+    if (Model.RequestId is > 0 && requests.All(r => r.RequestId != Model.RequestId))
+    {
+        /* 検索範囲 (前後 1 年) から外れた申請に紐づいている場合も、紐づけを表示して失わないようにする */
+        if (Model.Session.General.Get(Model.RequestId.Value) is { } cur) requests.Insert(0, cur);
+    }
+    var note = OrderEditModel.PartnerNote(Model.Partners.FirstOrDefault(p => p.PartnerCode == Model.PartnerCode));
+}
+<div class="page-header">
+    <h1>@Model.PageTitle</h1>
+    <p>発注の入力。明細ごとに検収時の計上科目を指定します。</p>
+</div>
+
+<form method="post" enctype="multipart/form-data" id="order-form">
+    <input type="hidden" asp-for="Id" />
+    <input type="hidden" asp-for="ReturnUrl" />
+    <input type="hidden" asp-for="FromQuotation" />
+    <input type="hidden" asp-for="QuotationId" />
+    <input type="hidden" asp-for="QuotationNo" />
+    <input type="hidden" asp-for="RowVer" />
+
+    <div class="card">
+        <h2>発注の内容</h2>
+        <div class="form-grid two">
+            <label class="req">発注先</label>
+            <select asp-for="PartnerCode" id="partner" class="w-l">
+                <option value=""></option>
+                @foreach (var p in Model.Partners)
+                {
+                    var n = OrderEditModel.PartnerNote(p);
+                    <option value="@p.PartnerCode" data-note="@n.Text" data-warn="@(n.Warn ? "1" : "")">@p.ToString()</option>
+                }
+            </select>
+            <label class="req">負担部門</label>
+            <select asp-for="DeptCode" class="w-m">
+                @foreach (var d in Model.Departments)
+                {
+                    <option value="@d.DeptCode">@d.ToString()</option>
+                }
+            </select>
+
+            <label class="req">発注日</label>
+            <input asp-for="OrderDate" type="date" class="w-m" />
+            <span><label class="field-inline"><input type="checkbox" asp-for="HasDelivery" id="has-delivery" /> 納期</label></span>
+            <input asp-for="DeliveryDate" type="date" id="delivery-date" class="w-m" />
+
+            <label class="req">件名</label>
+            <input asp-for="Title" class="w-full" maxlength="200" />
+            <label>納入場所</label>
+            <input asp-for="DeliveryPlace" class="w-l" maxlength="200" />
+
+            <label>根拠の申請</label>
+            <select asp-for="RequestId" class="w-full">
+                <option value="">(紐づけない)</option>
+                @foreach (var r in requests)
+                {
+                    <option value="@r.RequestId">@r.ToString()</option>
+                }
+            </select>
+            <label>支払条件</label>
+            <div>
+                <input asp-for="PaymentTerms" class="w-l" maxlength="100" />
+                @if (!string.IsNullOrEmpty(Model.QuotationNo))
+                {
+                    <span class="text-accent" style="margin-left:12px">見積 @Model.QuotationNo より</span>
+                }
+            </div>
+
+            <label>備考</label>
+            <input asp-for="Remarks" class="w-full" style="grid-column: 2 / -1" maxlength="500" />
+        </div>
+        <div class="hint @(note.Warn ? "text-warning" : "text-sub")" id="partner-note" style="margin:6px 0 0 142px">@note.Text</div>
+    </div>
+
+    <div class="card">
+        <h2>明細 (単価・金額は税込。計上科目は検収時の借方科目)</h2>
+        <div class="grid-wrap">
+            <table class="edit" id="lines">
+                <thead>
+                    <tr>
+                        <th style="width:190px">品名 *</th>
+                        <th style="width:150px">仕様・型番</th>
+                        <th style="width:72px">数量</th>
+                        <th style="width:52px">単位</th>
+                        <th style="width:104px">単価 (税込)</th>
+                        <th style="width:104px">金額 (税込)</th>
+                        <th style="width:180px">計上科目 *</th>
+                        <th style="width:126px">税区分</th>
+                        <th>摘要</th>
+                        <th style="width:70px"></th>
+                    </tr>
+                </thead>
+                <tbody id="line-body">
+                    @for (var i = 0; i < Model.Lines.Count; i++)
+                    {
+                        @await Html.PartialAsync("_OrderLine", new OrderLineRow(Model, "k" + i, Model.Lines[i]))
+                    }
+                </tbody>
+            </table>
+        </div>
+        <template id="line-template">
+            @await Html.PartialAsync("_OrderLine", new OrderLineRow(Model, "__i__", Model.NewLine()))
+        </template>
+        <div class="toolbar">
+            <button type="button" class="btn" id="add-line" data-add-row="line-template" data-target="line-body">行追加 (F2)</button>
+            <button type="button" class="btn" id="apply-account">科目を全行に反映</button>
+            <button type="submit" class="btn" asp-page-handler="Recalc">再計算</button>
+            <span class="bold text-primary" style="margin-left:24px">@Model.TotalsText</span>
+        </div>
+        <p class="hint">「科目を全行に反映」は、最後に操作した行の計上科目をすべての行に設定します。</p>
+    </div>
+
+    @if (Model.Id == 0)
+    {
+        <div class="card">
+            <h2>証憑 (注文書・仕様書など)</h2>
+            <p class="hint">選んだファイルは、発注を保存すると証憑保管フォルダへ取り込まれて登録されます。</p>
+            <input type="file" name="EvidenceFiles" multiple accept=".pdf,.jpg,.jpeg,.png,.tif,.tiff,.xlsx,.docx" />
+        </div>
+    }
+
+    @if (Model.PendingWarnings is { Count: > 0 } warns)
+    {
+        <div class="flash warn pre">@string.Join("\n", warns.Select(w => $"[{w.Target}] {w.Message}"))
+
+この内容で保存しますか?</div>
+    }
+
+    <div class="toolbar">
+        <span class="spacer"></span>
+        @if (Model.PendingWarnings is { Count: > 0 })
+        {
+            <input type="hidden" name="WarningsConfirmed" value="true" />
+            <button type="submit" class="btn primary" asp-page-handler="Save">警告を確認して保存する</button>
+        }
+        else
+        {
+            <button type="submit" class="btn primary" asp-page-handler="Save">保存</button>
+        }
+        <a class="btn" href="@Model.Back">閉じる</a>
+    </div>
+</form>
+
+@if (Model.Id > 0)
+{
+    <div class="card">
+        <h2>証憑 (注文書・仕様書など)</h2>
+        <partial name="_Evidence" model='new EvidenceBox(EvidenceSource.PurchaseOrder, Model.Id, false, Model.CurrentUrl)' />
+    </div>
+}
+
+@section Scripts {
+<script>
+(function () {
+    var body = document.getElementById('line-body');
+
+    /* 納期 : チェックしたときだけ入力できる */
+    var hasDelivery = document.getElementById('has-delivery'), deliveryDate = document.getElementById('delivery-date');
+    function updateDelivery() { deliveryDate.disabled = !hasDelivery.checked; }
+    hasDelivery.addEventListener('change', updateDelivery);
+    updateDelivery();
+    document.getElementById('order-form').addEventListener('submit', function () { deliveryDate.disabled = false; });
+
+    /* 発注先 : 支払条件とインボイス登録の注意 */
+    var partner = document.getElementById('partner');
+    partner.addEventListener('change', function () {
+        var opt = partner.selectedOptions[0];
+        var note = document.getElementById('partner-note');
+        note.textContent = opt ? (opt.dataset.note || '') : '';
+        note.className = 'hint ' + (opt && opt.dataset.warn ? 'text-warning' : 'text-sub');
+    });
+
+    function lineAmount(tr) {
+        var qty = kikan.num(tr.querySelector('.qty').value);
+        var price = kikan.num(tr.querySelector('.price').value);
+        if (qty <= 0) qty = 1;
+        tr.querySelector('.amount').textContent = Math.round(qty * price).toLocaleString('ja-JP');
+    }
+    body.addEventListener('input', function (e) {
+        var tr = e.target.closest('tr');
+        if (tr && e.target.matches('.qty, .price')) lineAmount(tr);
+    });
+
+    /* 最後に操作した行 (「科目を全行に反映」の反映元) */
+    var current = null;
+    body.addEventListener('focusin', function (e) { current = e.target.closest('tr'); });
+
+    /* 行を足したら、計上科目は直前の行の科目を引き継ぐ (WinForms 版 AddLine と同じ) */
+    body.addEventListener('row-added', function (e) {
+        var rows = body.querySelectorAll('tr');
+        if (rows.length >= 2) {
+            var prev = rows[rows.length - 2].querySelector('.account');
+            var added = rows[rows.length - 1].querySelector('.account');
+            if (prev && added && prev.value) added.value = prev.value;
+        }
+    });
+
+    document.getElementById('apply-account').addEventListener('click', function () {
+        var sel = current && body.contains(current) ? current.querySelector('.account') : null;
+        if (!sel || !sel.value) { alert('反映元にする行の計上科目を選択してください。'); return; }
+        body.querySelectorAll('.account').forEach(function (s) { s.value = sel.value; });
+    });
+
+    body.addEventListener('click', function (e) {
+        var b = e.target.closest('.line-delete');
+        if (!b) return;
+        e.preventDefault();
+        var tr = b.closest('tr');
+        if (body.querySelectorAll('tr').length <= 1) {
+            tr.querySelector('input[name$=".ItemName"]').value = '';
+            tr.querySelector('.price').value = '0';
+            lineAmount(tr);
+        } else {
+            tr.remove();
+        }
+    });
+
+    document.addEventListener('keydown', function (e) {
+        if (e.key === 'F2') { e.preventDefault(); document.getElementById('add-line').click(); }
+    });
+})();
+</script>
+}

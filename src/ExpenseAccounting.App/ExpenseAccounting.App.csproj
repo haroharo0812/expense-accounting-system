@@ -4,6 +4,12 @@
     <ProjectReference Include="..\ExpenseAccounting.Core\ExpenseAccounting.Core.csproj" />
   </ItemGroup>
 
+  <!-- 帳票の出力 (Excel・印刷) は、ほとんどの一覧画面から呼ぶ。
+       画面ごとに using を書くと増える一方なので、まとめてここで通す。 -->
+  <ItemGroup>
+    <Using Include="ExpenseAccounting.App.Printing" />
+  </ItemGroup>
+
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <TargetFramework>net10.0-windows</TargetFramework>

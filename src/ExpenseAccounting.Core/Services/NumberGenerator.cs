@@ -1,4 +1,4 @@
-using Microsoft.Data.SqlClient;
+﻿using Microsoft.Data.SqlClient;
 using ExpenseAccounting.Core.Data;
 
 namespace ExpenseAccounting.Core.Services;
@@ -24,6 +24,15 @@ OUTPUT INSERTED.LastNumber;";
         var v = Database.Scalar(con, tx, MergeSql, ("@Key", key));
         return Convert.ToInt32(v);
     }
+
+    /// <summary>
+    /// 接頭辞と桁数を指定して採る。
+    /// 決まった名前を用意するほどでもないものに使う。
+    ///   NextByPrefix(con, tx, "NTR", date, 4) → NTR-202609-0001
+    /// </summary>
+    public static string NextByPrefix(SqlConnection con, SqlTransaction tx,
+                                      string prefix, DateTime date, int digits = 4)
+        => Format(prefix, date, digits, Next(con, tx, $"{prefix}-{date:yyyyMM}"));
 
     /// <summary>経費申請番号 : EXP-202609-0001</summary>
     public static string NextExpenseNo(SqlConnection con, SqlTransaction tx, DateTime date)
@@ -72,6 +81,30 @@ OUTPUT INSERTED.LastNumber;";
     /// <summary>支払番号 : PMT-202609-0001</summary>
     public static string NextPaymentNo(SqlConnection con, SqlTransaction tx, DateTime date)
         => Format("PMT", date, 4, Next(con, tx, $"PMT-{date:yyyyMM}"));
+
+    /// <summary>連結番号 : CNS-202609-0001</summary>
+    public static string NextConsolidationNo(SqlConnection con, SqlTransaction tx, DateTime date)
+        => Format("CNS", date, 4, Next(con, tx, $"CNS-{date:yyyyMM}"));
+
+    /// <summary>経営事項審査 : KSN-202609-0001</summary>
+    public static string NextKeishinNo(SqlConnection con, SqlTransaction tx, DateTime date)
+        => Format("KSN", date, 4, Next(con, tx, $"KSN-{date:yyyyMM}"));
+
+    /// <summary>積算番号 : EST-202609-0001</summary>
+    public static string NextEstimateNo(SqlConnection con, SqlTransaction tx, DateTime date)
+        => Format("EST", date, 4, Next(con, tx, $"EST-{date:yyyyMM}"));
+
+    /// <summary>生産計画番号 : MPS-202609-0001</summary>
+    public static string NextProductionPlanNo(SqlConnection con, SqlTransaction tx, DateTime date)
+        => Format("MPS", date, 4, Next(con, tx, $"MPS-{date:yyyyMM}"));
+
+    /// <summary>所要量計算番号 : MRP-202609-0001</summary>
+    public static string NextMrpRunNo(SqlConnection con, SqlTransaction tx, DateTime date)
+        => Format("MRP", date, 4, Next(con, tx, $"MRP-{date:yyyyMM}"));
+
+    /// <summary>外注加工番号 : SBC-202609-0001</summary>
+    public static string NextSubcontractNo(SqlConnection con, SqlTransaction tx, DateTime date)
+        => Format("SBC", date, 4, Next(con, tx, $"SBC-{date:yyyyMM}"));
 
     private static string Format(string prefix, DateTime date, int digits, int seq)
         => $"{prefix}-{date:yyyyMM}-{seq.ToString().PadLeft(digits, '0')}";

@@ -1,0 +1,69 @@
+@page
+@model ExpenseAccounting.Web.Pages.Approval.IndexModel
+@{
+    ViewData["Title"] = "承認待ち";
+}
+<div class="page-header">
+    <h1>承認待ち</h1>
+    <p>自分が承認すべき申請の一覧です。行をダブルクリックすると内容を確認できます。</p>
+</div>
+
+<div class="tabs">
+    <a class="@(Model.IsExpenseTab ? "active" : "")" href="?tab=expense">@Model.ExpenseTabText</a>
+    <a class="@(Model.IsExpenseTab ? "" : "active")" href="?tab=general">@Model.GeneralTabText</a>
+</div>
+
+<div class="card">
+    <partial name="_CheckGrid" model="Model.Grid" />
+</div>
+
+<form method="post" asp-page-handler="Bulk" id="bulk-form" class="toolbar">
+    <input type="hidden" name="tab" value="@(Model.IsExpenseTab ? "expense" : "general")" />
+    <a class="btn primary" data-grid="grid" data-need-select="対象の申請を選択してください。" data-nav="@Model.DetailUrlTemplate">内容を確認して承認</a>
+    <button type="button" class="btn" id="bulk-btn">まとめて承認</button>
+    <a class="btn" href="@Model.CurrentUrl">再読込</a>
+    <span class="spacer"></span>
+    <span class="summary">@Model.Summary</span>
+</form>
+<p class="hint">左端のチェックを付けた申請を [まとめて承認] で一度に承認できます。</p>
+
+@section Scripts {
+<script>
+(function () {
+    var form = document.getElementById('bulk-form');
+    var all = document.getElementById('grid-all');
+    if (all) all.addEventListener('change', function () {
+        document.querySelectorAll('.bulk-check').forEach(function (c) { c.checked = all.checked; });
+    });
+
+    /* まとめて承認 : 選んだ申請の一覧と合計を見せてから、コメント (任意) を入れて承認する */
+    document.getElementById('bulk-btn').addEventListener('click', function () {
+        var checked = Array.prototype.slice.call(document.querySelectorAll('.bulk-check:checked'));
+        if (checked.length === 0) {
+            alert('承認する申請を選択してください。(左端のチェックで複数選択できます)');
+            return;
+        }
+        var total = 0;
+        var lines = [];
+        checked.forEach(function (c) {
+            var tr = c.closest('tr');
+            var amount = tr.querySelector('td[data-sort]:nth-of-type(8)');
+            total += amount ? Number(amount.dataset.sort) || 0 : 0;
+            lines.push(tr.dataset.label || '');
+        });
+        var list = lines.slice(0, 10).join('\n');
+        if (lines.length > 10) list += '\n… 他 ' + (lines.length - 10) + ' 件';
+        window.kikan.askText({
+            title: 'まとめて承認',
+            message: '次の ' + checked.length + ' 件 (合計 ' + window.kikan.yen(total) + ' 円) を承認します。\n\n' + list,
+            required: false
+        }, function (text) {
+            var input = form.querySelector('input[name=comment]');
+            if (!input) { input = document.createElement('input'); input.type = 'hidden'; input.name = 'comment'; form.appendChild(input); }
+            input.value = text;
+            form.submit();
+        });
+    });
+})();
+</script>
+}

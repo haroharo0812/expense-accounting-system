@@ -1,0 +1,175 @@
+@page
+@model ExpenseAccounting.Web.Pages.Bi.DashboardLayoutModel
+@{
+    ViewData["Title"] = "BI 画面の表示設定";
+    ViewData["Feature"] = Codes.Features.BiDashboard;
+    var ret = Uri.EscapeDataString(Model.ReturnUrl ?? "");
+}
+@section Head {
+<style>
+    table.edit td.metric { white-space: nowrap; }
+    table.edit input.off, table.edit select:disabled { background: var(--surface); }
+    table.edit td.center { text-align: center; }
+</style>
+}
+<div class="page-header">
+    <h1>BI 画面の表示設定</h1>
+    <p>経営ダッシュボードに、どのカードを、どの形で、どの順に何枚並べるかを決めます。保存するまでデータベースには触りません。</p>
+</div>
+
+<form method="get" class="filter">
+    <input type="hidden" name="returnUrl" value="@Model.ReturnUrl" />
+    <label>設定
+        <select name="Selected" data-autosubmit class="w-xl">
+            <option value="0" selected="@(Model.Selected == 0)">(新規に作る)</option>
+            @foreach (var l in Model.SavedLayouts)
+            {
+                <option value="@l.LayoutId" selected="@(l.LayoutId == Model.Selected)">@ExpenseAccounting.Web.Pages.Bi.DashboardLayoutModel.SavedText(l)</option>
+            }
+        </select>
+    </label>
+</form>
+
+<form method="post" id="layout-form">
+    <input type="hidden" name="LayoutId" value="@Model.LayoutId" />
+    <input type="hidden" name="OrigOwner" value="@Model.OrigOwner" />
+
+    <div class="filter">
+        <button type="submit" class="btn" asp-page-handler="Reset" data-confirm="画面の内容を既定の並びに戻します。よろしいですか?">既定に戻す</button>
+        <label>横に並べる枚数 <input type="number" name="ColumnCount" id="col-count" value="@Model.ColumnCount" min="1" max="3" class="number w-xs" /></label>
+        <label>カードの高さ <input type="number" name="CardHeight" value="@Model.CardHeight" min="140" max="800" step="10" class="number w-xs" /></label>
+        <label><input type="checkbox" name="ShowKpi" value="true" checked="@Model.ShowKpi" /> 上に売上高と営業利益を出す</label>
+    </div>
+
+    <div class="card">
+        <h2>出すカード</h2>
+        <div class="grid-wrap">
+            <table class="edit" id="cards">
+                <thead>
+                    <tr>
+                        <th style="width:44px">出す</th>
+                        <th style="width:170px">指標</th>
+                        <th style="width:160px">見出し</th>
+                        <th style="width:110px">表示形式</th>
+                        <th style="width:100px">並び</th>
+                        <th style="width:60px">上位</th>
+                        <th style="width:60px">列数</th>
+                        <th style="width:48px">凡例</th>
+                        <th style="width:48px">数字</th>
+                        <th style="width:90px"></th>
+                    </tr>
+                </thead>
+                <tbody id="card-body">
+                    @for (var i = 0; i < Model.Cards.Count; i++)
+                    {
+                        var c = Model.Cards[i];
+                        var m = BiMetricCatalog.Find(c.MetricKey);
+                        var kinds = m?.AllowedKinds ?? ChartKinds.All;
+                        var kind = kinds.Contains(c.Kind) ? c.Kind : m?.DefaultKind ?? ChartKinds.Bar;
+                        var n = $"Cards[k{i}]";
+                        <tr>
+                            <td class="center">
+                                <input type="hidden" name="Cards.Index" value="k@(i)" />
+                                <input type="hidden" name="@(n).MetricKey" value="@c.MetricKey" />
+                                <input type="checkbox" name="@(n).Visible" value="true" checked="@c.Visible" class="visible" />
+                            </td>
+                            <td class="metric" title="@m?.Description">@(m?.Name ?? c.MetricKey)</td>
+                            <td><input name="@(n).Title" value="@c.Title" placeholder="@(m?.Name)" /></td>
+                            <td>
+                                @* その指標で出せない形は選ばせない *@
+                                <select name="@(n).Kind">
+                                    @foreach (var k in kinds)
+                                    {
+                                        <option value="@k" selected="@(k == kind)">@ChartKinds.Name(k)</option>
+                                    }
+                                </select>
+                            </td>
+                            <td>
+                                @if (m?.SupportsSort == true)
+                                {
+                                    <select name="@(n).Sort">
+                                        @foreach (var s in SortModes.All)
+                                        {
+                                            <option value="@s" selected="@(s == c.Sort)">@SortModes.Name(s)</option>
+                                        }
+                                    </select>
+                                }
+                                else
+                                {
+                                    @* その指標で効かない設定は、触れないようにして誤解を減らす *@
+                                    <input type="hidden" name="@(n).Sort" value="@c.Sort" />
+                                    <select disabled><option>@SortModes.Name(c.Sort ?? SortModes.None)</option></select>
+                                }
+                            </td>
+                            <td>
+                                @if (m?.SupportsTopN == true)
+                                {
+                                    <input name="@(n).TopN" value="@c.TopN" class="number" />
+                                }
+                                else
+                                {
+                                    <input name="@(n).TopN" value="@c.TopN" class="number off" readonly tabindex="-1" />
+                                }
+                            </td>
+                            <td><input name="@(n).Span" value="@c.Span" class="number" /></td>
+                            <td class="center"><input type="checkbox" name="@(n).Legend" value="true" checked="@c.Legend" /></td>
+                            <td class="center"><input type="checkbox" name="@(n).Value" value="true" checked="@c.Value" /></td>
+                            <td class="nowrap">
+                                <button type="button" class="btn small" data-move="-1" title="上へ">↑ 上へ</button>
+                                <button type="button" class="btn small" data-move="1" title="下へ">↓ 下へ</button>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        <p class="hint" id="note"></p>
+    </div>
+
+    <div class="toolbar">
+        <span class="text-sub">保存先</span>
+        <label><input type="radio" name="Scope" value="mine" checked="@(Model.Scope != "all")" /> 自分だけ</label>
+        <label><input type="radio" name="Scope" value="all" checked="@(Model.Scope == "all")" /> 全社</label>
+        <span class="text-sub" style="margin-left:12px">名前</span>
+        <input name="LayoutName" value="@Model.LayoutName" class="w-m" />
+        <label><input type="checkbox" name="IsDefault" value="true" checked="@Model.IsDefault" /> この設定を既定にする</label>
+        <button type="submit" class="btn primary" asp-page-handler="Save">保存して反映</button>
+        @if (Model.LayoutId == 0)
+        {
+            <button type="submit" class="btn" asp-page-handler="Delete">削除</button>
+        }
+        else
+        {
+            <button type="submit" class="btn" asp-page-handler="Delete" data-confirm="@Model.LayoutName を削除します。よろしいですか?">削除</button>
+        }
+        <span class="spacer"></span>
+        <a class="btn" href="@Model.Back">閉じる</a>
+    </div>
+</form>
+
+@section Scripts {
+<script>
+(function () {
+    var body = document.getElementById('card-body');
+    var cols = document.getElementById('col-count');
+
+    /* 出すカードの枚数と、横に並べる枚数 (WinForms 版 UpdateNote) */
+    function note() {
+        var count = body.querySelectorAll('input.visible:checked').length;
+        document.getElementById('note').textContent = '出すカード ' + count + ' 枚　横に ' + (cols.value || 1) + ' 枚ずつ並べます。';
+    }
+
+    /* 行の入れ替え (WinForms 版 MoveRow)。送る順がそのまま表示順になる */
+    body.addEventListener('click', function (e) {
+        var b = e.target.closest('button[data-move]');
+        if (!b) return;
+        var tr = b.closest('tr');
+        if (b.dataset.move === '-1' && tr.previousElementSibling) body.insertBefore(tr, tr.previousElementSibling);
+        if (b.dataset.move === '1' && tr.nextElementSibling) body.insertBefore(tr.nextElementSibling, tr);
+    });
+    body.addEventListener('change', note);
+    cols.addEventListener('input', note);
+    note();
+})();
+</script>
+}

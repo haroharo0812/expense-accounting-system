@@ -1,0 +1,62 @@
+@page
+@model ExpenseAccounting.Web.Pages.Construction.ProgressEditModel
+@{
+    var p = Model.Project;
+    ViewData["Title"] = p is null ? "出来高査定" : $"出来高査定 - {p.ProjectCode} {p.ProjectName}";
+    ViewData["Feature"] = Codes.Features.ConstProgress;
+    var info = Model.Info;
+}
+<div class="page-header">
+    <h1>出来高査定@(p is null ? "" : $" - {p.ProjectCode} {p.ProjectName}")</h1>
+</div>
+
+<form method="post" class="card" style="max-width:720px">
+    <input type="hidden" asp-for="Id" />
+    <input type="hidden" asp-for="ProjectId" />
+    <input type="hidden" asp-for="Period" />
+    <input type="hidden" asp-for="ReturnUrl" />
+
+    <h2>@Model.Progress.PeriodText の出来高</h2>
+    <div class="form-grid">
+        <label asp-for="AssessmentDate">査定日</label>
+        <input asp-for="AssessmentDate" type="date" class="w-m" />
+
+        <label asp-for="ProgressRate">出来高率</label>
+        <div><input asp-for="ProgressRate" id="rate" class="w-s" style="text-align:right" /> %  (累計)</div>
+
+        <label asp-for="AssessedAmount">累計出来高</label>
+        <div><input asp-for="AssessedAmount" id="amount" class="money w-m" /> 円 (税抜)</div>
+
+        <label></label>
+        <div id="info" class="pre @(info.Bad ? "text-danger" : "text-sub")">@info.Text</div>
+
+        <label asp-for="Remarks">備考</label>
+        <input asp-for="Remarks" class="w-xl" maxlength="500" />
+    </div>
+    <div class="toolbar">
+        <span class="spacer"></span>
+        <button type="submit" class="btn primary">保存</button>
+        <a class="btn" href="@Model.Back">キャンセル</a>
+    </div>
+</form>
+
+@section Scripts {
+<script>
+(function () {
+    var prev = @Model.Progress.PreviousAmount.ToString(System.Globalization.CultureInfo.InvariantCulture);
+    var contract = @((p?.ContractAmount ?? 0m).ToString(System.Globalization.CultureInfo.InvariantCulture));
+    var rate = document.getElementById('rate'), amount = document.getElementById('amount'), info = document.getElementById('info');
+    /* WinForms 版 UpdateInfo と同じ */
+    function update() {
+        var a = kikan.num(amount.value), r = kikan.num(rate.value);
+        var monthly = a - prev;
+        var suggested = Math.round(contract * r / 100);
+        info.textContent = '前回までの累計 ' + prev.toLocaleString('ja-JP') + ' 円 → 当月 ' + monthly.toLocaleString('ja-JP') + ' 円\n' +
+            '請負金額 × ' + (Math.round(r * 100) / 100) + '% = ' + suggested.toLocaleString('ja-JP') + ' 円 (税込ベースの目安)';
+        info.className = 'pre ' + (monthly < 0 ? 'text-danger' : 'text-sub');
+    }
+    rate.addEventListener('input', update);
+    amount.addEventListener('input', update);
+})();
+</script>
+}

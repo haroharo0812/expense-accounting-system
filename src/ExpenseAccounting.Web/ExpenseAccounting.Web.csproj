@@ -1,0 +1,43 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <!-- ワークフロー型基幹システム の ASP.NET Core 版。
+       業務ロジック (ExpenseAccounting.Core) は WinForms 版とまったく同じものを参照し、
+       画面だけを Razor Pages で作り直している。データベースも共有する。 -->
+
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>ExpenseAccounting.Web</RootNamespace>
+    <AssemblyTitle>ワークフロー型基幹システム (Web版)</AssemblyTitle>
+    <Product>ワークフロー型基幹システム</Product>
+    <Company>サンプル空調設備株式会社</Company>
+    <Version>1.0.0</Version>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\ExpenseAccounting.Core\ExpenseAccounting.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Authentication.OpenIdConnect" Version="10.0.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="ExpenseAccounting.Core.Models" />
+    <Using Include="ExpenseAccounting.Core.Services" />
+    <Using Include="ExpenseAccounting.Web.Infrastructure" />
+  </ItemGroup>
+
+  <!-- グループ会社の [データベースを作成] (CompanyProvisioner) が使う SQL。
+       実行ファイルの隣の db フォルダから探すので、発行物に含める。 -->
+  <ItemGroup>
+    <None Include="..\..\db\*.sql" Link="db\%(Filename)%(Extension)"
+          CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="ExpenseAccounting.Web.Tests" />
+  </ItemGroup>
+
+</Project>

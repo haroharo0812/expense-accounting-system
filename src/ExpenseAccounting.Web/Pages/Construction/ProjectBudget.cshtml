@@ -1,0 +1,161 @@
+@page
+@model ExpenseAccounting.Web.Pages.Construction.ProjectBudgetModel
+@{
+    var p = Model.Project;
+    ViewData["Title"] = p is null ? "実行予算" : $"実行予算 - {p.ProjectCode} {p.ProjectName}";
+    ViewData["Feature"] = Codes.Features.ConstProject;
+    var b = Model.Budget;
+    var ro = !Model.Editable;
+    var profit = Model.ProfitText;
+}
+<div class="page-header">
+    <h1>実行予算@(p is null ? "" : $" - {p.ProjectCode} {p.ProjectName}")</h1>
+    <p>着工前に原価区分ごとの予算を組みます。変更するときは新しい版を作り、確定すると有効な版になります。</p>
+</div>
+
+<form method="get" class="filter">
+    <input type="hidden" asp-for="ProjectId" />
+    <input type="hidden" asp-for="ReturnUrl" />
+    <label>版
+        <select name="BudgetId" class="w-l" data-autosubmit>
+            @if (Model.BudgetId is null)
+            {
+                <option value="" selected>第@(b.Version)版 (新しい版・未保存)</option>
+            }
+            @foreach (var v in Model.All)
+            {
+                <option value="@v.BudgetId" selected="@(v.BudgetId == Model.BudgetId)">@ExpenseAccounting.Web.Pages.Construction.ProjectBudgetModel.VersionText(v)</option>
+            }
+        </select>
+    </label>
+    <label>状態 <span class="bold @Model.StatusCss">@Model.StatusText</span></label>
+</form>
+
+<form method="post" id="budget-form">
+    <input type="hidden" asp-for="ProjectId" />
+    <input type="hidden" name="BudgetId" value="@Model.BudgetId" />
+    <input type="hidden" asp-for="ReturnUrl" />
+    <input type="hidden" asp-for="Version" />
+    <input type="hidden" asp-for="RowVer" />
+
+    <div class="card">
+        <div class="form-grid two">
+            <label asp-for="BudgetTitle">件名</label>
+            <input asp-for="BudgetTitle" class="w-l" maxlength="200" readonly="@ro" />
+            <label asp-for="BudgetDate">予算日</label>
+            <input asp-for="BudgetDate" type="date" class="w-m" disabled="@ro" />
+            <label asp-for="Remarks">備考</label>
+            <input asp-for="Remarks" class="w-full" style="grid-column: 2 / -1" maxlength="500" readonly="@ro" />
+        </div>
+    </div>
+
+    <div class="card">
+        <h2>予算明細</h2>
+        <fieldset style="border:0;padding:0;margin:0" disabled="@ro">
+            <div class="grid-wrap">
+                <table class="edit" id="budget-lines">
+                    <thead>
+                        <tr>
+                            <th style="width:110px">原価区分</th>
+                            <th style="width:260px">名称</th>
+                            <th style="width:200px">規格・仕様</th>
+                            <th style="width:80px">数量</th>
+                            <th style="width:64px">単位</th>
+                            <th style="width:120px">単価</th>
+                            <th style="width:130px">金額</th>
+                            <th>備考</th>
+                            <th style="width:60px"></th>
+                        </tr>
+                    </thead>
+                    <tbody id="budget-rows">
+                        @for (var i = 0; i < Model.Lines.Count; i++)
+                        {
+                            @await Html.PartialAsync("_BudgetLine", ("k" + i, Model.Lines[i]))
+                        }
+                    </tbody>
+                </table>
+            </div>
+            <template id="budget-template">
+                @await Html.PartialAsync("_BudgetLine", ("__i__", new ExpenseAccounting.Web.Pages.Construction.ProjectBudgetModel.LineInput { CostCategory = Codes.CostMaterial, Quantity = "1" }))
+            </template>
+            @if (!ro)
+            {
+                <div class="toolbar">
+                    <button type="button" class="btn" data-add-row="budget-template" data-target="budget-rows">行を追加</button>
+                </div>
+            }
+        </fieldset>
+    </div>
+
+    @if (Model.PendingWarnings is { Count: > 0 } warns)
+    {
+        <div class="flash warn pre">@string.Join("\n", warns.Select(w => $"[{w.Target}] {w.Message}"))
+
+このまま保存しますか?</div>
+        <input type="hidden" name="WarningsConfirmed" value="true" />
+    }
+
+    <div class="toolbar">
+        <a class="btn" href="/Construction/ProjectBudget?projectId=@Model.ProjectId&new=true&returnUrl=@Uri.EscapeDataString(Model.Back)">新しい版を作る</a>
+        <button type="submit" class="btn primary" asp-page-handler="Save">@(Model.PendingWarnings is { Count: > 0 } ? "警告を確認して保存する" : "保存")</button>
+        @if (Model.BudgetId is > 0)
+        {
+            <button type="submit" class="btn" asp-page-handler="Fix"
+                    data-confirm="第@(b.Version)版 を確定し、有効な実行予算にします。&#10;確定した版は編集できなくなります。よろしいですか?">確定して有効化</button>
+            <button type="submit" class="btn" asp-page-handler="Delete"
+                    data-confirm="第@(b.Version)版 を削除します。よろしいですか?">削除</button>
+        }
+        else
+        {
+            <button type="submit" class="btn" asp-page-handler="Fix">確定して有効化</button>
+            <button type="submit" class="btn" asp-page-handler="Delete">削除</button>
+        }
+        <a class="btn" href="@Model.Back">閉じる</a>
+        <span class="spacer"></span>
+        <div style="text-align:right">
+            <div class="bold text-primary" id="budget-totals">@Model.TotalsText</div>
+            <div id="budget-profit" class="@(profit.Bad ? "text-danger" : "text-sub")">@profit.Text</div>
+        </div>
+    </div>
+</form>
+
+@section Scripts {
+<script>
+(function () {
+    var table = document.getElementById('budget-lines');
+    var contract = @((p?.ContractAmount ?? 0m).ToString(System.Globalization.CultureInfo.InvariantCulture));
+    var order = [@Html.Raw(string.Join(",", ExpenseAccounting.Web.Pages.Construction.ProjectBudgetModel.Categories.Select(c => $"['{c}','{Codes.CostCategoryName(c)}']")))];
+
+    /* WinForms 版 RecalculateRow / UpdateTotals と同じ */
+    function update() {
+        var by = {}, total = 0;
+        table.querySelectorAll('#budget-rows > tr').forEach(function (tr) {
+            var q = kikan.num(tr.querySelector('.qty').value), pr = kikan.num(tr.querySelector('.price').value);
+            var amount = Math.round(q * pr);
+            tr.querySelector('.amount').textContent = kikan.yen(amount);
+            var c = tr.querySelector('.cat').value;
+            by[c] = (by[c] || 0) + amount;
+            total += amount;
+        });
+        var parts = order.filter(function (o) { return by.hasOwnProperty(o[0]); })
+            .map(function (o) { return o[1] + ' ' + by[o[0]].toLocaleString('ja-JP'); });
+        document.getElementById('budget-totals').textContent = '予算合計 ' + total.toLocaleString('ja-JP') + ' 円 (税込)   ' + parts.join(' / ');
+        var el = document.getElementById('budget-profit');
+        if (contract === 0) {
+            el.textContent = '請負金額が未登録のため、見込み利益は計算できません。';
+            el.className = 'text-sub';
+            return;
+        }
+        var profit = contract - total;
+        var rate = Math.round(profit * 1000 / contract) / 10;
+        el.textContent = '請負金額 ' + contract.toLocaleString('ja-JP') + ' 円 − 予算 ' + total.toLocaleString('ja-JP') +
+            ' 円 = 見込み利益 ' + profit.toLocaleString('ja-JP') + ' 円 (' + rate + '%)';
+        el.className = profit < 0 ? 'text-danger' : 'text-sub';
+    }
+    table.addEventListener('input', update);
+    table.addEventListener('change', update);
+    table.addEventListener('row-added', update);
+    table.addEventListener('row-removed', update);
+})();
+</script>
+}

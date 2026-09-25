@@ -1,4 +1,4 @@
-namespace ExpenseAccounting.Core.Models;
+﻿namespace ExpenseAccounting.Core.Models;
 
 /// <summary>コード値の定義。DB の CHECK 制約と一致させること。</summary>
 public static class Codes
@@ -130,6 +130,7 @@ public static class Codes
     public const string CostMaterial = "MATERIAL";
     public const string CostLabor    = "LABOR";
     public const string CostSubcon   = "SUBCON";
+    public const string CostMachine  = "MACHINE";   // 積算で使う機械経費
     public const string CostExpense  = "EXPENSE";
 
     /*--- 実行予算・出来高 ---*/
@@ -320,6 +321,20 @@ public static class Codes
     public const string CfgAccBankFee         = "ACC_BANK_FEE";
     public const string CfgAccSuspenseReceipt = "ACC_SUSPENSE_RECEIPT";
 
+    /*--- 期日管理 (手形・でんさい・ファクタリング) ---*/
+    public const string CfgAccNoteReceivable  = "ACC_NOTE_RECEIVABLE";
+    public const string CfgAccNotePayable     = "ACC_NOTE_PAYABLE";
+    public const string CfgAccDensaiReceivable = "ACC_DENSAI_RECEIVABLE";
+    public const string CfgAccDensaiPayable   = "ACC_DENSAI_PAYABLE";
+    public const string CfgAccNoteDishonored  = "ACC_NOTE_DISHONORED";
+    public const string CfgAccNoteSaleLoss    = "ACC_NOTE_SALE_LOSS";
+
+    /// <summary>期日管理で「まもなく期日」として色を付ける日数。</summary>
+    public const string CfgNoteAlertDays      = "NOTE_ALERT_DAYS";
+
+    /// <summary>期日予定表で先まで見る月数。</summary>
+    public const string CfgDueScheduleMonths  = "DUE_SCHEDULE_MONTHS";
+
     public const string CfgAccCogs            = "ACC_COGS";
     public const string CfgProductSalesTax    = "PRODUCT_SALES_TAX";
     public const string CfgProductPurchaseTax = "PRODUCT_PURCHASE_TAX";
@@ -420,6 +435,54 @@ public static class Codes
         public const string BiExport      = "bi.export";
         public const string Master        = "master";
         public const string Audit         = "audit";
+
+        /*--- グループ会社・連結 (親会社だけ) ---*/
+        public const string GroupCompany    = "group.company";
+        public const string ConsolPackage   = "consol.package";
+        public const string ConsolWorksheet = "consol.worksheet";
+        public const string ConsolBi        = "consol.bi";
+        public const string ConsolTax       = "consol.tax";
+
+        /*--- 分散処理 ---*/
+        public const string ClusterMonitor  = "cluster.monitor";
+
+        /*--- 工事 ---*/
+        public const string ConstEstimate   = "const.estimate";
+        public const string ConstKeishin    = "const.keishin";
+        public const string ConstAcceptance = "const.acceptance";
+
+        /*--- 製造 ---*/
+        public const string MfgPlan         = "mfg.plan";
+        public const string MfgMrp          = "mfg.mrp";
+        public const string MfgLoad         = "mfg.load";
+        public const string MfgSubcontract  = "mfg.subcontract";
+
+        /*--- 期日管理 ---*/
+        public const string FinNote         = "fin.note";
+        public const string FinDueSchedule  = "fin.duesched";
+
+        /*--- 明細検索 ---*/
+        public const string RepDetail       = "rep.detail";
+
+        /*--- 帳票レイアウト ---*/
+        public const string RepLayout       = "rep.layout";
+
+        /*--- EB データ (銀行の入出金明細) ---*/
+        public const string ArEbImport      = "ar.ebimport";
+        public const string ArEbFormat      = "ar.ebformat";
+
+        /*--- データベースの負荷と使用状況 ---*/
+        public const string SysDbLoad       = "sys.dbload";
+        public const string SysDbUsage      = "sys.dbusage";
+
+        /*--- 製造小売 (SPA) ---*/
+        public const string SpaStore        = "spa.store";
+        public const string SpaSalesPlan    = "spa.salesplan";
+        public const string SpaSellThrough  = "spa.sellthrough";
+
+        /*--- 導入残高・デモデータ ---*/
+        public const string AccOpening      = "acc.opening";
+        public const string SysDemoData     = "sys.demodata";
     }
 
     /*--- 表示名 ---*/
@@ -728,9 +791,13 @@ public static class Codes
         CostMaterial => "材料費",
         CostLabor    => "労務費",
         CostSubcon   => "外注費",
+        CostMachine  => "機械経費",
         CostExpense  => "経費",
         _            => s,
     };
+
+    /// <summary>積算でも同じ区分を使う。</summary>
+    public static string CostTypeName(string s) => CostCategoryName(s);
 
     public static string BasisTypeName(string s) => s switch
     {
@@ -819,4 +886,660 @@ public static class Codes
         "NA" => "純資産",
         _    => s ?? "",
     };
+
+    /*================================================================
+     * グループ会社・連結
+     *==============================================================*/
+    public const string ConsolFull   = "FULL";
+    public const string ConsolEquity = "EQUITY";
+    public const string ConsolNone   = "NONE";
+
+    public static string ConsolScopeName(string s) => s switch
+    {
+        ConsolFull   => "連結",
+        ConsolEquity => "持分法",
+        ConsolNone   => "対象外",
+        _            => s,
+    };
+
+    /*--- 連結パッケージの状態 ---*/
+    public const string CnsDraft      = "DRAFT";
+    public const string CnsImported   = "IMPORTED";
+    public const string CnsEliminated = "ELIMINATED";
+    public const string CnsFixed      = "FIXED";
+
+    public static string ConsolStatusName(string s) => s switch
+    {
+        CnsDraft      => "作成中",
+        CnsImported   => "残高取込済",
+        CnsEliminated => "消去入力済",
+        CnsFixed      => "確定",
+        _             => s,
+    };
+
+    /*--- 消去仕訳の種類 ---*/
+    public const string ElimCapital    = "CAPITAL";
+    public const string ElimInterco    = "INTERCO";
+    public const string ElimReceivable = "RECEIVABLE";
+    public const string ElimUnrealized = "UNREALIZED";
+    public const string ElimDividend   = "DIVIDEND";
+    public const string ElimOther      = "OTHER";
+
+    public static string ElimTypeName(string s) => s switch
+    {
+        ElimCapital    => "投資と資本の消去",
+        ElimInterco    => "内部取引高の消去",
+        ElimReceivable => "内部債権債務の消去",
+        ElimUnrealized => "未実現利益の消去",
+        ElimDividend   => "受取配当金の消去",
+        ElimOther      => "その他",
+        _              => s,
+    };
+
+    /*--- 内部取引の種類 ---*/
+    public const string IcSales      = "SALES";
+    public const string IcReceivable = "RECEIVABLE";
+    public const string IcDividend   = "DIVIDEND";
+
+    public static string IntercoTypeName(string s) => s switch
+    {
+        IcSales      => "売上・仕入",
+        IcReceivable => "債権・債務",
+        IcDividend   => "配当",
+        _            => s,
+    };
+
+    /*--- 各社残高の取込状況 ---*/
+    public const string ImpPending   = "PENDING";
+    public const string ImpImporting = "IMPORTING";
+    public const string ImpDone      = "DONE";
+    public const string ImpFailed    = "FAILED";
+
+    public static string ImportStatusName(string s) => s switch
+    {
+        ImpPending   => "未取込",
+        ImpImporting => "取込中",
+        ImpDone      => "取込済",
+        ImpFailed    => "失敗",
+        _            => s,
+    };
+
+    /*--- 連結固有の科目 ---*/
+    public const string ConsolGoodwill         = "C110";   // のれん
+    public const string ConsolNegativeGoodwill = "C120";   // 負ののれん発生益
+    public const string ConsolMinority         = "C210";   // 非支配株主持分
+    public const string ConsolGoodwillAmort    = "C310";   // のれん償却額
+    public const string ConsolMinorityProfit   = "C320";   // 非支配株主に帰属する当期純利益
+    public const string ConsolEquityProfit     = "C330";   // 持分法による投資損益
+
+    /*================================================================
+     * 分散処理
+     *==============================================================*/
+    public const string NodeOnline  = "ONLINE";
+    public const string NodeBusy    = "BUSY";
+    public const string NodeOffline = "OFFLINE";
+
+    public static string NodeStatusName(string s) => s switch
+    {
+        NodeOnline  => "待機中",
+        NodeBusy    => "処理中",
+        NodeOffline => "停止",
+        _           => s,
+    };
+
+    public const string JobQueued   = "QUEUED";
+    public const string JobRunning  = "RUNNING";
+    public const string JobDone     = "DONE";
+    public const string JobFailed   = "FAILED";
+    public const string JobCanceled = "CANCELED";
+
+    public static string JobStatusName(string s) => s switch
+    {
+        JobQueued   => "待機",
+        JobRunning  => "実行中",
+        JobDone     => "完了",
+        JobFailed   => "失敗あり",
+        JobCanceled => "中止",
+        _           => s,
+    };
+
+    public const string ShardQueued  = "QUEUED";
+    public const string ShardRunning = "RUNNING";
+    public const string ShardDone    = "DONE";
+    public const string ShardFailed  = "FAILED";
+    public const string ShardSkipped = "SKIPPED";
+
+    public static string ShardStatusName(string s) => s switch
+    {
+        ShardQueued  => "待機",
+        ShardRunning => "処理中",
+        ShardDone    => "完了",
+        ShardFailed  => "失敗",
+        ShardSkipped => "対象なし",
+        _            => s,
+    };
+
+    public const string SplitByCompany = "COMPANY";
+    public const string SplitByPeriod  = "PERIOD";
+    public const string SplitByDept    = "DEPT";
+    public const string SplitByTable   = "TABLE";
+    public const string SplitByProduct = "PRODUCT";
+
+    public static string SplitByName(string s) => s switch
+    {
+        SplitByCompany => "会社ごと",
+        SplitByPeriod  => "会計期ごと",
+        SplitByDept    => "部門ごと",
+        SplitByTable   => "テーブルごと",
+        SplitByProduct => "品目ごと",
+        _              => s,
+    };
+
+    /*--- ジョブの種類 ---*/
+    public const string JobConsolImport  = "CONSOL_IMPORT";
+    public const string JobConsolInterco = "CONSOL_INTERCO";
+    public const string JobBiExport      = "BI_EXPORT";
+    public const string JobTrialBalance  = "TRIAL_BALANCE";
+    public const string JobMrp           = "MRP";
+    public const string JobProjectCost   = "PROJECT_COST";
+
+    /*================================================================
+     * 工事 : 経営事項審査
+     *==============================================================*/
+    public const string OrderPrime = "PRIME";   // 元請
+    public const string OrderSub   = "SUB";     // 下請
+
+    public static string OrderTypeName(string s) => s switch
+    {
+        OrderPrime => "元請",
+        OrderSub   => "下請",
+        _          => s,
+    };
+
+    public const string KsnDraft      = "DRAFT";
+    public const string KsnCalculated = "CALCULATED";
+    public const string KsnSubmitted  = "SUBMITTED";
+
+    public static string KeishinStatusName(string s) => s switch
+    {
+        KsnDraft      => "作成中",
+        KsnCalculated => "試算済",
+        KsnSubmitted  => "提出済",
+        _             => s,
+    };
+
+    /*--- 技術者の区分 ---*/
+    public const string GradeL1 = "L1";
+    public const string GradeL2 = "L2";
+    public const string GradeL3 = "L3";
+    public const string GradeL4 = "L4";
+    public const string GradeL5 = "L5";
+    public const string GradeL6 = "L6";
+
+    public static string EngineerGradeName(string s) => s switch
+    {
+        GradeL1 => "1級監理受講者",
+        GradeL2 => "1級技術者",
+        GradeL3 => "監理技術者補佐",
+        GradeL4 => "登録基幹技能者",
+        GradeL5 => "2級技術者",
+        GradeL6 => "その他技術者",
+        _       => s,
+    };
+
+    /*--- 評点換算表の種類 ---*/
+    public const string RuleX1Sales   = "X1_SALES";
+    public const string RuleX2Capital = "X2_CAPITAL";
+    public const string RuleX2Profit  = "X2_PROFIT";
+    public const string RuleYScore    = "Y_SCORE";
+    public const string RuleZEngineer = "Z_ENGINEER";
+    public const string RuleZSales    = "Z_SALES";
+    public const string RuleEngineer  = "ENGINEER";
+    public const string RuleWItem     = "W_ITEM";
+
+    /*================================================================
+     * 工事 : 積算
+     *==============================================================*/
+    /* 原価区分 (MATERIAL / LABOR / SUBCON / MACHINE / EXPENSE) は工事の節に定義済み */
+
+    public const string EstDraft    = "DRAFT";
+    public const string EstFixed    = "FIXED";
+    public const string EstCanceled = "CANCELED";
+
+    public static string EstimateStatusName(string s) => s switch
+    {
+        EstDraft    => "作成中",
+        EstFixed    => "確定",
+        EstCanceled => "取消",
+        _           => s,
+    };
+
+    /*================================================================
+     * 発注書・請書
+     *==============================================================*/
+    public const string SendPrint = "PRINT";
+    public const string SendMail  = "MAIL";
+    public const string SendEmail = "EMAIL";
+    public const string SendFax   = "FAX";
+    public const string SendEdi   = "EDI";
+
+    public static string SendMethodName(string s) => s switch
+    {
+        SendPrint => "印刷して手渡し",
+        SendMail  => "郵送",
+        SendEmail => "メール",
+        SendFax   => "FAX",
+        SendEdi   => "EDI",
+        _         => s,
+    };
+
+    public const string AccWaiting  = "WAITING";
+    public const string AccReceived = "RECEIVED";
+    public const string AccRejected = "REJECTED";
+    public const string AccWaived   = "WAIVED";
+
+    public static string AcceptanceStatusName(string s) => s switch
+    {
+        AccWaiting  => "未受領",
+        AccReceived => "受領済",
+        AccRejected => "差戻し",
+        AccWaived   => "省略",
+        _           => s,
+    };
+
+    public const string RecvPaper = "PAPER";
+    public const string RecvEmail = "EMAIL";
+    public const string RecvFax   = "FAX";
+    public const string RecvSeal  = "SEAL";
+
+    public static string ReceiveMethodName(string? s) => s switch
+    {
+        RecvPaper => "紙",
+        RecvEmail => "メール",
+        RecvFax   => "FAX",
+        RecvSeal  => "押印済PDF",
+        _         => s ?? "",
+    };
+
+    /*================================================================
+     * 製造 : 生産管理
+     *==============================================================*/
+    public const string PlanDraft  = "DRAFT";
+    public const string PlanFixed  = "FIXED";
+    public const string PlanClosed = "CLOSED";
+
+    public static string PlanStatusName(string s) => s switch
+    {
+        PlanDraft  => "作成中",
+        PlanFixed  => "確定",
+        PlanClosed => "完了",
+        _          => s,
+    };
+
+    public const string BucketDay   = "DAY";
+    public const string BucketWeek  = "WEEK";
+    public const string BucketMonth = "MONTH";
+
+    public static string BucketName(string s) => s switch
+    {
+        BucketDay   => "日次",
+        BucketWeek  => "週次",
+        BucketMonth => "月次",
+        _           => s,
+    };
+
+    public const string DemandOrder    = "ORDER";
+    public const string DemandForecast = "FORECAST";
+    public const string DemandSafety   = "SAFETY";
+
+    public static string DemandTypeName(string s) => s switch
+    {
+        DemandOrder    => "受注",
+        DemandForecast => "見込",
+        DemandSafety   => "安全在庫",
+        _              => s,
+    };
+
+    public const string SourceMake   = "MAKE";
+    public const string SourceBuy    = "BUY";
+    public const string SourceSubcon = "SUBCON";
+
+    public static string SourceTypeName(string s) => s switch
+    {
+        SourceMake   => "自社製造",
+        SourceBuy    => "購買",
+        SourceSubcon => "外注加工",
+        _            => s,
+    };
+
+    public const string SupplyFree = "FREE";
+    public const string SupplyPaid = "PAID";
+    public const string SupplyNone = "NONE";
+
+    public static string SupplyTypeName(string s) => s switch
+    {
+        SupplyFree => "無償支給",
+        SupplyPaid => "有償支給",
+        SupplyNone => "支給なし",
+        _          => s,
+    };
+
+    public const string SbcDraft    = "DRAFT";
+    public const string SbcOrdered  = "ORDERED";
+    public const string SbcSupplied = "SUPPLIED";
+    public const string SbcReceived = "RECEIVED";
+    public const string SbcClosed   = "CLOSED";
+    public const string SbcCanceled = "CANCELED";
+
+    public static string SubcontractStatusName(string s) => s switch
+    {
+        SbcDraft    => "作成中",
+        SbcOrdered  => "発注済",
+        SbcSupplied => "支給済",
+        SbcReceived => "受入済",
+        SbcClosed   => "完了",
+        SbcCanceled => "取消",
+        _           => s,
+    };
+
+    public const string MrpRunning = "RUNNING";
+    public const string MrpDone    = "DONE";
+    public const string MrpFailed  = "FAILED";
+
+    /*================================================================
+     * 期日管理 (手形・電子記録債権・ファクタリング)
+     *
+     * DB の CHECK 制約 (db/06_notes_schema.sql) と一致させること。
+     *==============================================================*/
+
+    /*--- 区分 : 受け取ったものか、振り出したものか ---*/
+    public const string NoteReceivable = "RECEIVABLE";
+    public const string NotePayable    = "PAYABLE";
+
+    public static string NoteKindName(string s) => s switch
+    {
+        NoteReceivable => "受取",
+        NotePayable    => "支払",
+        _              => s,
+    };
+
+    /*--- 種類 ---*/
+    public const string InstBill      = "BILL";        // 手形
+    public const string InstDensai    = "DENSAI";      // 電子記録債権
+    public const string InstFactoring = "FACTORING";   // 譲渡した債権
+    public const string InstCheck     = "CHECK";       // 小切手
+
+    public static string InstrumentName(string s) => s switch
+    {
+        InstBill      => "手形",
+        InstDensai    => "でんさい",
+        InstFactoring => "ファクタリング",
+        InstCheck     => "小切手",
+        _             => s,
+    };
+
+    /*--- 状態 ---*/
+    public const string NoteHeld       = "HELD";        // 手元にある / 振出済
+    public const string NoteEndorsed   = "ENDORSED";    // 裏書譲渡した
+    public const string NoteDiscounted = "DISCOUNTED";  // 割り引いた
+    public const string NoteFactored   = "FACTORED";    // 譲渡した
+    public const string NoteSettled    = "SETTLED";     // 決済された
+    public const string NoteDishonored = "DISHONORED";  // 不渡りになった
+    public const string NoteCanceled   = "CANCELED";
+
+    public static string NoteStatusName(string s) => s switch
+    {
+        NoteHeld       => "保有",
+        NoteEndorsed   => "裏書譲渡",
+        NoteDiscounted => "割引",
+        NoteFactored   => "譲渡",
+        NoteSettled    => "決済済",
+        NoteDishonored => "不渡",
+        NoteCanceled   => "取消",
+        _              => s,
+    };
+
+    /*--- できごと ---*/
+    public const string NoteEvReceive  = "RECEIVE";
+    public const string NoteEvIssue    = "ISSUE";
+    public const string NoteEvEndorse  = "ENDORSE";
+    public const string NoteEvDiscount = "DISCOUNT";
+    public const string NoteEvFactor   = "FACTOR";
+    public const string NoteEvSettle   = "SETTLE";
+    public const string NoteEvDishonor = "DISHONOR";
+    public const string NoteEvJump     = "JUMP";
+
+    public static string NoteEventName(string s) => s switch
+    {
+        NoteEvReceive  => "受取",
+        NoteEvIssue    => "振出",
+        NoteEvEndorse  => "裏書譲渡",
+        NoteEvDiscount => "割引",
+        NoteEvFactor   => "債権譲渡",
+        NoteEvSettle   => "決済",
+        NoteEvDishonor => "不渡",
+        NoteEvJump     => "期日延期",
+        _              => s,
+    };
+
+    /*--- 消し込む相手 ---*/
+    public const string NoteTargetInvoice = "INVOICE";
+    public const string NoteTargetPayable = "PAYABLE";
+
+    /*--- 取引先の決済条件 ---*/
+    public const string SettleTransfer = "TRANSFER";
+    public const string SettleBill     = "BILL";
+    public const string SettleDensai   = "DENSAI";
+    public const string SettleMixed    = "MIXED";
+
+    public static string SettlementTypeName(string? s) => s switch
+    {
+        SettleTransfer => "振込",
+        SettleBill     => "手形",
+        SettleDensai   => "でんさい",
+        SettleMixed    => "現金・手形併用",
+        null or ""     => "",
+        _              => s,
+    };
+
+    /// <summary>
+    /// 期日一覧の「決済手段」の表示名。
+    ///
+    /// v_due_schedule は、請求と債務には決済条件のコード (TRANSFER)、
+    /// 証書には証書の種類のコード (BILL / DENSAI …) を入れている。
+    /// どちらで来ても読める名前にする。
+    /// </summary>
+    public static string DueInstrumentName(string? s) => s switch
+    {
+        null or ""    => "",
+        InstBill      => "手形",
+        InstDensai    => "でんさい",
+        InstFactoring => "ファクタリング",
+        InstCheck     => "小切手",
+        SettleTransfer => "振込",
+        SettleMixed    => "現金・手形併用",
+        _             => s,
+    };
+
+    /*--- 期日の向き (資金繰り) ---*/
+    public const string DueIn  = "IN";    // 入金
+    public const string DueOut = "OUT";   // 支払
+
+    public static string DueDirectionName(string s) => s switch
+    {
+        DueIn  => "入金",
+        DueOut => "支払",
+        _      => s,
+    };
+
+    /*================================================================
+     * 明細検索で探せる伝票の種類
+     *==============================================================*/
+
+    public const string SrcJournal = "JOURNAL";
+    public const string SrcExpense = "EXPENSE";
+    public const string SrcInvoice = "INVOICE";
+    public const string SrcOrder   = "ORDER";
+    public const string SrcReceipt = "RECEIPT";
+    public const string SrcPayment = "PAYMENT";
+    public const string SrcNote    = "NOTE";
+
+    public static string DetailSourceName(string s) => s switch
+    {
+        SrcJournal => "仕訳明細",
+        SrcExpense => "経費明細",
+        SrcInvoice => "請求明細",
+        SrcOrder   => "発注明細",
+        SrcReceipt => "入金充当",
+        SrcPayment => "支払充当",
+        SrcNote    => "手形・債権",
+        _          => s,
+    };
+
+    /// <summary>明細検索で選べる種類を、画面に出す順で返す。</summary>
+    public static IReadOnlyList<(string Value, string Label)> DetailSources { get; } = new[]
+    {
+        (SrcJournal, "仕訳明細"),
+        (SrcExpense, "経費明細"),
+        (SrcInvoice, "請求明細"),
+        (SrcOrder,   "発注明細"),
+        (SrcReceipt, "入金充当"),
+        (SrcPayment, "支払充当"),
+        (SrcNote,    "手形・債権"),
+    };
+
+    /*================================================================
+     * 製造小売 (SPA)
+     *==============================================================*/
+
+    /*--- 店舗の種類 ---*/
+    public const string StoreDirect = "DIRECT";
+    public const string StoreFc     = "FC";
+    public const string StoreEc     = "EC";
+    public const string StoreOutlet = "OUTLET";
+
+    public static string StoreTypeName(string s) => s switch
+    {
+        StoreDirect => "直営",
+        StoreFc     => "フランチャイズ",
+        StoreEc     => "ネット",
+        StoreOutlet => "アウトレット",
+        _           => s,
+    };
+
+    public static IReadOnlyList<(string Value, string Label)> StoreTypes { get; } = new[]
+    {
+        (StoreDirect, "直営"),
+        (StoreFc,     "フランチャイズ"),
+        (StoreEc,     "ネット"),
+        (StoreOutlet, "アウトレット"),
+    };
+
+    /*--- 店舗在庫の動き ---*/
+    public const string SMoveShip     = "SHIP";      // 本部 → 店舗
+    public const string SMoveTransfer = "TRANSFER";  // 店舗 → 店舗
+    public const string SMoveSale     = "SALE";      // 店頭で売れた
+    public const string SMoveReturn   = "RETURN";    // 店舗 → 本部
+    public const string SMoveAdjust   = "ADJUST";    // 棚卸調整
+
+    public static string StoreMoveTypeName(string s) => s switch
+    {
+        SMoveShip     => "本部出荷",
+        SMoveTransfer => "店舗間移動",
+        SMoveSale     => "店頭売上",
+        SMoveReturn   => "本部返品",
+        SMoveAdjust   => "棚卸調整",
+        _             => s,
+    };
+
+    /*--- 販売計画から生産計画へ渡したことを表す需要区分 ---*/
+    public const string DemandSalesPlan = "SALES_PLAN";
+
+    /*--- 製造原価を商品原価へ引き継ぐ方法 ---*/
+    public const string CostMethodLatest  = "LATEST";
+    public const string CostMethodAverage = "AVERAGE";
+
+    public static string CostMethodName(string s) => s switch
+    {
+        CostMethodLatest  => "直近ロット",
+        CostMethodAverage => "加重平均",
+        _                 => s,
+    };
+
+    public const string CfgSpaSellThroughWarn = "SPA_SELLTHROUGH_WARN";
+    public const string CfgSpaCostMethod      = "SPA_COST_METHOD";
+    public const string CfgSpaPlanUseSafety   = "SPA_PLAN_USE_SAFETY";
+    public const string CfgSpaStockAccount    = "SPA_STOCK_ACCOUNT";
+
+    /*================================================================
+     * 導入残高
+     *==============================================================*/
+
+    public const string OpeningDraft = "DRAFT";
+    public const string OpeningFixed = "FIXED";
+
+    public static string OpeningStatusName(string s) => s switch
+    {
+        OpeningDraft => "作成中",
+        OpeningFixed => "確定",
+        _            => s,
+    };
+
+    /*--- 補助明細の種類。画面のタブと検算の単位がこれで揃う ---*/
+    public const string OpeningAccount = "ACCOUNT";
+    public const string OpeningAr      = "AR";
+    public const string OpeningAp      = "AP";
+    public const string OpeningStock   = "STOCK";
+    public const string OpeningNote    = "NOTE";
+    public const string OpeningProject = "PROJECT";
+    public const string OpeningLot     = "LOT";
+
+    public static string OpeningSectionName(string s) => s switch
+    {
+        OpeningAccount => "科目残高",
+        OpeningAr      => "売掛金",
+        OpeningAp      => "買掛金",
+        OpeningStock   => "在庫",
+        OpeningNote    => "手形・でんさい",
+        OpeningProject => "工事",
+        OpeningLot     => "製造ロット",
+        _              => s,
+    };
+
+    /*--- 手形の向き ---*/
+    public const string NoteReceive = "RECEIVE";
+    public const string NotePay     = "PAY";
+
+    public static string NoteDirectionName(string s) => s switch
+    {
+        NoteReceive => "受取",
+        NotePay     => "支払",
+        _           => s,
+    };
+
+    public const string CfgOpeningTolerance = "OPENING_TOLERANCE";
+    public const string CfgOpeningStrict    = "OPENING_STRICT";
+
+    /*================================================================
+     * デモデータの切替
+     *==============================================================*/
+
+    public const string DemoNone         = "NONE";
+    public const string DemoStandard     = "STANDARD";
+    public const string DemoConstruction = "CONSTRUCTION";
+
+    public static string DemoModeName(string s) => s switch
+    {
+        DemoNone         => "データ無し (本番開始)",
+        DemoStandard     => "総合デモ",
+        DemoConstruction => "建設業 (業種別)",
+        _                => s,
+    };
+
+    public const string DemoActionClear = "CLEAR";
+    public const string DemoActionApply = "APPLY";
+
+    public const string CfgDemoMode         = "DEMO_MODE";
+    public const string CfgDemoConstType    = "DEMO_CONST_TYPE";
+    public const string CfgDemoClearKeyword = "DEMO_CLEAR_KEYWORD";
 }

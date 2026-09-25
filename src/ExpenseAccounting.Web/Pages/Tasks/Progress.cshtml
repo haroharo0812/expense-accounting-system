@@ -1,0 +1,65 @@
+@page
+@model ExpenseAccounting.Web.Pages.Tasks.ProgressModel
+@{
+    var t = Model.T;
+    ViewData["Title"] = "進捗の更新";
+    ViewData["Feature"] = Codes.Features.Task;
+}
+<div class="page-header">
+    <h1>進捗の更新</h1>
+</div>
+
+<form method="post" class="card" style="max-width:720px">
+    <input type="hidden" asp-for="Id" />
+    <input type="hidden" asp-for="ReturnUrl" />
+    <h2>@t.TaskNo @t.Title</h2>
+    <p class="hint">担当 @(t.AssigneeName ?? "(未割当)")   期限 @t.DueText   工数 実績 @t.ActualHours.ToString("0.#")h / 見積 @t.EstimatedHours.ToString("0.#")h</p>
+
+    <div class="form-grid">
+        <label asp-for="NewStatus">状態</label>
+        <select asp-for="NewStatus" id="status" class="w-m">
+            @foreach (var s in ExpenseAccounting.Web.Pages.Tasks.ProgressModel.StatusChoices)
+            {
+                <option value="@s">@Codes.WorkTaskStatusName(s)</option>
+            }
+        </select>
+
+        <label asp-for="NewProgress">進捗</label>
+        <div class="field-inline">
+            <input asp-for="NewProgress" type="range" min="0" max="100" step="1" id="progress" style="width:300px" />
+            <span class="bold" id="progress-label">@Model.NewProgress %</span>
+        </div>
+
+        <label asp-for="SpentHours">作業時間</label>
+        <div class="field-inline">
+            <input asp-for="SpentHours" class="number w-xs" style="text-align:right" /> 時間  (この対応でかかった分を足します)
+        </div>
+
+        <label asp-for="Comment">コメント</label>
+        <input asp-for="Comment" class="w-full" />
+    </div>
+
+    <div class="toolbar">
+        <span class="spacer"></span>
+        <button type="submit" class="btn primary">更新</button>
+        <a class="btn" href="@Model.Back">キャンセル</a>
+    </div>
+</form>
+
+@section Scripts {
+<script>
+(function () {
+    var status = document.getElementById('status');
+    var progress = document.getElementById('progress');
+    var label = document.getElementById('progress-label');
+    progress.addEventListener('input', function () { label.textContent = progress.value + ' %'; });
+    /* 完了・終了を選んだら進捗を 100% に合わせる */
+    status.addEventListener('change', function () {
+        if (status.value === '@Codes.WorkDone' || status.value === '@Codes.WorkClosed') {
+            progress.value = 100;
+            label.textContent = '100 %';
+        }
+    });
+})();
+</script>
+}

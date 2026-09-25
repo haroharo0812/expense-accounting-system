@@ -1,0 +1,57 @@
+@page
+@model ExpenseAccounting.Web.Pages.General.IndexModel
+@{
+    ViewData["Title"] = "申請一覧 (稟議など)";
+    var back = Uri.EscapeDataString(Model.CurrentUrl);
+}
+<div class="page-header">
+    <h1>申請一覧 (稟議など)</h1>
+    <p>稟議・購買・出張・押印・休暇などの申請を確認します。種別ごとに入力項目と承認ルートが決まっています。</p>
+</div>
+
+<form method="get" class="filter">
+    <label>対象
+        <select asp-for="Scope">
+            @for (var i = 0; i < ExpenseAccounting.Web.Pages.General.IndexModel.Scopes.Length; i++)
+            {
+                <option value="@i">@ExpenseAccounting.Web.Pages.General.IndexModel.Scopes[i]</option>
+            }
+        </select>
+    </label>
+    <label>種別
+        <select asp-for="Type">
+            <option value="">すべて</option>
+            @foreach (var t in Model.Types)
+            {
+                <option value="@t.RequestTypeCode">@t.TypeName</option>
+            }
+        </select>
+    </label>
+    <label>状態
+        <select asp-for="Status">
+            @foreach (var s in ExpenseAccounting.Web.Pages.General.IndexModel.Statuses)
+            {
+                <option value="@s.Code">@s.Name</option>
+            }
+        </select>
+    </label>
+    <label>申請日 <input asp-for="From" type="date" /> 〜 <input asp-for="To" type="date" /></label>
+    <label>キーワード <input asp-for="Keyword" placeholder="件名・本文" class="w-m" /></label>
+    <button type="submit" class="btn primary">検索</button>
+</form>
+
+<partial name="_Grid" model="Model.Grid" />
+
+<form method="post" class="toolbar">
+    <a class="btn primary" href="/General/New?returnUrl=@back">新規申請</a>
+    <a class="btn" data-grid="grid" data-need-select="対象の申請を選択してください。" data-nav="/General/Edit?id={id}&returnUrl=@back">編集</a>
+    <a class="btn" data-grid="grid" data-need-select="対象の申請を選択してください。" data-nav="/General/Detail?id={id}&returnUrl=@back">詳細表示</a>
+    <button class="btn" asp-page-handler="Cancel" data-grid="grid" data-need-select="対象の申請を選択してください。"
+            data-prompt="{label}&#10;&#10;取下げの理由を入力してください。" data-prompt-title="申請の取下げ" data-prompt-required>取下げ</button>
+    <button class="btn" asp-page-handler="Delete" data-grid="grid" data-need-select="対象の申請を選択してください。"
+            data-confirm="{label}&#10;&#10;この下書きを削除しますか? 元に戻せません。">削除</button>
+    <a class="btn" href="@Model.HandlerUrl("Csv")">CSV出力</a>
+    <span class="spacer"></span>
+    <span class="summary">@Model.Summary</span>
+</form>
+<p class="hint">行をダブルクリックすると詳細を開きます。</p>

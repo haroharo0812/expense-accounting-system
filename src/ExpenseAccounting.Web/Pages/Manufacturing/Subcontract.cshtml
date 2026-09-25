@@ -1,0 +1,76 @@
+@page
+@model ExpenseAccounting.Web.Pages.Manufacturing.SubcontractModel
+@using ExpenseAccounting.Web.Pages.Manufacturing
+@{
+    ViewData["Title"] = "外注加工";
+    var back = Uri.EscapeDataString(Model.CurrentUrl);
+    var cur = Model.Current;
+}
+<div class="page-header">
+    <h1>外注加工</h1>
+    <p>委託先へ加工を依頼し、材料の支給と受入を管理します。有償支給と無償支給のどちらにも対応します。</p>
+</div>
+
+<form method="get" class="filter">
+    <label>状態
+        <select name="StatusIndex" data-autosubmit>
+            @for (var i = 0; i < SubcontractModel.StatusNames.Length; i++)
+            {
+                <option value="@i" selected="@(i == Model.StatusIndex)">@SubcontractModel.StatusNames[i]</option>
+            }
+        </select>
+    </label>
+    <label><input type="checkbox" name="OverdueOnly" value="true" checked="@Model.OverdueOnly" data-autosubmit /> 納期切れだけ</label>
+</form>
+
+<div class="card">
+    <h2>外注加工</h2>
+    <partial name="_Grid" model="Model.Grid" />
+</div>
+
+<form method="post" class="toolbar">
+    <a class="btn primary" href="/Manufacturing/SubcontractEdit?returnUrl=@back">新規作成</a>
+    <a class="btn" data-grid="subcontracts" data-need-select="外注加工を選んでください。" data-nav="/Manufacturing/SubcontractEdit?id={id}&returnUrl=@back">編集</a>
+    <button class="btn" asp-page-handler="Place" data-grid="subcontracts" data-need-select="外注加工を選んでください。"
+            data-confirm="@(cur is null ? "" : $"{cur.SubcontractNo} を {cur.PartnerName} へ発注します。")">発注</button>
+    @if (cur is { CanSupply: false })
+    {
+        <button type="button" class="btn" onclick="alert('発注済みで、支給のあるものだけ支給できます。')">材料を支給</button>
+    }
+    else
+    {
+        <button class="btn" asp-page-handler="Supply" data-grid="subcontracts" data-need-select="外注加工を選んでください。"
+                data-confirm="@(cur is null ? "" : $"{cur.SubcontractNo} の材料を支給します。\n支給方式 : {cur.SupplyTypeName}\n自社の在庫からその数量が減ります。")">材料を支給</button>
+    }
+    @if (cur is { CanReceive: false })
+    {
+        <button type="button" class="btn primary" onclick="alert('発注済みまたは支給済みのものだけ受け入れられます。')">受入</button>
+    }
+    else
+    {
+        <a class="btn primary" data-grid="subcontracts" data-need-select="外注加工を選んでください。" data-nav="/Manufacturing/SubcontractReceive?id={id}&returnUrl=@back">受入</a>
+    }
+    <button class="btn danger" asp-page-handler="Cancel" data-grid="subcontracts" data-need-select="外注加工を選んでください。"
+            data-prompt="取消の理由を入力してください。" data-prompt-title="外注加工の取消" data-prompt-required>取消</button>
+    <span class="summary">@Model.Summary</span>
+</form>
+
+<div class="card">
+    <h2>支給明細</h2>
+    <partial name="_Grid" model="Model.Lines" />
+</div>
+<p class="hint">行をダブルクリックすると編集画面を開きます。</p>
+
+@section Scripts {
+<script>
+(function () {
+    /* 外注を選ぶと、その支給明細を出す (WinForms 版の SelectionChanged) */
+    var url = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.SelectUrlTemplate()));
+    var t = document.getElementById('subcontracts');
+    if (t) t.addEventListener('grid-select', function (e) {
+        if (e.detail.key === '@cur?.SubcontractId') return;
+        location.href = url.replace('__K__', encodeURIComponent(e.detail.key));
+    });
+})();
+</script>
+}

@@ -1,0 +1,357 @@
+@page
+@model ExpenseAccounting.Web.Pages.Accounting.VoucherModel
+@using ExpenseAccounting.Web.Pages.Accounting
+@{
+    var j = Model.J;
+    ViewData["Title"] = j.JournalId == 0 ? "振替伝票 - 新規" : $"振替伝票 - {j.JournalNo}";
+    ViewData["Feature"] = Codes.Features.AccVoucher;
+    var ro = Model.ReadOnly;
+    var period = Model.Period;
+    var (dr, cr) = Model.Sum();
+    var diff = dr - cr;
+}
+@section Head {
+<style>
+    .voucher-wrap { overflow-x: auto; background: #fff; border: 1px solid var(--border); padding: 8px 12px; }
+    table.voucher { border-collapse: collapse; width: 1588px; table-layout: fixed; }
+    table.voucher th { background: var(--primary-light); color: var(--primary-dark); border: 1px solid var(--primary); padding: 4px 6px; font-weight: bold; white-space: nowrap; }
+    table.voucher td { border: 1px solid var(--border); padding: 0; height: 28px; vertical-align: middle; }
+    table.voucher td input { border: none; width: 100%; height: 26px; padding: 0 4px; background: transparent; }
+    table.voucher td input:focus { outline: 2px solid #9cc3e6; outline-offset: -2px; }
+    table.voucher td.pick { position: relative; }
+    table.voucher td.pick input { width: 70px; }
+    table.voucher td.pick .pick-name { position: absolute; left: 74px; right: 4px; top: 6px; font-size: 11px; color: var(--text-sub); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; pointer-events: none; }
+    table.voucher td.amt input { text-align: right; font-family: var(--mono); }
+    table.voucher tr.row-focus td { background: #f5f9fd; }
+    table.voucher tfoot td { border: 1px solid var(--primary); background: #f5f8fc; font-weight: bold; color: var(--primary-dark); padding: 0 8px; }
+    table.voucher th.c { text-align: center; } table.voucher th.r { text-align: right; }
+    #diff.ok { color: var(--accent); } #diff.ng { color: var(--danger); }
+    table.voucher td input[readonly] { background: transparent; }
+</style>
+}
+<div class="page-header">
+    <h1>振替伝票</h1>
+    <p>@(ro
+        ? "転記済み・取消済みの伝票は変更できません。"
+        : "1行に借方と貸方を並べて入力します。借方だけ・貸方だけの行も使えるので、複合仕訳もそのまま起票できます。")</p>
+</div>
+
+@if (!string.IsNullOrEmpty(Model.Notice))
+{
+    <div class="flash info pre">@Model.Notice</div>
+}
+
+<form method="post" id="voucher-form">
+    <input type="hidden" asp-for="Id" />
+    <input type="hidden" asp-for="ReturnUrl" />
+    <input type="hidden" asp-for="TaxCalcMode" />
+    <input type="hidden" asp-for="TaxAdjustment" />
+
+    <div class="card">
+        <div class="form-grid two">
+            <label>伝票番号</label>
+            <div class="bold text-primary">@(string.IsNullOrEmpty(j.JournalNo) ? "(保存時に採番)" : j.JournalNo)
+                <span class="bold @AccountingUi.StatusCss(j.Status)" style="margin-left:16px">@j.StatusName</span></div>
+            <label asp-for="JournalDate">計上日</label>
+            <div>
+                <input asp-for="JournalDate" type="date" class="w-m" id="journal-date" readonly="@ro" />
+                <span id="period-info" class="@(period.Bad ? "text-danger" : "text-sub")" style="margin-left:8px">@period.Text</span>
+                @if (!string.IsNullOrEmpty(Model.TaxInfo))
+                {
+                    <div class="hint @(Model.TaxAdjustment == 0 ? "" : "text-warning")">@Model.TaxInfo</div>
+                }
+            </div>
+
+            <label asp-for="JournalType">種別</label>
+            <div>
+                @if (Model.TypeEditable)
+                {
+                    <select asp-for="JournalType" class="w-m">
+                        @foreach (var t in AccountingUi.JournalTypes)
+                        {
+                            <option value="@t.Code">@t.Name</option>
+                        }
+                    </select>
+                }
+                else
+                {
+                    <input type="hidden" asp-for="JournalType" />
+                    <select class="w-m" disabled>
+                        @foreach (var t in AccountingUi.JournalTypes)
+                        {
+                            <option value="@t.Code" selected="@(t.Code == Model.JournalType)">@t.Name</option>
+                        }
+                    </select>
+                }
+            </div>
+            <label asp-for="Description" class="@(ro ? "" : "req")">伝票摘要</label>
+            <input asp-for="Description" class="w-full" readonly="@ro" maxlength="200" id="voucher-desc" />
+        </div>
+    </div>
+
+    @if (Model.VoucherTaxConfirm is { } confirmText)
+    {
+        <div class="flash warn pre" id="tax-confirm">@confirmText
+            <div class="toolbar" style="margin-top:8px">
+                <button type="submit" class="btn primary" asp-page-handler="VoucherTaxApply">はい (伝票単位で計算する)</button>
+                <button type="button" class="btn" onclick="document.getElementById('tax-confirm').remove()">いいえ</button>
+            </div>
+        </div>
+    }
+
+    <div class="voucher-wrap">
+        <table class="voucher" id="voucher">
+            <colgroup>
+                <col style="width:186px" /><col style="width:120px" /><col style="width:130px" /><col style="width:125px" />
+                <col style="width:114px" /><col style="width:216px" /><col style="width:114px" />
+                <col style="width:125px" /><col style="width:130px" /><col style="width:120px" /><col style="width:186px" />
+            </colgroup>
+            <thead>
+                <tr>
+                    <th>借方科目</th><th>部門</th><th>取引先</th><th>税区分</th><th class="r">借方金額</th>
+                    <th class="c">摘　　要</th>
+                    <th class="r">貸方金額</th><th>税区分</th><th>取引先</th><th>部門</th><th>貸方科目</th>
+                </tr>
+            </thead>
+            <tbody id="voucher-rows">
+                @for (var i = 0; i < Model.Rows.Count; i++)
+                {
+                    @VoucherRow("k" + i, Model.Rows[i])
+                }
+            </tbody>
+            <tfoot>
+                <tr>
+                    <td colspan="4" style="text-align:right">合　計</td>
+                    <td class="num" id="total-debit">@dr.ToString("N0")</td>
+                    <td id="diff" style="text-align:center" class="@(diff == 0 ? "ok" : "ng")">@(diff == 0 ? (dr == 0 ? "" : "貸借一致") : $"差額 {diff:N0}")</td>
+                    <td class="num" id="total-credit">@cr.ToString("N0")</td>
+                    <td colspan="4"></td>
+                </tr>
+            </tfoot>
+        </table>
+    </div>
+    @if (!ro)
+    {
+        <template id="row-template">
+            @VoucherRow("__i__", new VoucherModel.RowInput { DrDept = Codes.DeptCommon, CrDept = Codes.DeptCommon })
+        </template>
+    }
+
+    <div class="toolbar">
+        @if (j.JournalId > 0)
+        {
+            <a class="btn" href="/Accounting/JournalEdit?id=@j.JournalId&readOnly=@(Model.ReadOnlyView ? "true" : "false")&returnUrl=@Uri.EscapeDataString(Model.Back)">仕訳形式で開く</a>
+        }
+        <span class="spacer"></span>
+        @if (!ro)
+        {
+            <button type="button" class="btn" id="btn-add">行追加 (F2)</button>
+            <button type="button" class="btn" id="btn-clear">行クリア</button>
+            <button type="button" class="btn" id="btn-balance">差額を入れる</button>
+            <button type="submit" class="btn" asp-page-handler="VoucherTax">消費税を伝票単位で計算</button>
+            <button type="submit" class="btn primary" asp-page-handler="Save" id="btn-save">保存 (Ctrl+Enter)</button>
+            <button type="submit" class="btn primary" asp-page-handler="SavePost">保存して転記</button>
+        }
+        <a class="btn" href="@Model.Back">閉じる</a>
+    </div>
+</form>
+
+<datalist id="dl-account">
+    @foreach (var a in Model.Accounts)
+    {
+        <option value="@a.Code" label="@a.Label" data-name="@a.Name" data-type="@(Model.AccountTypes.TryGetValue(a.Code, out var ty) ? ty : 0)"></option>
+    }
+</datalist>
+<datalist id="dl-dept">
+    @foreach (var d in Model.Departments)
+    {
+        <option value="@d.Code" label="@d.Label" data-name="@d.Name"></option>
+    }
+</datalist>
+<datalist id="dl-partner">
+    @foreach (var p in Model.Partners)
+    {
+        <option value="@p.Code" label="@p.Label" data-name="@p.Name"></option>
+    }
+</datalist>
+<datalist id="dl-tax">
+    @foreach (var t in Model.Taxes)
+    {
+        <option value="@t.Code" label="@t.Label" data-name="@t.Name"></option>
+    }
+</datalist>
+
+@functions {
+    private Microsoft.AspNetCore.Html.IHtmlContent VoucherRow(string k, VoucherModel.RowInput r)
+    {
+        var ro = Model.ReadOnly;
+        var enc = System.Text.Encodings.Web.HtmlEncoder.Create(System.Text.Unicode.UnicodeRanges.All);
+        string E(string? s) => enc.Encode(s ?? "");
+        string N(string f) => $"Rows[{k}].{f}";
+        var rdo = ro ? " readonly tabindex=\"-1\"" : "";
+        var sb = new System.Text.StringBuilder();
+
+        string Pick(string field, string list, string? value, IReadOnlyList<CodeItem> src, string css)
+        {
+            var id = $"{field}-{k}";
+            return $"<td class=\"pick\"><input name=\"{N(field)}\" id=\"{id}\" value=\"{E(value)}\" list=\"{list}\" class=\"code-input {css}\" autocomplete=\"off\"{rdo} />" +
+                   $"<span class=\"pick-name\" data-picker-name-for=\"{id}\">{E(Model.NameOf(src, value))}</span></td>";
+        }
+        string Amount(string field, string? value, string css) =>
+            $"<td class=\"amt\"><input name=\"{N(field)}\" value=\"{E(VoucherModel.FormatAmount(value))}\" class=\"money {css}\" inputmode=\"numeric\" autocomplete=\"off\"{rdo} /></td>";
+
+        sb.Append("<tr class=\"vrow\">");
+        sb.Append(Pick("DrAccount", "dl-account", r.DrAccount, Model.Accounts, "dr-account"));
+        sb.Append(Pick("DrDept", "dl-dept", r.DrDept, Model.Departments, "dr-dept"));
+        sb.Append(Pick("DrPartner", "dl-partner", r.DrPartner, Model.Partners, "dr-partner"));
+        sb.Append(Pick("DrTax", "dl-tax", r.DrTax, Model.Taxes, "dr-tax"));
+        sb.Append(Amount("DrAmount", r.DrAmount, "dr-amount"));
+        sb.Append($"<td><input type=\"hidden\" name=\"Rows.Index\" value=\"{k}\" /><input name=\"{N("Description")}\" value=\"{E(r.Description)}\" class=\"desc\" autocomplete=\"off\"{rdo} /></td>");
+        sb.Append(Amount("CrAmount", r.CrAmount, "cr-amount"));
+        sb.Append(Pick("CrTax", "dl-tax", r.CrTax, Model.Taxes, "cr-tax"));
+        sb.Append(Pick("CrPartner", "dl-partner", r.CrPartner, Model.Partners, "cr-partner"));
+        sb.Append(Pick("CrDept", "dl-dept", r.CrDept, Model.Departments, "cr-dept"));
+        sb.Append(Pick("CrAccount", "dl-account", r.CrAccount, Model.Accounts, "cr-account"));
+        sb.Append("</tr>");
+        return new Microsoft.AspNetCore.Html.HtmlString(sb.ToString());
+    }
+}
+
+@section Scripts {
+<partial name="_CodePickerScript" />
+<script>
+(function () {
+    var readOnly = @(ro ? "true" : "false");
+    var body = document.getElementById('voucher-rows');
+    var form = document.getElementById('voucher-form');
+    var maxRows = @VoucherModel.MaxRows;
+    var num = window.kikan.num;
+
+    /* 合計・差額 (WinForms 版 UpdateTotals) */
+    function update() {
+        var dr = 0, cr = 0;
+        body.querySelectorAll('tr.vrow').forEach(function (tr) {
+            dr += num(tr.querySelector('.dr-amount').value);
+            cr += num(tr.querySelector('.cr-amount').value);
+        });
+        document.getElementById('total-debit').textContent = dr.toLocaleString('ja-JP');
+        document.getElementById('total-credit').textContent = cr.toLocaleString('ja-JP');
+        var d = document.getElementById('diff');
+        var diff = dr - cr;
+        if (diff === 0) { d.textContent = dr === 0 ? '' : '貸借一致'; d.className = 'ok'; }
+        else { d.textContent = '差額 ' + diff.toLocaleString('ja-JP'); d.className = 'ng'; }
+        return { dr: dr, cr: cr };
+    }
+    body.addEventListener('input', update);
+    body.addEventListener('focusout', function () { setTimeout(update, 0); });
+
+    /* 計上日を変えたら会計期間を出し直す */
+    var date = document.getElementById('journal-date');
+    var info = document.getElementById('period-info');
+    date.addEventListener('change', function () {
+        if (!date.value) return;
+        fetch('?handler=Period&date=' + encodeURIComponent(date.value), { credentials: 'same-origin' })
+            .then(function (r) { return r.json(); })
+            .then(function (p) { info.textContent = p.text; info.className = p.bad ? 'text-danger' : 'text-sub'; });
+    });
+
+    if (readOnly) return;
+
+    /* 金額は数字だけ (WinForms 版 KeyPress) */
+    body.addEventListener('keypress', function (e) {
+        if (e.target.matches('input.money') && e.key.length === 1 && !/[0-9]/.test(e.key)) e.preventDefault();
+    });
+    /* 金額 : 入るときに全選択 */
+    body.addEventListener('focusin', function (e) {
+        var tr = e.target.closest('tr.vrow');
+        body.querySelectorAll('tr.row-focus').forEach(function (r) { r.classList.remove('row-focus'); });
+        if (tr) { tr.classList.add('row-focus'); lastRow = tr; }
+        if (e.target.matches('input.money')) setTimeout(function () { e.target.select(); }, 0);
+    });
+    /* 金額 : 出るときに整数に丸めて桁区切り (0 は空欄) */
+    body.addEventListener('focusout', function (e) {
+        if (!e.target.matches('input.money')) return;
+        var v = Math.trunc(num(e.target.value));
+        e.target.value = v === 0 ? '' : v.toLocaleString('ja-JP');
+    });
+
+    /* 科目を選ぶと既定の税区分を補完する (費用 → T10 / 収益 → T10S) */
+    body.addEventListener('code-resolved', function (e) {
+        var input = e.target;
+        var isDr = input.classList.contains('dr-account'), isCr = input.classList.contains('cr-account');
+        if (!isDr && !isCr) return;
+        var tr = input.closest('tr');
+        var tax = tr.querySelector(isDr ? '.dr-tax' : '.cr-tax');
+        if (tax.value || !input.value) return;
+        var opt = document.querySelector('#dl-account option[value="' + CSS.escape(input.value) + '"]');
+        if (!opt) return;
+        var code = opt.dataset.type === '@Codes.TypeExpense' ? 'T10' : opt.dataset.type === '@Codes.TypeRevenue' ? 'T10S' : null;
+        if (!code || !document.querySelector('#dl-tax option[value="' + CSS.escape(code) + '"]')) return;
+        tax.value = code;
+        window.kikanCodeInit(tr);
+    });
+
+    var lastRow = null;
+    var seq = 0;
+
+    /* 行追加 (F2)。1 伝票 40 行まで */
+    function addRow() {
+        var rows = body.querySelectorAll('tr.vrow');
+        if (rows.length >= maxRows) {
+            alert('1伝票あたりの行数は ' + maxRows + ' 行までです。');
+            return;
+        }
+        var key = 'n' + Date.now().toString(36) + (seq++);
+        var html = document.getElementById('row-template').innerHTML.split('__i__').join(key);
+        body.insertAdjacentHTML('beforeend', html);
+        var tr = body.lastElementChild;
+        window.kikanCodeInit(tr);
+        var first = tr.querySelector('input.dr-account');
+        if (first) first.focus();
+    }
+    document.getElementById('btn-add').addEventListener('click', addRow);
+
+    /* 行クリア : いま入力している行 (無ければ最後の行) を空にする */
+    document.getElementById('btn-clear').addEventListener('click', function () {
+        var tr = lastRow && body.contains(lastRow) ? lastRow : body.querySelector('tr.vrow:last-child');
+        if (!tr) return;
+        tr.querySelectorAll('input:not([type=hidden])').forEach(function (i) { i.value = ''; });
+        tr.querySelector('.dr-dept').value = '@Codes.DeptCommon';
+        tr.querySelector('.cr-dept').value = '@Codes.DeptCommon';
+        window.kikanCodeInit(tr);
+        update();
+    });
+
+    /* 差額を入れる : 貸借の差額を、金額が空いている側の先頭行に入れる */
+    document.getElementById('btn-balance').addEventListener('click', function () {
+        var t = update();
+        var diff = t.dr - t.cr;
+        if (diff === 0) { alert('貸借は一致しています。'); return; }
+        var rows = Array.prototype.slice.call(body.querySelectorAll('tr.vrow'));
+        if (diff > 0) {
+            var target = rows.filter(function (r) { return r.querySelector('.cr-account').value && num(r.querySelector('.cr-amount').value) === 0; })[0];
+            if (!target) { alert('差額を入れる貸方の行がありません。貸方科目を入力してください。'); return; }
+            target.querySelector('.cr-amount').value = Math.trunc(diff).toLocaleString('ja-JP');
+        } else {
+            var target2 = rows.filter(function (r) { return r.querySelector('.dr-account').value && num(r.querySelector('.dr-amount').value) === 0; })[0];
+            if (!target2) { alert('差額を入れる借方の行がありません。借方科目を入力してください。'); return; }
+            target2.querySelector('.dr-amount').value = Math.trunc(-diff).toLocaleString('ja-JP');
+        }
+        update();
+    });
+
+    /* キー操作 : F2 = 行追加 / Ctrl+Enter = 保存 */
+    document.addEventListener('keydown', function (e) {
+        if (e.key === 'F2') { e.preventDefault(); addRow(); }
+        else if (e.key === 'Enter' && e.ctrlKey) {
+            e.preventDefault();
+            if (document.activeElement) document.activeElement.blur();
+            var save = document.getElementById('btn-save');
+            if (form.requestSubmit) form.requestSubmit(save); else save.click();
+        }
+    });
+
+    update();
+})();
+</script>
+}

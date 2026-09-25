@@ -1,0 +1,65 @@
+@page
+@model ExpenseAccounting.Web.Pages.Construction.EstimatesModel
+@{
+    ViewData["Title"] = "積算";
+    var back = Uri.EscapeDataString(Model.CurrentUrl);
+}
+<div class="page-header">
+    <h1>積算</h1>
+    <p>内訳書を作って工事価格を求めます。確定すると、見積と実行予算へそのまま渡せます。</p>
+</div>
+
+<form method="get" class="filter">
+    <label>状態
+        <select asp-for="Status" data-autosubmit>
+            @for (var i = 0; i < ExpenseAccounting.Web.Pages.Construction.EstimatesModel.StatusItems.Length; i++)
+            {
+                <option value="@i">@ExpenseAccounting.Web.Pages.Construction.EstimatesModel.StatusItems[i]</option>
+            }
+        </select>
+    </label>
+    <label>積算日 <input asp-for="From" type="date" /> 〜 <input asp-for="To" type="date" /></label>
+    <label>キーワード <input asp-for="Keyword" placeholder="件名・積算番号" class="w-m" /></label>
+    <button type="submit" class="btn primary">検索</button>
+</form>
+
+<div class="card">
+    <h2>積算一覧</h2>
+    <partial name="_Grid" model="Model.Grid" />
+</div>
+
+<form method="post" class="toolbar">
+    <a class="btn primary" href="/Construction/EstimateEdit?returnUrl=@back">新規作成</a>
+    <a class="btn" data-grid="grid" data-need-select="積算を選んでください。" data-nav="/Construction/EstimateEdit?id={id}&returnUrl=@back">編集</a>
+    <a class="btn" data-grid="grid" data-need-select="複写する積算を選んでください。" data-nav="/Construction/EstimateEdit?copyFrom={id}&returnUrl=@back">複写して新規</a>
+    <button class="btn" asp-page-handler="Fix" data-grid="grid" data-need-select="積算を選んでください。"
+            data-confirm="{label} を確定します。確定後は内容を変えられません。">確定</button>
+    <button class="btn" asp-page-handler="ToSalesQuote" data-grid="grid" data-need-select="積算を選んでください。" data-confirm-map="quote"
+            data-confirm="{label} から販売見積を作ります。">見積へ</button>
+    <button class="btn" asp-page-handler="ToBudget" data-grid="grid" data-need-select="積算を選んでください。" data-confirm-map="budget"
+            data-confirm="{label} から工事実行予算を作ります。">実行予算へ</button>
+    <button class="btn danger" asp-page-handler="Delete" data-grid="grid" data-need-select="積算を選んでください。"
+            data-confirm="{label} を削除します。">削除</button>
+    <span class="spacer"></span>
+    <span class="summary">@Model.Summary</span>
+</form>
+<p class="hint">行をダブルクリックすると編集画面を開きます。</p>
+
+@section Scripts {
+<script>
+(function () {
+    /* 選んだ積算に合わせて確認文を差し替える (出せない積算は確認を出さずにサーバーで理由を返す) */
+    var map = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.ConfirmMap));
+    window.addEventListener('click', function (e) {
+        var b = e.target.closest('[data-confirm-map]');
+        if (!b) return;
+        var row = kikan.selectedRow(b.dataset.grid);
+        if (!row) return;
+        var m = map[row.dataset.key];
+        if (!m) return;
+        var t = m[b.dataset.confirmMap];
+        if (t) b.dataset.confirm = t; else delete b.dataset.confirm;
+    }, true);
+})();
+</script>
+}

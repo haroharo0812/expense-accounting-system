@@ -1,0 +1,76 @@
+@page
+@model ExpenseAccounting.Web.Pages.Sales.ReceiptsModel
+@{
+    ViewData["Title"] = "入金業務";
+    var back = Uri.EscapeDataString(Model.CurrentUrl);
+}
+<div class="page-header">
+    <h1>入金業務</h1>
+    <p>得意先からの入金を登録し、発行済みの請求書に充当して売掛金を消し込みます。確定すると入金の仕訳を起票します。</p>
+</div>
+
+<form method="get" class="filter">
+    <label>状態
+        <select asp-for="Status">
+            @for (var i = 0; i < ExpenseAccounting.Web.Pages.Sales.ReceiptsModel.Statuses.Length; i++)
+            {
+                <option value="@i">@ExpenseAccounting.Web.Pages.Sales.ReceiptsModel.Statuses[i]</option>
+            }
+        </select>
+    </label>
+    <label>得意先
+        <select asp-for="PartnerCode" class="w-l">
+            <option value="">すべて</option>
+            @foreach (var p in Model.Partners)
+            {
+                <option value="@p.PartnerCode">@p.PartnerCode @p.PartnerName</option>
+            }
+        </select>
+    </label>
+    <label>入金日 <input asp-for="From" type="date" /> 〜 <input asp-for="To" type="date" /></label>
+    <label>キーワード <input asp-for="Keyword" placeholder="入金番号・備考" class="w-m" /></label>
+    <button type="submit" class="btn primary">検索</button>
+</form>
+
+<partial name="_Grid" model="Model.Grid" />
+
+<form method="post" class="toolbar" id="receipt-actions">
+    <a class="btn primary" href="/Sales/ReceiptEdit?returnUrl=@back">入金を登録</a>
+    <a class="btn" data-grid="grid" data-need-select="対象の入金を選択してください。" data-nav="/Sales/ReceiptEdit?id={id}&returnUrl=@back">編集</a>
+    <button type="button" class="btn" id="confirm-btn">確定</button>
+    <button type="submit" class="btn" asp-page-handler="Confirm" id="confirm-submit" hidden></button>
+    <button class="btn" asp-page-handler="CancelConfirm" data-grid="grid" data-need-select="対象の入金を選択してください。"
+            data-prompt="{label}&#10;&#10;確定を取り消して消込を戻します。&#10;仕訳が転記済みの場合は赤伝を作成します。理由を入力してください。"
+            data-prompt-title="確定の取消" data-prompt-required>確定取消</button>
+    <button class="btn" asp-page-handler="Delete" data-grid="grid" data-need-select="対象の入金を選択してください。"
+            data-confirm="{label}&#10;&#10;この入金を削除しますか? 元に戻せません。">削除</button>
+    <a class="btn" href="@Model.HandlerUrl("Csv")">CSV出力</a>
+    <input type="hidden" name="id" id="confirm-id" value="" disabled />
+    <span class="spacer"></span>
+    <div style="text-align:right">
+        <div class="summary">@Model.Summary</div>
+        <div class="@(Model.OutstandingOverdue ? "text-danger" : "text-sub")">@Model.Outstanding</div>
+    </div>
+</form>
+<p class="hint">行をダブルクリックすると編集を開きます (未確定の入金のみ編集できます)。</p>
+
+@section Scripts {
+<script>
+(function () {
+    /* [確定] : 状態を確かめてから確認を出す (WinForms 版 ReceiptListView.Confirm と同じ順) */
+    var texts = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.ConfirmTexts.ToDictionary(k => k.Key, v => new { ok = v.Value.CanConfirm, msg = v.Value.Message })));
+    document.getElementById('confirm-btn').addEventListener('click', function () {
+        var row = window.kikan.selectedRow('grid');
+        if (!row) { alert('対象の入金を選択してください。'); return; }
+        var t = texts[row.dataset.key];
+        if (!t) return;
+        if (!t.ok) { alert(t.msg); return; }
+        if (!confirm(t.msg)) return;
+        var id = document.getElementById('confirm-id');
+        id.disabled = false;
+        id.value = row.dataset.key;
+        document.getElementById('confirm-submit').click();
+    });
+})();
+</script>
+}

@@ -1,0 +1,134 @@
+@page
+@model ExpenseAccounting.Web.Pages.Manufacturing.InventoryModel
+@using ExpenseAccounting.Web.Pages.Manufacturing
+@{
+    ViewData["Title"] = "在庫管理";
+    var baseQuery = $"?State={Uri.EscapeDataString(Model.State ?? "")}&Keyword={Uri.EscapeDataString(Model.Keyword ?? "")}";
+    var selQuery = baseQuery + (Model.Selected is null ? "" : "&sel=" + Uri.EscapeDataString(InventoryModel.KeyOf(Model.Selected)));
+}
+<div class="page-header">
+    <h1>在庫管理</h1>
+    <p>商品と状態 (材料・仕掛品・半製品・製品) ごとの在庫です。評価は移動平均で、入出庫はすべて履歴に残ります。</p>
+</div>
+
+@if (!string.IsNullOrEmpty(Model.WarnNow))
+{
+    <div class="flash warn pre" role="alert">@Model.WarnNow<button type="button" class="flash-close" aria-label="閉じる">×</button></div>
+}
+
+@if (Model.ShowReceive)
+{
+    /* 在庫の入庫 (WinForms 版 InventoryReceiveForm)。仕入や期首の受け入れに使う */
+    <form method="post" class="card" id="receive-form" style="border-color:var(--primary)">
+        <h2>在庫の入庫</h2>
+        <div class="form-grid">
+            <label>商品</label>
+            <select name="productCode" class="w-xl">
+                @foreach (var p in Model.Products)
+                {
+                    <option value="@p.ProductCode">@p.ToString()</option>
+                }
+            </select>
+            <label>状態</label>
+            <div>
+                <select name="stockState" class="w-s">
+                    @foreach (var s in InventoryModel.ReceiveStates)
+                    {
+                        <option value="@s">@Codes.StockStateName(s)</option>
+                    }
+                </select>
+                <span class="text-sub" style="margin-left:16px">入庫日</span>
+                <input type="date" name="date" value="@DateTime.Today.ToString("yyyy-MM-dd")" class="w-m" />
+            </div>
+            <label>数量</label>
+            <div>
+                <input name="qty" id="rcv-qty" value="1" class="number w-s" />
+                <span class="text-sub" style="margin-left:16px">単価 (税抜)</span>
+                <input name="unitCost" id="rcv-cost" class="money w-m" />
+            </div>
+            <label></label>
+            <div class="text-sub" id="rcv-info">入庫額 0 円</div>
+            <label>摘要</label>
+            <input name="description" value="仕入" class="w-xl" maxlength="200" />
+        </div>
+        <div class="toolbar">
+            <span class="spacer"></span>
+            <button type="submit" class="btn primary" asp-page-handler="Receive">入庫する</button>
+            <a class="btn" href="@selQuery">キャンセル</a>
+        </div>
+    </form>
+}
+
+@if (Model.ShowAdjust && Model.Selected is { } item)
+{
+    /* 棚卸調整 */
+    <form method="post" class="card" style="border-color:var(--primary)">
+        <h2>棚卸調整 - @item.ProductName (@item.StockStateName)</h2>
+        <p class="text-sub">帳簿数量 @item.Quantity.ToString("N2") / 単価 @item.UnitCost.ToString("N2") 円</p>
+        <div class="form-grid">
+            <label>実地数量</label>
+            <input name="qty" value="@item.Quantity.ToString("0.##")" class="number w-s" />
+            <label>理由</label>
+            <input name="reason" value="棚卸" class="w-xl" maxlength="200" />
+        </div>
+        <div class="toolbar">
+            <span class="spacer"></span>
+            <button type="submit" class="btn primary" asp-page-handler="Adjust">調整する</button>
+            <a class="btn" href="@selQuery">キャンセル</a>
+        </div>
+    </form>
+}
+
+<form method="get" class="filter">
+    <label>状態
+        <select asp-for="State" class="w-s" data-autosubmit>
+            @foreach (var s in InventoryModel.States)
+            {
+                <option value="@s.Code">@s.Name</option>
+            }
+        </select>
+    </label>
+    <label>キーワード <input asp-for="Keyword" placeholder="商品コード・商品名" class="w-l" /></label>
+    <button type="submit" class="btn primary">検索</button>
+</form>
+
+<div class="card" id="stock-card" data-base="@baseQuery" data-current="@(Model.Selected is null ? "" : InventoryModel.KeyOf(Model.Selected))">
+    <h2>在庫</h2>
+    <partial name="_Grid" model="Model.Grid" />
+</div>
+
+<div class="toolbar">
+    <a class="btn primary" href="@selQuery&receive=true">入庫</a>
+    <a class="btn" data-grid="grid" data-need-select="対象の在庫を選択してください。"
+       data-nav="@(baseQuery)&sel={id}&adjust=true">棚卸調整</a>
+    <a class="btn" href="@Model.HandlerUrl("Csv")">CSV出力</a>
+    <span class="spacer"></span>
+    <span class="bold text-primary">@Model.Summary</span>
+</div>
+
+<div class="card">
+    <h2>入出庫の履歴@(Model.Selected is null ? "" : $" - {Model.Selected.ProductName} ({Model.Selected.StockStateName})")</h2>
+    <partial name="_Grid" model="Model.Moves" />
+    <p class="hint">在庫の行を選ぶと、その在庫の履歴に切り替わります (最新 200 件)。</p>
+</div>
+
+@section Scripts {
+<script>
+(function () {
+    /* 在庫の行を選んだら、その在庫の入出庫履歴を出す (WinForms 版 SelectionChanged → ReloadMoves) */
+    var card = document.getElementById('stock-card');
+    document.getElementById('grid').addEventListener('grid-select', function (e) {
+        if (e.detail.key === card.dataset.current) return;
+        window.location.href = card.dataset.base + '&sel=' + encodeURIComponent(e.detail.key);
+    });
+
+    /* 入庫額 = 数量 × 単価 */
+    var qty = document.getElementById('rcv-qty'), cost = document.getElementById('rcv-cost');
+    function updateInfo() {
+        var v = kikan.num(qty.value) * kikan.num(cost.value);
+        document.getElementById('rcv-info').textContent = '入庫額 ' + Math.round(v).toLocaleString('ja-JP') + ' 円';
+    }
+    if (qty && cost) { qty.addEventListener('input', updateInfo); cost.addEventListener('input', updateInfo); updateInfo(); }
+})();
+</script>
+}

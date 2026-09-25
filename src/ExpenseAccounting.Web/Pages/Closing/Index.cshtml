@@ -1,0 +1,138 @@
+@page
+@model ExpenseAccounting.Web.Pages.Closing.IndexModel
+@{
+    ViewData["Title"] = "月次締め・決算";
+    var tab = Model.CurrentTab;
+}
+<div class="page-header">
+    <h1>月次締め・決算</h1>
+    <p>月次締めを行うと、その月の仕訳は登録・変更できなくなります。決算確定では損益振替と次年度への繰越を行います。</p>
+</div>
+
+<div class="tabs">
+    <a class="@(tab == "monthly" ? "active" : "")" href="@Model.TabUrl("monthly")">月次締め</a>
+    <a class="@(tab == "year" ? "active" : "")" href="@Model.TabUrl("year")">決算確定</a>
+    <a class="@(tab == "opening" ? "active" : "")" href="@Model.TabUrl("opening")">期首残高</a>
+</div>
+
+@if (tab == "monthly")
+{
+    <form method="get" class="filter">
+        <input type="hidden" name="Tab" value="monthly" />
+        <input type="hidden" name="CloseYear" value="@Model.CloseYear" />
+        <input type="hidden" name="ObYear" value="@Model.ObYear" />
+        <label>会計年度
+            <select name="Year" data-autosubmit>
+                @foreach (var y in Model.Years)
+                {
+                    <option value="@y.Year" selected="@(y.Year == Model.Year)">@y.Year</option>
+                }
+            </select>
+        </label>
+    </form>
+
+    <div class="split" style="grid-template-columns: minmax(0, 48fr) minmax(0, 52fr)">
+        <div class="card">
+            <h2>会計期間</h2>
+            <partial name="_Grid" model="Model.PeriodGrid" />
+        </div>
+        <div class="card">
+            <h2>締め前チェック</h2>
+            <partial name="_Grid" model="Model.Checks" />
+        </div>
+    </div>
+
+    <form method="post" class="toolbar">
+        <button class="btn primary" asp-page-handler="CloseMonthly" data-grid="periods" data-need-select="締める会計期間を選択してください。"
+                data-confirm="{label} を締めます。&#10;&#10;締めた後は、この期間の日付で仕訳を登録・変更できなくなります。&#10;よろしいですか?">この期間を締める</button>
+        @if (Model.SelectedPeriod is { IsClosed: false })
+        {
+            <button type="button" class="btn" onclick="alert('この期間は締められていません。')">締めを解除</button>
+        }
+        else
+        {
+            <button class="btn" asp-page-handler="ReopenMonthly" data-grid="periods" data-need-select="対象の会計期間を選択してください。"
+                    data-prompt="{label} の締めを解除します。&#10;&#10;解除の理由を入力してください。(監査ログに記録されます)"
+                    data-prompt-title="締め解除" data-prompt-required>締めを解除</button>
+        }
+        <a class="btn" href="@Model.CurrentUrl">再チェック</a>
+    </form>
+}
+else if (tab == "year")
+{
+    <div class="card">
+        <form method="get" class="filter" style="border:none;padding:0;margin:0 0 8px">
+            <input type="hidden" name="Tab" value="year" />
+            <input type="hidden" name="Year" value="@Model.Year" />
+            <input type="hidden" name="ObYear" value="@Model.ObYear" />
+            <label>対象年度
+                <select name="CloseYear" data-autosubmit>
+                    @foreach (var y in Model.Years)
+                    {
+                        <option value="@y.Year" selected="@(y.Year == Model.CloseYear)">@y.Year</option>
+                    }
+                </select>
+            </label>
+        </form>
+        <div class="pre">決算確定では次の処理を行います。
+  1. 損益振替仕訳 (収益・費用 → 損益 → 繰越利益剰余金) を作成し転記します。
+  2. 次年度を作成し、貸借対照表科目の残高を次年度の期首残高として繰り越します。
+  3. 会計年度を「決算済」にします。以後、その年度の仕訳は登録・変更できません。</div>
+    </div>
+
+    <div class="card">
+        <h2>決算前チェック</h2>
+        <partial name="_Grid" model="Model.YearChecks" />
+    </div>
+
+    <form method="post" class="toolbar">
+        @if (Model.YearBlockingMessage is { } block)
+        {
+            <button type="button" class="btn danger" data-message="@block" onclick="alert(this.dataset.message)">決算を確定する</button>
+        }
+        else
+        {
+            <button class="btn danger" asp-page-handler="CloseFiscalYear" data-confirm="@Model.YearConfirmMessage">決算を確定する</button>
+        }
+        <a class="btn" href="@Model.CurrentUrl">再チェック</a>
+    </form>
+}
+else
+{
+    <form method="get" class="filter">
+        <input type="hidden" name="Tab" value="opening" />
+        <input type="hidden" name="Year" value="@Model.Year" />
+        <input type="hidden" name="CloseYear" value="@Model.CloseYear" />
+        <label>会計年度
+            <select name="ObYear" data-autosubmit>
+                @foreach (var y in Model.Years)
+                {
+                    <option value="@y.Year" selected="@(y.Year == Model.ObYear)">@y.Year</option>
+                }
+            </select>
+        </label>
+        <span class="bold @(Model.ObBalanced ? "text-accent" : "text-danger")">@Model.ObSummary</span>
+    </form>
+
+    <div class="card">
+        <h2>期首残高 (前期繰越)</h2>
+        <partial name="_Grid" model="Model.Opening" />
+    </div>
+
+    <div class="toolbar">
+        <a class="btn" href="@Model.HandlerUrl("Csv")">CSV出力</a>
+    </div>
+}
+
+@section Scripts {
+<script>
+(function () {
+    /* 会計期間の行を選ぶと、その期間の締め前チェックを出し直す (WinForms 版の SelectionChanged) */
+    var url = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.PeriodUrlTemplate()));
+    var t = document.getElementById('periods');
+    if (t) t.addEventListener('grid-select', function (e) {
+        location.href = url.replace('__P__', encodeURIComponent(e.detail.key));
+    });
+})();
+</script>
+}

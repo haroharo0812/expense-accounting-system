@@ -1,0 +1,25 @@
+@model (string Key, ExpenseAccounting.Web.Pages.Construction.ProjectBudgetModel.LineInput Line)
+@{
+    var k = Model.Key;
+    var l = Model.Line;
+    string N(string field) => $"Lines[{k}].{field}";
+}
+<tr>
+    <td>
+        <input type="hidden" name="Lines.Index" value="@k" />
+        <select name="@N("CostCategory")" class="cat">
+            @foreach (var c in ExpenseAccounting.Web.Pages.Construction.ProjectBudgetModel.Categories)
+            {
+                <option value="@c" selected="@(c == l.CostCategory)">@Codes.CostCategoryName(c)</option>
+            }
+        </select>
+    </td>
+    <td><input name="@N("ItemName")" value="@l.ItemName" maxlength="200" /></td>
+    <td><input name="@N("Spec")" value="@l.Spec" maxlength="200" /></td>
+    <td><input name="@N("Quantity")" value="@l.Quantity" class="qty" style="text-align:right" /></td>
+    <td><input name="@N("UnitName")" value="@l.UnitName" maxlength="20" /></td>
+    <td><input name="@N("UnitPrice")" value="@l.UnitPrice" class="money price" /></td>
+    <td class="num amount">@GridModel.Yen(l.Amount)</td>
+    <td><input name="@N("Remarks")" value="@l.Remarks" maxlength="200" /></td>
+    <td><button type="button" class="btn small row-remove">削除</button></td>
+</tr>

@@ -1,0 +1,207 @@
+@page
+@model ExpenseAccounting.Web.Pages.Hr.EmployeeEditModel
+@{
+    var e = Model.E;
+    ViewData["Title"] = e.EmployeeId == 0 ? "社員の登録" : $"社員 - {e.DisplayName}";
+    ViewData["Feature"] = Codes.Features.HrEmployee;
+}
+<div class="page-header">
+    <h1>社員情報</h1>
+    <p>所属・役職・基本給を変更すると、人事異動の履歴が自動で残ります。</p>
+</div>
+
+<form method="post" id="employee-form">
+    <input type="hidden" asp-for="Id" />
+    <input type="hidden" asp-for="ReturnUrl" />
+    <input type="hidden" asp-for="RowVersion" />
+
+    <div class="card">
+        <h2>基本情報</h2>
+        <div class="form-grid two">
+            <label asp-for="EmployeeNo" class="req">社員番号</label>
+            <input asp-for="EmployeeNo" class="w-s" />
+            <label asp-for="UserId">利用者</label>
+            <div class="field-inline">
+                <select asp-for="UserId" class="w-l">
+                    <option value="">(ログインしない社員)</option>
+                    @foreach (var u in Model.Users)
+                    {
+                        <option value="@u.UserId">@u.ToString()</option>
+                    }
+                </select>
+                <span style="margin-left:12px">在籍</span>
+                <select asp-for="EmpStatus" class="w-s">
+                    @foreach (var s in ExpenseAccounting.Web.Pages.Hr.EmployeeEditModel.Statuses)
+                    {
+                        <option value="@s">@Codes.EmployeeStatusName(s)</option>
+                    }
+                </select>
+            </div>
+
+            <label asp-for="LastName" class="req">姓</label>
+            <div class="field-inline">
+                <input asp-for="LastName" class="w-s" />
+                <span style="margin-left:12px">名</span>
+                <input asp-for="FirstName" class="w-s" />
+            </div>
+            <label asp-for="Gender">性別</label>
+            <select asp-for="Gender" class="w-s">
+                <option value="">(未設定)</option>
+                @foreach (var g in ExpenseAccounting.Web.Pages.Hr.EmployeeEditModel.Genders)
+                {
+                    <option value="@g">@Codes.GenderName(g)</option>
+                }
+            </select>
+
+            <label asp-for="LastNameKana">セイ</label>
+            <div class="field-inline">
+                <input asp-for="LastNameKana" class="w-s" />
+                <span style="margin-left:12px">メイ</span>
+                <input asp-for="FirstNameKana" class="w-s" />
+            </div>
+            <label asp-for="BirthDate">生年月日</label>
+            <div class="field-inline">
+                <input asp-for="BirthDate" type="date" class="w-m" id="birth" />
+                <label class="field-inline" style="margin-left:8px"><input asp-for="HasBirth" id="has-birth" /> 生年月日あり</label>
+            </div>
+
+            <label asp-for="DeptCode">所属</label>
+            <div class="field-inline">
+                <select asp-for="DeptCode" class="w-m">
+                    @foreach (var d in Model.Departments)
+                    {
+                        <option value="@d.DeptCode">@d.ToString()</option>
+                    }
+                </select>
+                <span style="margin-left:12px">役職</span>
+                <select asp-for="PositionCode" class="w-m" id="position">
+                    <option value="" data-allowance="0">(役職なし)</option>
+                    @foreach (var p in Model.Positions)
+                    {
+                        <option value="@p.PositionCode" data-allowance="@p.Allowance.ToString("0")">@p.PositionName</option>
+                    }
+                </select>
+            </div>
+            <label asp-for="EmploymentType">雇用区分</label>
+            <select asp-for="EmploymentType" class="w-m">
+                @foreach (var t in ExpenseAccounting.Web.Pages.Hr.EmployeeEditModel.Types)
+                {
+                    <option value="@t">@Codes.EmploymentTypeName(t)</option>
+                }
+            </select>
+
+            <label asp-for="HireDate">入社日</label>
+            <input asp-for="HireDate" type="date" class="w-m" />
+            <label asp-for="RetireDate">退職日</label>
+            <div class="field-inline">
+                <input asp-for="RetireDate" type="date" class="w-m" id="retire" />
+                <label class="field-inline" style="margin-left:8px"><input asp-for="HasRetire" id="has-retire" /> 退職日あり</label>
+            </div>
+
+            <label asp-for="PostalCode">郵便番号</label>
+            <input asp-for="PostalCode" class="w-s" />
+            <label asp-for="Address">住所</label>
+            <input asp-for="Address" class="w-full" />
+
+            <label asp-for="Phone">電話</label>
+            <input asp-for="Phone" class="w-m" />
+            <label asp-for="EmergencyName">緊急連絡先</label>
+            <div class="field-inline">
+                <input asp-for="EmergencyName" class="w-m" placeholder="氏名" />
+                <input asp-for="EmergencyPhone" class="w-m" placeholder="電話" />
+            </div>
+
+            <label asp-for="BasicSalary">基本給</label>
+            <div class="field-inline">
+                <input asp-for="BasicSalary" asp-format="{0:0}" type="text" class="money w-s" id="basic" />
+                <span style="margin-left:12px">通勤手当</span>
+                <input asp-for="CommuteAllowance" asp-format="{0:0}" type="text" class="money w-s" id="commute" />
+            </div>
+            <label asp-for="ResidentTax">住民税</label>
+            <input asp-for="ResidentTax" asp-format="{0:0}" type="text" class="money w-s" />
+
+            <label asp-for="DependentCount">扶養親族</label>
+            <div class="field-inline">
+                <input asp-for="DependentCount" type="number" min="0" max="20" class="number w-xs" />
+                <label class="field-inline" style="margin-left:12px"><input asp-for="HasSpouse" /> 配偶者あり</label>
+            </div>
+            <label>加入</label>
+            <div class="field-inline">
+                <label class="field-inline"><input asp-for="HealthInsured" /> 健康保険</label>
+                <label class="field-inline" style="margin-left:12px"><input asp-for="PensionInsured" /> 厚生年金</label>
+                <label class="field-inline" style="margin-left:12px"><input asp-for="EmploymentInsured" /> 雇用保険</label>
+            </div>
+
+            <label asp-for="Remarks">備考</label>
+            <input asp-for="Remarks" class="w-full" style="grid-column: 2 / -1" />
+
+            <label></label>
+            <div class="text-sub" id="estimate" style="grid-column: 2 / -1">@Model.EstimateText</div>
+        </div>
+    </div>
+
+    <div class="card">
+        <h2>固定の手当</h2>
+        <table class="edit" style="width:100%">
+            <thead><tr><th style="width:220px">項目</th><th style="width:130px">金額</th><th>備考</th><th style="width:60px"></th></tr></thead>
+            <tbody id="pay-rows">
+                @for (var i = 0; i < Model.Pays.Count; i++)
+                {
+                    <partial name="_PayRow" model='new ExpenseAccounting.Web.Pages.Hr.PayRow("k" + i, Model.Pays[i], Model.PayItems)' />
+                }
+            </tbody>
+        </table>
+        <template id="pay-template">
+            <partial name="_PayRow" model='new ExpenseAccounting.Web.Pages.Hr.PayRow("__i__", new ExpenseAccounting.Web.Pages.Hr.EmployeeEditModel.PayInput(), Model.PayItems)' />
+        </template>
+        <div class="toolbar">
+            <button type="button" class="btn" data-add-row="pay-template" data-target="pay-rows">手当を追加</button>
+            <span class="hint">金額が 0 の行と、同じ項目の 2 行目以降は保存しません。</span>
+        </div>
+    </div>
+
+    @if (Model.PendingWarnings is { Count: > 0 } warns)
+    {
+        <div class="flash warn pre">@string.Join("\n", warns.Select(i => $"[{i.Target}] {i.Message}"))
+
+このまま保存しますか?</div>
+        <input type="hidden" name="WarningsConfirmed" value="true" />
+    }
+
+    <div class="toolbar">
+        <span class="spacer"></span>
+        <button type="submit" class="btn primary" asp-page-handler="Save">@(Model.PendingWarnings is { Count: > 0 } ? "警告を確認して保存" : "保存")</button>
+        <a class="btn" href="@Model.Back">閉じる</a>
+    </div>
+</form>
+
+@section Scripts {
+<script>
+(function () {
+    function link(checkId, inputId) {
+        var c = document.getElementById(checkId), i = document.getElementById(inputId);
+        function sync() { i.disabled = !c.checked; }
+        c.addEventListener('change', sync);
+        sync();
+    }
+    link('has-birth', 'birth');
+    link('has-retire', 'retire');
+
+    /* 入力中の月額の目安 (WinForms 版 UpdateEstimate) */
+    var basic = document.getElementById('basic');
+    var commute = document.getElementById('commute');
+    var position = document.getElementById('position');
+    function estimate() {
+        var b = window.kikan.num(basic.value);
+        var c = window.kikan.num(commute.value);
+        var opt = position.selectedOptions[0];
+        var a = opt ? Number(opt.dataset.allowance || 0) : 0;
+        document.getElementById('estimate').textContent =
+            '月額の目安 : 基本給 ' + window.kikan.yen(b) + ' + 役職手当 ' + window.kikan.yen(a) +
+            ' + 通勤手当 ' + window.kikan.yen(c) + ' = ' + window.kikan.yen(b + a + c) + ' 円 (固定の手当は別)';
+    }
+    [basic, commute].forEach(function (x) { x.addEventListener('input', estimate); });
+    position.addEventListener('change', estimate);
+})();
+</script>
+}

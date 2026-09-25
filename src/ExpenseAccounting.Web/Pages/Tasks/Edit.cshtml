@@ -1,0 +1,164 @@
+@page
+@model ExpenseAccounting.Web.Pages.Tasks.EditModel
+@{
+    var t = Model.T;
+    ViewData["Title"] = t.TaskId == 0 ? "作業依頼の作成" : $"作業依頼 - {t.TaskNo}";
+    ViewData["Feature"] = Codes.Features.Task;
+}
+<div class="page-header">
+    <h1>作業依頼</h1>
+    <p>担当者・期限・進捗を決めて作業を追いかけます。状態や担当を変えると履歴に残ります。</p>
+</div>
+
+<form method="post" id="task-form">
+    <input type="hidden" asp-for="Id" />
+    <input type="hidden" asp-for="ReturnUrl" />
+    <input type="hidden" asp-for="RowVersion" />
+
+    <div class="card">
+        <div class="form-grid two">
+            <label>番号</label>
+            <div class="bold">@(string.IsNullOrEmpty(t.TaskNo) ? "(保存時に採番)" : t.TaskNo)
+                <span class="@Model.StatusCss" style="margin-left:24px">状態 : @t.StatusName</span></div>
+            <label asp-for="Priority">優先度</label>
+            <div class="field-inline">
+                <select asp-for="Priority" class="w-s">
+                    @foreach (var p in ExpenseAccounting.Web.Pages.Tasks.EditModel.PriorityChoices)
+                    {
+                        <option value="@p">@Codes.PriorityName(p)</option>
+                    }
+                </select>
+                <span style="margin-left:16px">進捗</span>
+                <input asp-for="Progress" class="number w-xs" style="text-align:right" /> %
+            </div>
+
+            <label asp-for="Title" class="req">件名</label>
+            <input asp-for="Title" class="w-full" maxlength="200" style="grid-column: 2 / -1" />
+
+            <label asp-for="RequesterUserId" class="req">依頼者</label>
+            <select asp-for="RequesterUserId" class="w-l">
+                @foreach (var u in Model.Users)
+                {
+                    <option value="@u.UserId">@u.ToString()</option>
+                }
+            </select>
+            <label asp-for="AssigneeUserId">担当者</label>
+            <div class="field-inline">
+                <select asp-for="AssigneeUserId" class="w-l">
+                    <option value="">(未割当)</option>
+                    @foreach (var u in Model.Users)
+                    {
+                        <option value="@u.UserId">@u.ToString()</option>
+                    }
+                </select>
+                <span style="margin-left:12px">担当部門</span>
+                <select asp-for="DeptCode" class="w-m">
+                    <option value="">(指定なし)</option>
+                    @foreach (var d in Model.Departments)
+                    {
+                        <option value="@d.DeptCode">@d.ToString()</option>
+                    }
+                </select>
+            </div>
+
+            <label asp-for="StartDate">開始</label>
+            <div class="field-inline">
+                <input asp-for="StartDate" type="date" class="w-m" />
+                <span style="margin-left:12px">期限</span>
+                <input asp-for="DueDate" type="date" class="w-m" />
+            </div>
+            <label asp-for="Estimated">見積工数</label>
+            <div class="field-inline">
+                <input asp-for="Estimated" class="number w-xs" style="text-align:right" /> 時間
+                <span style="margin-left:16px">状態を変更</span>
+                <select asp-for="WorkStatus" class="w-m">
+                    @foreach (var s in ExpenseAccounting.Web.Pages.Tasks.EditModel.StatusChoices)
+                    {
+                        <option value="@s">@Codes.WorkTaskStatusName(s)</option>
+                    }
+                </select>
+            </div>
+
+            <label asp-for="RelatedType">関連</label>
+            <div class="field-inline" style="grid-column: 2 / -1">
+                <select asp-for="RelatedType" id="related-type" class="w-s">
+                    @foreach (var (code, name) in ExpenseAccounting.Web.Pages.Tasks.EditModel.RelatedTypes)
+                    {
+                        <option value="@code">@name</option>
+                    }
+                </select>
+                <select id="related-none" class="w-l" disabled><option></option></select>
+                @foreach (var (code, items) in Model.RelatedItems)
+                {
+                    Model.RelatedIds.TryGetValue(code, out var selectedId);
+                    <select name="RelatedIds[@code]" class="w-l related-item" data-type="@code" style="display:none">
+                        <option value=""></option>
+                        @foreach (var (id, name) in items)
+                        {
+                            if (id == selectedId)
+                            {
+                                <option value="@id" selected>@name</option>
+                            }
+                            else
+                            {
+                                <option value="@id">@name</option>
+                            }
+                        }
+                    </select>
+                }
+            </div>
+        </div>
+    </div>
+
+    <div class="card">
+        <h2>内容</h2>
+        <textarea asp-for="Description" rows="8" class="w-full"></textarea>
+    </div>
+
+    @if (Model.PendingWarnings is { Count: > 0 } warns)
+    {
+        <div class="flash warn pre">@string.Join("\n", warns.Select(i => $"[{i.Target}] {i.Message}"))
+
+このまま保存しますか?</div>
+        <input type="hidden" name="WarningsConfirmed" value="true" />
+    }
+
+    <div class="toolbar">
+        <span class="spacer"></span>
+        <button type="submit" class="btn primary" asp-page-handler="Save">@(Model.PendingWarnings is { Count: > 0 } ? "警告を確認して保存" : "保存")</button>
+        <a class="btn" href="@Model.Back">閉じる</a>
+    </div>
+</form>
+
+<div class="card">
+    <h2>対応履歴</h2>
+    <partial name="_Grid" model="Model.History" />
+    <form method="post" asp-page-handler="AddComment" class="toolbar">
+        <input type="hidden" name="Id" value="@t.TaskId" />
+        <label class="field-inline">コメント <input name="NewComment" class="w-l" style="width:420px" /></label>
+        <label class="field-inline">作業時間 <input name="SpentHours" value="0" class="number w-xs" style="text-align:right" /></label>
+        <button type="submit" class="btn">履歴に追加</button>
+    </form>
+</div>
+
+@section Scripts {
+<script>
+(function () {
+    /* 関連の種別を選ぶと、その種別の候補だけを出す (WinForms 版 LoadRelatedItems) */
+    var type = document.getElementById('related-type');
+    function update() {
+        var any = false;
+        document.querySelectorAll('select.related-item').forEach(function (s) {
+            var on = s.dataset.type === type.value;
+            s.style.display = on ? '' : 'none';
+            s.disabled = !on;
+            if (on) any = true;
+        });
+        document.getElementById('related-none').style.display = any ? 'none' : '';
+    }
+    type.addEventListener('change', update);
+    update();
+})();
+</script>
+}
+

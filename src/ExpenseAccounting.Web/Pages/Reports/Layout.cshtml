@@ -1,0 +1,11 @@
+@page
+@model ExpenseAccounting.Web.Pages.Reports.LayoutModel
+@{
+    ViewData["Title"] = "帳票レイアウト設定";
+}
+<div class="page-header">
+    <h1>帳票レイアウト設定</h1>
+    <p>帳票ごとに、出す列・順序・幅・寄せ・書式と、用紙や余白を決めます。ここで決めた形が、Excel 出力と印刷の両方に効きます。</p>
+</div>
+
+<partial name="_LayoutEditor" model="Model" />

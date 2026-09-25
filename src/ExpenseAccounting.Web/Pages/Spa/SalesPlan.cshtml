@@ -1,0 +1,216 @@
+@page
+@model ExpenseAccounting.Web.Pages.Spa.SalesPlanModel
+@using ExpenseAccounting.Web.Pages.Spa
+@{
+    ViewData["Title"] = "販売計画";
+    var selQuery = $"?sel={Model.Selected?.PlanId ?? 0}";
+}
+<div class="page-header">
+    <h1>販売計画</h1>
+    <p>店舗 × 商品 × 月の販売計画を立てます。[生産計画へ展開] を押すと、在庫を差し引いた正味の所要量で生産計画を作ります。</p>
+</div>
+
+@if (Model.Editing is { } plan)
+{
+    <form method="post" class="card" style="border-color:var(--primary)" id="plan-form">
+        <h2>@(plan.PlanId == 0 ? "販売計画の作成" : $"販売計画 - {plan.PlanNo}")</h2>
+        <input type="hidden" name="planId" value="@plan.PlanId" />
+        <div class="form-grid">
+            <label>名称</label>
+            <input name="title" value="@plan.Title" class="w-xl" maxlength="120" required />
+
+            <label>期間</label>
+            <div>
+                <input type="date" name="planFrom" value="@plan.PlanFrom.ToString("yyyy-MM-dd")" class="w-m" />
+                <span class="text-sub" style="margin:0 8px">〜</span>
+                <input type="date" name="planTo" value="@plan.PlanTo.ToString("yyyy-MM-dd")" class="w-m" />
+            </div>
+
+            <label>備考</label>
+            <input name="remarks" value="@plan.Remarks" class="w-xl" maxlength="400" />
+        </div>
+
+        <h3 style="margin-top:16px">明細 (店舗 × 商品 × 月)</h3>
+        <table class="grid" id="line-table">
+            <thead>
+                <tr>
+                    <th style="width:200px">店舗 (空なら全店)</th>
+                    <th style="width:300px">商品</th>
+                    <th style="width:130px">対象月 (yyyy-MM)</th>
+                    <th style="width:110px" class="right">計画数</th>
+                    <th style="width:120px" class="right">計画売価</th>
+                    <th style="width:220px">備考</th>
+                    <th style="width:40px"></th>
+                </tr>
+            </thead>
+            <tbody>
+                @{
+                    var rows = plan.Lines.Count > 0
+                        ? plan.Lines
+                        : new List<SalesPlanLine> { new() { TargetMonth = plan.PlanFrom.ToString("yyyy-MM") } };
+                }
+                @foreach (var l in rows)
+                {
+                    <tr>
+                        <td>
+                            <select name="lineStore" class="w-l">
+                                <option value="">(全店)</option>
+                                @foreach (var s in Model.Stores)
+                                {
+                                    <option value="@s.StoreCode" selected="@(l.StoreCode == s.StoreCode)">@s.StoreCode @s.StoreName</option>
+                                }
+                            </select>
+                        </td>
+                        <td>
+                            <select name="lineProduct" class="w-xl">
+                                <option value=""></option>
+                                @foreach (var p in Model.Products)
+                                {
+                                    <option value="@p.ProductCode" selected="@(l.ProductCode == p.ProductCode)">@p.ProductCode @p.ProductName</option>
+                                }
+                            </select>
+                        </td>
+                        <td><input name="lineMonth" value="@l.TargetMonth" class="w-s" maxlength="7" placeholder="2026-10" /></td>
+                        <td><input name="lineQty" value="@(l.PlanQty == 0 ? "" : l.PlanQty.ToString("0.###"))" class="number w-s" /></td>
+                        <td><input name="linePrice" value="@(l.PlanPrice == 0 ? "" : l.PlanPrice.ToString("0"))" class="money w-s" /></td>
+                        <td><input name="lineRemarks" value="@l.Remarks" class="w-l" maxlength="200" /></td>
+                        <td><button type="button" class="btn small" data-remove-row>削除</button></td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+
+        <div class="toolbar">
+            <button type="button" class="btn" id="add-line">行を追加</button>
+            <button type="button" class="btn" id="expand-stores">店舗ごとに展開</button>
+            <span class="spacer"></span>
+            <button type="submit" class="btn primary" asp-page-handler="Save">保存</button>
+            <a class="btn" href="@selQuery">キャンセル</a>
+        </div>
+        <p class="hint">「店舗ごとに展開」は、店舗を空にした行を全店舗へ均等に割り振ります。端数は 1 店目に寄せます。</p>
+    </form>
+}
+
+@if (Model.ShowRelease && Model.Selected is { } target)
+{
+    <form method="post" class="card" style="border-color:var(--primary)">
+        <h2>生産計画へ展開 - @target.PlanNo @target.Title</h2>
+        <input type="hidden" name="planId" value="@target.PlanId" />
+        <p class="@(target.Status == Codes.PlanFixed && !target.IsReleased ? "text-sub" : "text-warning")">@Model.ReleaseNote</p>
+        <div class="form-grid">
+            <label>作る部門</label>
+            <select name="deptCode" class="w-l">
+                @foreach (var d in Model.Departments)
+                {
+                    <option value="@d.DeptCode">@d.DeptCode @d.DeptName</option>
+                }
+            </select>
+        </div>
+        <div class="toolbar">
+            <span class="spacer"></span>
+            <button type="submit" class="btn primary" asp-page-handler="Release"
+                    data-confirm="正味所要量の行で生産計画を作ります。よろしいですか。">生産計画を作る</button>
+            <a class="btn" href="@selQuery">キャンセル</a>
+        </div>
+    </form>
+}
+
+<div class="card" id="plan-card">
+    <h2>販売計画</h2>
+    <partial name="_Grid" model="Model.Grid" />
+</div>
+
+<div class="toolbar">
+    <a class="btn primary" href="?edit=0">新規作成</a>
+    <a class="btn" data-grid="grid" data-need-select="編集する計画を選択してください。"
+       data-nav="?sel={id}&edit={id}">編集</a>
+    <form method="post" style="display:inline">
+        <input type="hidden" name="planId" value="@(Model.Selected?.PlanId ?? 0)" />
+        <button type="submit" class="btn" asp-page-handler="Fix"
+                data-confirm="確定すると明細は変更できません。よろしいですか。">確定</button>
+        <button type="submit" class="btn danger" asp-page-handler="Delete"
+                data-confirm="この販売計画を削除しますか。">削除</button>
+    </form>
+    <a class="btn primary" href="@selQuery&release=true">生産計画へ展開</a>
+    <span class="spacer"></span>
+    <a class="btn" href="@Model.HandlerUrl("Csv")">CSV 出力</a>
+    <span class="bold text-primary">@Model.Summary</span>
+</div>
+
+<div class="split" style="grid-template-columns: minmax(0, 1fr) minmax(0, 1fr)">
+    <div class="card">
+        <h2>明細@(Model.Selected is null ? "" : $" - {Model.Selected.PlanNo}")</h2>
+        <partial name="_Grid" model="Model.Lines" />
+    </div>
+    <div class="card">
+        <h2>正味所要量 (この数で生産計画を作ります)</h2>
+        <partial name="_Grid" model="Model.Net" />
+        <p class="hint">@Model.NetNote</p>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+(function () {
+    /* 計画の行を選んだら、その計画の明細と正味所要量に切り替える */
+    var grid = document.getElementById('grid');
+    if (grid) grid.addEventListener('grid-select', function (e) {
+        window.location.href = '?sel=' + encodeURIComponent(e.detail.key);
+    });
+
+    var table = document.getElementById('line-table');
+    if (!table) return;
+    var body = table.tBodies[0];
+
+    function blankRow() {
+        var tr = body.rows[0].cloneNode(true);
+        tr.querySelectorAll('input').forEach(function (i) { i.value = ''; });
+        tr.querySelectorAll('select').forEach(function (s) { s.selectedIndex = 0; });
+        return tr;
+    }
+
+    document.getElementById('add-line').addEventListener('click', function () {
+        body.appendChild(blankRow());
+    });
+
+    /* 行の削除。最後の 1 行は消さず、中身だけ空にする */
+    table.addEventListener('click', function (e) {
+        if (!e.target.matches('[data-remove-row]')) return;
+        var tr = e.target.closest('tr');
+        if (body.rows.length > 1) { tr.remove(); return; }
+        tr.querySelectorAll('input').forEach(function (i) { i.value = ''; });
+        tr.querySelectorAll('select').forEach(function (s) { s.selectedIndex = 0; });
+    });
+
+    /* 全店ぶんの行を、店舗ごとの行へ均等に割り振る (WinForms 版 ExpandToStores) */
+    document.getElementById('expand-stores').addEventListener('click', function () {
+        var storeOptions = Array.from(body.rows[0].querySelector('select[name=lineStore]').options)
+            .filter(function (o) { return o.value !== ''; });
+        if (storeOptions.length === 0) { alert('先に店舗を登録してください。'); return; }
+
+        var targets = Array.from(body.rows).filter(function (tr) {
+            return tr.querySelector('select[name=lineStore]').value === ''
+                && tr.querySelector('select[name=lineProduct]').value !== '';
+        });
+        if (targets.length === 0) { alert('全店ぶんの行がありません。店舗を空にした行を作ってから押してください。'); return; }
+        if (!confirm('全店ぶんの ' + targets.length + ' 行を、' + storeOptions.length + ' 店舗へ均等に割り振ります。よろしいですか。')) return;
+
+        targets.forEach(function (tr) {
+            var qty = kikan.num(tr.querySelector('input[name=lineQty]').value);
+            var each = Math.floor(qty / storeOptions.length);
+            var rest = qty - each * storeOptions.length;
+
+            storeOptions.forEach(function (opt, i) {
+                var value = each + (i === 0 ? rest : 0);
+                if (value <= 0) return;
+                var copy = tr.cloneNode(true);
+                copy.querySelector('select[name=lineStore]').value = opt.value;
+                copy.querySelector('input[name=lineQty]').value = value;
+                body.appendChild(copy);
+            });
+            tr.remove();
+        });
+    });
+})();
+</script>
+}

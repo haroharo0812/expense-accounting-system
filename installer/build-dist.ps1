@@ -31,6 +31,16 @@ if (-not (Get-Command dotnet -ErrorAction SilentlyContinue)) {
     exit 1
 }
 
+# 設定は残す。
+# この dist をそのまま動かしている場合、作り直しで消えると
+# 接続先や Entra ID サインインの設定まで失われる (実際に失われた)。
+# 配布物には含めない。ZIP を作る側で除いている。
+$settingsPath = Join-Path $OutputDir 'appsettings.json'
+$savedSettings = $null
+if (Test-Path $settingsPath) {
+    $savedSettings = Get-Content $settingsPath -Raw -Encoding UTF8
+}
+
 if (Test-Path $OutputDir) { Remove-Item $OutputDir -Recurse -Force }
 New-Item -ItemType Directory -Path $OutputDir | Out-Null
 
@@ -57,6 +67,12 @@ foreach ($proj in $projects) {
 
 # 実行に不要なファイルは落とす
 Get-ChildItem $OutputDir -Filter '*.pdb' | Remove-Item -Force
+
+# 退避しておいた設定を書き戻す
+if ($null -ne $savedSettings) {
+    Set-Content -Path $settingsPath -Value $savedSettings -Encoding UTF8 -NoNewline
+    Write-Host '  appsettings.json は元の内容を残しました。' -ForegroundColor DarkGray
+}
 
 $size = (Get-ChildItem $OutputDir -Recurse | Measure-Object Length -Sum).Sum / 1MB
 $count = (Get-ChildItem $OutputDir -Recurse -File).Count

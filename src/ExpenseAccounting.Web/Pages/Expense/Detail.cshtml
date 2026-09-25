@@ -1,0 +1,52 @@
+@page
+@model ExpenseAccounting.Web.Pages.Expense.DetailModel
+@{
+    var r = Model.R;
+    ViewData["Title"] = $"経費申請の詳細 - {r.RequestNo}";
+    var confirmHead = $"{r.RequestNo} {r.Title}";
+}
+<div class="card">
+    <h1 style="font-size:20px;color:var(--primary)">@r.RequestNo&nbsp;&nbsp;&nbsp;@r.Title</h1>
+    <div style="display:flex;gap:16px;align-items:flex-start;margin-top:10px">
+        <span class="badge @Model.BadgeClass" style="font-size:13px;padding:4px 16px">@r.StatusName</span>
+        <div class="pre">@Model.InfoText</div>
+    </div>
+</div>
+
+<div class="split" style="grid-template-columns: minmax(0, 3fr) minmax(320px, 2fr)">
+    <div class="card">
+        <h2>経費明細</h2>
+        <partial name="_Grid" model="Model.Lines" />
+        <div class="flash info" style="margin:8px 0 0">@Model.TotalsText</div>
+        <p class="hint">領収書ファイルがある明細はダブルクリックで開きます。</p>
+    </div>
+    <div>
+        <div class="card">
+            <h2>承認ルート</h2>
+            <partial name="_Grid" model="Model.Tasks" />
+        </div>
+        <div class="card">
+            <h2>証憑</h2>
+            <partial name="_Evidence" model='new EvidenceBox(EvidenceSource.ExpenseRequest, r.RequestId, true, Model.CurrentUrl)' />
+        </div>
+        <div class="card">
+            <h2>処理履歴</h2>
+            <partial name="_Grid" model="Model.History" />
+        </div>
+    </div>
+</div>
+
+<form method="post" class="toolbar">
+    <span class="spacer"></span>
+    @if (Model.CanJournalize)
+    {
+        <a class="btn primary" href="/Accounting/JournalPreview?requestId=@r.RequestId&returnUrl=@Uri.EscapeDataString(Model.CurrentUrl)">仕訳を起票</a>
+    }
+    @if (Model.CanApprove)
+    {
+        <button class="btn" asp-page-handler="Return" data-prompt="@confirmHead&#10;&#10;申請者が修正できる状態に戻します。理由を入力してください。" data-prompt-title="申請の差戻し" data-prompt-required>差戻し</button>
+        <button class="btn danger" asp-page-handler="Reject" data-prompt="@confirmHead&#10;&#10;却下するとワークフローは終了します。理由を入力してください。" data-prompt-title="申請の却下" data-prompt-required>却下</button>
+        <button class="btn primary" asp-page-handler="Approve" data-prompt="@confirmHead&#10;合計 @r.TotalAmount.ToString("N0") 円&#10;&#10;この申請を承認します。(コメントは任意)" data-prompt-title="申請の承認">承認する</button>
+    }
+    <a class="btn" href="@Model.Back">閉じる</a>
+</form>

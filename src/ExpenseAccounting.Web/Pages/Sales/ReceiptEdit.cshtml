@@ -1,0 +1,164 @@
+@page
+@model ExpenseAccounting.Web.Pages.Sales.ReceiptEditModel
+@{
+    var c = Model.Current;
+    ViewData["Title"] = c.ReceiptId == 0 ? "入金の登録" : $"入金の編集 - {c.ReceiptNo}";
+    ViewData["Feature"] = Codes.Features.ArReceipt;
+    var warnNow = ViewData["Warn"] as string;
+}
+<div class="page-header">
+    <h1>@(c.ReceiptId == 0 ? "入金の登録" : $"入金の編集 - {c.ReceiptNo}")</h1>
+    <p>得意先の未入金の請求書を並べ、入金額を充当します。起票される仕訳をその場で確認できます。</p>
+</div>
+@if (!string.IsNullOrEmpty(warnNow))
+{
+    <div class="flash warn pre">@warnNow</div>
+}
+
+<form method="post" id="receipt-form">
+    <input type="hidden" asp-for="Id" />
+    <input type="hidden" asp-for="ReturnUrl" />
+    <button type="submit" id="h-partner" asp-page-handler="Partner" hidden></button>
+    <button type="submit" id="h-amount" asp-page-handler="Amount" hidden></button>
+    <button type="submit" id="h-recalc" asp-page-handler="Recalc" hidden></button>
+
+    <div class="card">
+        <h2>入金の内容</h2>
+        <div class="form-grid two">
+            <label asp-for="PartnerCode" class="req">得意先</label>
+            <select asp-for="PartnerCode" class="w-l" data-on-change="h-partner">
+                <option value=""></option>
+                @foreach (var p in Model.Partners)
+                {
+                    <option value="@p.PartnerCode">@p.PartnerCode @p.PartnerName</option>
+                }
+            </select>
+            <label asp-for="ReceiptDate" class="req">入金日</label>
+            <input asp-for="ReceiptDate" type="date" class="w-m" data-on-change="h-recalc" />
+
+            <label asp-for="DepositAccountCode" class="req">入金口座</label>
+            <select asp-for="DepositAccountCode" class="w-l" data-on-change="h-recalc">
+                @foreach (var a in Model.Accounts)
+                {
+                    <option value="@a.AccountCode">@a.AccountCode @a.AccountName</option>
+                }
+            </select>
+            <span></span><span></span>
+
+            <label asp-for="Amount" class="req">入金額</label>
+            <input asp-for="Amount" type="text" class="money w-m" value="@Model.Amount.ToString("0")" data-on-change="h-amount" />
+            <label asp-for="FeeAmount">振込手数料</label>
+            <div>
+                <input asp-for="FeeAmount" type="text" class="money w-s" value="@Model.FeeAmount.ToString("0")" data-on-change="h-amount" />
+                <span class="text-sub">(先方が差し引いた当社負担分)</span>
+            </div>
+
+            <label asp-for="Remarks">備考</label>
+            <input asp-for="Remarks" class="w-full" style="grid-column: 2 / -1" />
+        </div>
+    </div>
+
+    <div class="card">
+        <h2>消込 (この得意先の未入金の請求書)</h2>
+        <div class="grid-wrap">
+            <table class="edit" id="details">
+                <thead>
+                    <tr>
+                        <th style="min-width:118px">請求番号</th>
+                        <th style="min-width:210px">件名</th>
+                        <th style="width:88px">請求日</th>
+                        <th style="width:88px">入金期日</th>
+                        <th style="width:108px" class="num">請求額</th>
+                        <th style="width:100px" class="num">入金済</th>
+                        <th style="width:108px" class="num">残額</th>
+                        <th style="width:118px">充当額</th>
+                        <th style="width:110px" class="num">充当後残額</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (Model.Rows.Count == 0)
+                    {
+                        <tr><td colspan="9" class="text-sub">@(string.IsNullOrEmpty(Model.PartnerCode) ? "得意先を選ぶと、未入金の請求書が並びます。" : "この得意先に未入金の請求書はありません。")</td></tr>
+                    }
+                    @for (var i = 0; i < Model.Rows.Count; i++)
+                    {
+                        var r = Model.Rows[i];
+                        <tr>
+                            <td style="background:var(--surface)">
+                                <input type="hidden" name="Details.Index" value="d@(i)" />
+                                <input type="hidden" name="Details[d@(i)].InvoiceId" value="@r.InvoiceId" />
+                                @r.No
+                            </td>
+                            <td style="background:var(--surface)">@r.Title</td>
+                            <td style="background:var(--surface)">@r.Date.ToString("yyyy/MM/dd")</td>
+                            <td style="background:var(--surface)" class="@(r.Overdue ? "text-danger" : "")">@r.Due.ToString("yyyy/MM/dd")</td>
+                            <td class="num" style="background:var(--surface)">@r.Amount.ToString("#,##0")</td>
+                            <td class="num" style="background:var(--surface)">@r.Received.ToString("#,##0")</td>
+                            <td class="num" style="background:var(--surface)">@r.Outstanding.ToString("#,##0")</td>
+                            <td><input name="Details[d@(i)].Applied" value="@r.Applied.ToString("0")" class="money" data-on-change="h-recalc" /></td>
+                            <td class="num" style="background:var(--surface)">@r.After.ToString("#,##0")</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        <div class="toolbar">
+            <button type="submit" class="btn" asp-page-handler="Auto">期日の古い順に自動充当</button>
+            <button type="submit" class="btn" asp-page-handler="Clear">充当をクリア</button>
+            <span class="bold @Model.TotalsCss" style="margin-left:24px">@Model.TotalsText</span>
+        </div>
+    </div>
+
+    <div class="card">
+        <h2>起票される仕訳</h2>
+        <partial name="_Grid" model="Model.Preview" />
+        <div class="@(Model.Balanced ? "text-sub" : "text-danger")" style="margin-top:6px">@Model.Balance</div>
+    </div>
+
+    @if (Model.PendingWarnings is { Count: > 0 } warns)
+    {
+        <div class="flash warn pre">@string.Join("\n", warns.Select(w => $"[{w.Target}] {w.Message}"))
+
+@(Model.PendingConfirm ? "この内容で確定しますか?" : "この内容で保存しますか?")</div>
+    }
+
+    <div class="toolbar">
+        <label class="field-inline"><input asp-for="PostJournal" type="checkbox" /> 確定と同時に仕訳を転記する</label>
+        <span class="spacer"></span>
+        @if (Model.PendingWarnings is { Count: > 0 })
+        {
+            <input type="hidden" name="WarningsConfirmed" value="true" />
+            @if (Model.PendingConfirm)
+            {
+                <button type="submit" class="btn" asp-page-handler="Save">下書き保存</button>
+                <button type="submit" class="btn primary" asp-page-handler="SaveConfirm">警告を確認して確定する</button>
+            }
+            else
+            {
+                <button type="submit" class="btn primary" asp-page-handler="Save">警告を確認して保存する</button>
+                <button type="submit" class="btn" asp-page-handler="SaveConfirm">保存して確定</button>
+            }
+        }
+        else
+        {
+            <button type="submit" class="btn" asp-page-handler="Save">下書き保存</button>
+            <button type="submit" class="btn primary" asp-page-handler="SaveConfirm">保存して確定</button>
+        }
+        <a class="btn" href="@Model.Back">閉じる</a>
+    </div>
+</form>
+
+@section Scripts {
+<script>
+(function () {
+    /* 値を変えたら、WinForms 版と同じ手順でサーバーが計算し直す
+       (得意先 → 候補の読み直し / 入金額・手数料 → 自動充当 / 入金日・口座・充当額 → 丸めと仕訳の出し直し) */
+    document.getElementById('receipt-form').addEventListener('change', function (e) {
+        var target = e.target.dataset ? e.target.dataset.onChange : null;
+        if (!target) return;
+        if (e.target.type === 'date' && !e.target.value) return;
+        document.getElementById(target).click();
+    });
+})();
+</script>
+}

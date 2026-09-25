@@ -1,4 +1,4 @@
-using Microsoft.Data.SqlClient;
+﻿using Microsoft.Data.SqlClient;
 using ExpenseAccounting.Core.Data;
 using ExpenseAccounting.Core.Models;
 
@@ -629,7 +629,11 @@ WHERE SalesQuotationId = @Id;",
                 DeptCode = q.DeptCode,
                 Title = $"{q.QuoteNo} {q.Title}",
                 OrderDate = DateTime.Today,
-                DeliveryDate = q.DeliveryDate,
+                // 見積の希望納期が既に過ぎている場合は引き継がない。
+                // 発注日より前の納期は指定できないため (未定として発注者が入れ直す)。
+                DeliveryDate = q.DeliveryDate is { } wish && wish.Date >= DateTime.Today
+                    ? wish
+                    : null,
                 DeliveryPlace = q.DeliveryPlace,
                 Status = Codes.PoDraft,
                 Remarks = $"販売見積 {q.QuoteNo} ({q.PartnerName}) から作成",

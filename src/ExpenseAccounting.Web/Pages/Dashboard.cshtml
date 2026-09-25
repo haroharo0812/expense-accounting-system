@@ -1,0 +1,40 @@
+@page
+@model DashboardModel
+@{
+    ViewData["Title"] = "ダッシュボード";
+}
+<div class="page-header">
+    <h1>ダッシュボード</h1>
+    <p>自分の申請状況と、対応が必要な業務をまとめて表示します。</p>
+</div>
+
+<div class="cards">
+    @foreach (var t in Model.Tiles)
+    {
+        var body = $"<div class=\"label\">{System.Net.WebUtility.HtmlEncode(t.Caption)}</div><div class=\"value\" style=\"color:{t.Color}\">{System.Net.WebUtility.HtmlEncode(t.Value)}</div><div class=\"sub\">{System.Net.WebUtility.HtmlEncode(t.Sub ?? "")}</div>";
+        <div class="kpi" style="border-top:4px solid @t.Color">
+            @if (t.Href is not null)
+            {
+                <a href="@t.Href" style="color:inherit;display:block">@Html.Raw(body)</a>
+            }
+            else
+            {
+                @Html.Raw(body)
+            }
+        </div>
+    }
+</div>
+
+<div class="cols">
+    <div class="card">
+        <h2>最近の自分の申請</h2>
+        <partial name="_Grid" model="Model.Recent" />
+        <div class="toolbar"><span class="spacer"></span><a href="/Expense">経費申請一覧へ</a></div>
+    </div>
+    <div class="card">
+        <h2>自分が承認するもの</h2>
+        <partial name="_Grid" model="Model.Approval" />
+        <div class="toolbar"><span class="spacer"></span><a href="/Approval">承認画面へ</a></div>
+    </div>
+</div>
+<p class="hint">行をダブルクリックすると詳細を開きます。</p>

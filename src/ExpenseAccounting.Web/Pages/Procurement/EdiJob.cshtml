@@ -1,0 +1,69 @@
+@page
+@model ExpenseAccounting.Web.Pages.Procurement.EdiJobModel
+@{
+    var j = Model.J;
+    ViewData["Title"] = $"EDI 実行ログ - {j.InterfaceName} ({j.StartedAt:yyyy/MM/dd HH:mm})";
+    ViewData["Feature"] = Codes.Features.ProcEdi;
+}
+<div class="page-header">
+    <h1>EDI 実行ログの詳細</h1>
+    <p>取り込んだファイル・明細のエラー・失敗通知を確認します。</p>
+</div>
+
+<div class="card">
+    <div style="display:flex;gap:16px;align-items:flex-start">
+        <span class="badge @Model.BadgeClass" style="font-size:13px;padding:4px 16px;min-width:80px;text-align:center">@j.StatusName</span>
+        <div class="pre">@Model.SummaryText</div>
+    </div>
+</div>
+
+<div class="card">
+    <h2>取り込んだファイル</h2>
+    <partial name="_Grid" model="Model.Files" />
+</div>
+
+<div class="card">
+    <h2>明細のエラー</h2>
+    <partial name="_Grid" model="Model.Errors" />
+</div>
+
+<div class="card">
+    <h2>失敗通知</h2>
+    <partial name="_Grid" model="Model.Notifications" />
+</div>
+
+<form method="post" class="toolbar">
+    <span class="spacer"></span>
+    <button type="button" class="btn" id="copy-body" data-need-select="コピーする通知を選択してください。">通知本文をコピー</button>
+    <button class="btn" asp-page-handler="Resend" data-grid="notifications" data-need-select="再送する通知を選択してください。">通知を再送</button>
+    <a class="btn" href="@Model.Back">閉じる</a>
+</form>
+
+<script type="application/json" id="notification-bodies">@Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.NotificationBodies))</script>
+@section Scripts {
+<script>
+(function () {
+    /* メールが送れない環境でも内容を渡せるように、件名と本文をクリップボードへ */
+    var bodies = JSON.parse(document.getElementById('notification-bodies').textContent || '{}');
+    document.getElementById('copy-body').addEventListener('click', function () {
+        var row = kikan.selectedRow('notifications');
+        if (!row) { alert(this.dataset.needSelect); return; }
+        var text = bodies[row.dataset.key];
+        if (!text) return;
+        function done() { alert('通知の件名と本文をクリップボードにコピーしました。'); }
+        if (navigator.clipboard && window.isSecureContext) {
+            navigator.clipboard.writeText(text).then(done, function () { fallback(text); });
+        } else {
+            fallback(text);
+        }
+        function fallback(t) {
+            var ta = document.createElement('textarea');
+            ta.value = t; ta.style.position = 'fixed'; ta.style.opacity = '0';
+            document.body.appendChild(ta); ta.select();
+            try { document.execCommand('copy'); done(); } catch (e) { window.prompt('コピーしてください', t); }
+            ta.remove();
+        }
+    });
+})();
+</script>
+}

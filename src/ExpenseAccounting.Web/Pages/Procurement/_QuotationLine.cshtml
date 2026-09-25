@@ -1,0 +1,28 @@
+@model ExpenseAccounting.Web.Pages.Procurement.QuotationLineRow
+@{
+    var k = Model.Key;
+    var l = Model.Line;
+    string N(string field) => $"Lines[{k}].{field}";
+}
+<tr data-key="@k">
+    <td>
+        <input type="hidden" name="Lines.Index" value="@k" />
+        <input type="hidden" name="@N("LineId")" value="@l.LineId" />
+        <input name="@N("ItemName")" value="@l.ItemName" maxlength="200" />
+    </td>
+    <td><input name="@N("Spec")" value="@l.Spec" maxlength="200" /></td>
+    <td><input name="@N("Qty")" value="@l.Qty" class="number qty" /></td>
+    <td><input name="@N("UnitName")" value="@l.UnitName" maxlength="20" /></td>
+    <td><input name="@N("Price")" value="@l.Price" class="money price" /></td>
+    <td class="num amount" style="background:var(--grid-alt)">@l.Amount.ToString("#,##0")</td>
+    <td>
+        <select name="@N("TaxCode")">
+            @foreach (var t in Model.Page.Taxes)
+            {
+                <option value="@t.TaxCode" selected="@(t.TaxCode == l.TaxCode)">@t.TaxName</option>
+            }
+        </select>
+    </td>
+    <td><input name="@N("Note")" value="@l.Note" maxlength="200" /></td>
+    <td class="nowrap"><button type="button" class="btn small line-delete">行削除</button></td>
+</tr>

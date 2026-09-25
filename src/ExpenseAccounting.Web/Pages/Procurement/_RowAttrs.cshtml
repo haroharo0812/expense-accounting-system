@@ -1,0 +1,29 @@
+@model ExpenseAccounting.Web.Pages.Procurement.RowAttrs
+@*
+    行を選んだら、その行の確認文などをボタンの data-* 属性へ写す (RowAttrs.cs の説明を参照)。
+    一覧 (_Grid) より後ろに置くこと。
+*@
+<script type="application/json" id="rowattrs-@Model.GridId">@Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.Rows))</script>
+<script>
+(function () {
+    var data = JSON.parse(document.getElementById('rowattrs-@Model.GridId').textContent || '{}');
+    var table = document.getElementById('@Model.GridId');
+    if (!table) return;
+    function apply(key) {
+        var info = data[key] || {};
+        document.querySelectorAll('[data-row-attrs][data-grid="@Model.GridId"]').forEach(function (el) {
+            el.getAttribute('data-row-attrs').split(';').forEach(function (pair) {
+                var p = pair.split('=');
+                if (p.length < 2) return;
+                var attr = 'data-' + p[0].trim();
+                var v = info[p[1].trim()];
+                if (v === null || v === undefined || v === false) el.removeAttribute(attr);
+                else el.setAttribute(attr, v === true ? '' : String(v));
+            });
+        });
+    }
+    table.addEventListener('grid-select', function (e) { apply(e.detail.key); });
+    var sel = table.querySelector('tbody tr.selected');
+    if (sel) apply(sel.dataset.key);
+})();
+</script>

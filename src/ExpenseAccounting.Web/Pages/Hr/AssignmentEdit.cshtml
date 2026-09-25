@@ -1,0 +1,142 @@
+@page
+@model ExpenseAccounting.Web.Pages.Hr.AssignmentEditModel
+@{
+    ViewData["Title"] = Model.A.AssignmentId == 0 ? "人員手配の登録" : "人員手配の編集";
+    ViewData["Feature"] = Codes.Features.HrAssignment;
+    var overlap = Model.InitialOverlap;
+}
+<div class="page-header">
+    <h1>人員手配</h1>
+    <p>手配先と社員・期間・稼働率を決めます。同じ日に他の手配があるときは下に表示します。</p>
+</div>
+
+<form method="post" class="card" style="max-width:860px" id="assignment-form">
+    <input type="hidden" asp-for="Id" />
+    <input type="hidden" asp-for="ReturnUrl" />
+    <input type="hidden" asp-for="RowVersion" />
+    <h2>内容</h2>
+    <div class="form-grid">
+        <label asp-for="TargetType">種別</label>
+        <div class="field-inline">
+            <select asp-for="TargetType" id="target-type" class="w-m">
+                @foreach (var t in ExpenseAccounting.Web.Pages.Hr.AssignmentEditModel.Types)
+                {
+                    <option value="@t">@Codes.AssignTargetName(t)</option>
+                }
+            </select>
+            <span style="margin-left:12px">状態</span>
+            <select asp-for="AsgStatus" class="w-s">
+                @foreach (var s in ExpenseAccounting.Web.Pages.Hr.AssignmentEditModel.Statuses)
+                {
+                    <option value="@s">@Codes.AssignStatusName(s)</option>
+                }
+            </select>
+        </div>
+
+        <label>手配先</label>
+        <div>
+            @foreach (var (type, list) in Model.Targets)
+            {
+                Model.TargetIds.TryGetValue(type, out var selected);
+                <select name="TargetIds[@type]" class="target-item" data-type="@type" style="width:420px;display:none">
+                    <option value=""></option>
+                    @foreach (var (id, name) in list)
+                    {
+                        if (id == selected)
+                        {
+                            <option value="@id" selected>@name</option>
+                        }
+                        else
+                        {
+                            <option value="@id">@name</option>
+                        }
+                    }
+                </select>
+            }
+        </div>
+
+        <label asp-for="EmployeeId">社員</label>
+        <div class="field-inline">
+            <select asp-for="EmployeeId" id="employee" class="w-l">
+                <option value=""></option>
+                @foreach (var e in Model.Employees)
+                {
+                    <option value="@e.EmployeeId">@e.DisplayName</option>
+                }
+            </select>
+            <span style="margin-left:12px">役割</span>
+            <input asp-for="RoleName" class="w-m" />
+        </div>
+
+        <label asp-for="StartDate">期間</label>
+        <div class="field-inline">
+            <input asp-for="StartDate" type="date" class="w-m" id="start" /> 〜
+            <input asp-for="EndDate" type="date" class="w-m" id="end" />
+        </div>
+
+        <label asp-for="AllocationRate">稼働率</label>
+        <div class="field-inline">
+            <input asp-for="AllocationRate" type="number" min="1" max="100" class="number w-xs" id="rate" /> %
+            <span style="margin-left:16px">予定工数</span>
+            <input asp-for="PlannedHours" asp-format="{0:0.#}" type="number" min="0" max="100000" step="0.1" class="number w-s" /> 時間
+        </div>
+
+        <label asp-for="Remarks">備考</label>
+        <input asp-for="Remarks" class="w-full" />
+    </div>
+
+    <p id="overlap" class="@(overlap.Warn ? "text-warning" : "text-sub")" style="margin-top:12px">@overlap.Text</p>
+
+    @if (Model.PendingWarnings is { Count: > 0 } warns)
+    {
+        <div class="flash warn pre">@string.Join("\n", warns.Select(i => $"[{i.Target}] {i.Message}"))
+
+このまま保存しますか?</div>
+        <input type="hidden" name="WarningsConfirmed" value="true" />
+    }
+
+    <div class="toolbar">
+        <span class="spacer"></span>
+        <button type="submit" class="btn primary" asp-page-handler="Save">@(Model.PendingWarnings is { Count: > 0 } ? "警告を確認して保存" : "保存")</button>
+        <a class="btn" href="@Model.Back">閉じる</a>
+    </div>
+</form>
+
+@section Scripts {
+<script>
+(function () {
+    /* 種別を選ぶと、その種別の手配先だけを出す (WinForms 版 LoadTargets) */
+    var type = document.getElementById('target-type');
+    function showTargets() {
+        document.querySelectorAll('select.target-item').forEach(function (s) {
+            var on = s.dataset.type === type.value;
+            s.style.display = on ? '' : 'none';
+            s.disabled = !on;
+        });
+    }
+    type.addEventListener('change', showTargets);
+    showTargets();
+
+    /* 社員・期間・稼働率を変えるたびに、その期間の手配状況を出し直す (WinForms 版 UpdateOverlap) */
+    var url = '@Html.Raw(Model.HandlerUrl("Overlap"))';
+    var excludeId = @Model.A.AssignmentId;
+    var emp = document.getElementById('employee'), start = document.getElementById('start'),
+        end = document.getElementById('end'), rate = document.getElementById('rate'), out = document.getElementById('overlap');
+    function update() {
+        if (!emp.value) { out.textContent = ''; return; }
+        var q = '&employeeId=' + encodeURIComponent(emp.value) + '&from=' + encodeURIComponent(start.value) +
+                '&to=' + encodeURIComponent(end.value) + '&rate=' + encodeURIComponent(rate.value || '100') +
+                '&excludeId=' + excludeId;
+        fetch(url + q, { credentials: 'same-origin' })
+            .then(function (res) { return res.ok ? res.json() : null; })
+            .then(function (r) {
+                if (!r) return;
+                out.textContent = r.text;
+                out.className = r.warn ? 'text-warning' : 'text-sub';
+            })
+            .catch(function () { });
+    }
+    [emp, start, end, rate].forEach(function (x) { x.addEventListener('change', update); });
+})();
+</script>
+}

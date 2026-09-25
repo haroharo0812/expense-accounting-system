@@ -1,0 +1,115 @@
+@page
+@model ExpenseAccounting.Web.Pages.Accounting.DueScheduleModel
+@using ExpenseAccounting.Web.Pages.Accounting
+@{
+    ViewData["Title"] = "期日管理・資金繰り";
+}
+<div class="page-header">
+    <h1>期日管理・資金繰り</h1>
+    <p>これから期日が来る入金と支払を並べ、資金の出入りを見ます。集計の行を選ぶと、その内訳が下に出ます。</p>
+</div>
+
+<form method="get" class="filter">
+    <label>期間 <input asp-for="From" type="date" /> 〜 <input asp-for="To" type="date" /></label>
+    <label>単位
+        <select asp-for="Unit">
+            @for (var i = 0; i < DueScheduleModel.Units.Length; i++) { <option value="@i">@DueScheduleModel.Units[i]</option> }
+        </select>
+    </label>
+    <label>区分
+        <select asp-for="Direction">
+            @for (var i = 0; i < DueScheduleModel.Directions.Length; i++) { <option value="@i">@DueScheduleModel.Directions[i]</option> }
+        </select>
+    </label>
+    <label>取引先
+        <select asp-for="Partner" class="w-l">
+            <option value="">すべて</option>
+            @foreach (var p in Model.Partners) { <option value="@p.PartnerCode">@p.PartnerCode @p.PartnerName</option> }
+        </select>
+    </label>
+    <label>期首の残高 <input asp-for="Opening" type="text" class="money w-m" value="@Model.Opening.ToString("0")" /></label>
+    <button type="submit" class="btn primary">表示</button>
+</form>
+
+<div class="toolbar" style="align-items:flex-start">
+    <div>
+        <div class="bold text-primary">@Model.Totals</div>
+        @if (!string.IsNullOrEmpty(Model.Alert))
+        {
+            <div class="@(Model.AlertOverdue ? "text-danger" : "text-sub")">@Model.Alert</div>
+        }
+    </div>
+    <span class="spacer"></span>
+    <span class="text-sub" id="detail-head-top">@Model.Detail?.Head</span>
+    <button type="button" class="btn" id="btn-clear">絞り込みを解除</button>
+</div>
+
+<div class="card">
+    <div class="tabs" id="due-tabs">
+        <button type="button" class="active" data-tab="summary">月別・週別</button>
+        <button type="button" data-tab="by-partner">取引先別</button>
+        <button type="button" data-tab="by-instrument">決済手段別</button>
+    </div>
+    <div data-pane="summary"><partial name="_Grid" model="Model.SummaryGrid" /></div>
+    <div data-pane="by-partner" hidden><partial name="_Grid" model="Model.PartnerGrid" /></div>
+    <div data-pane="by-instrument" hidden><partial name="_Grid" model="Model.InstrumentGrid" /></div>
+</div>
+
+<div class="toolbar">
+    <partial name="_ReportButtons" model='new ReportButtons(ReportCatalog.DueSchedule)' />
+</div>
+
+<div class="card">
+    <h2>内訳</h2>
+    <div id="detail-box">
+        @if (Model.Detail is { } d)
+        {
+            <partial name="_DueDetail" model="d" />
+        }
+    </div>
+</div>
+
+@section Scripts {
+<script>
+(function () {
+    var base = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.HandlerUrl("Detail")));
+    var box = document.getElementById('detail-box');
+    var headTop = document.getElementById('detail-head-top');
+
+    function loadDetail(drill, key) {
+        var url = base + (drill ? '&drill=' + encodeURIComponent(drill) + '&key=' + encodeURIComponent(key) : '');
+        fetch(url, { credentials: 'same-origin' })
+            .then(function (r) { return r.text(); })
+            .then(function (html) {
+                box.innerHTML = html;
+                var h = box.querySelector('[data-detail-head]');
+                headTop.textContent = h ? h.textContent : '';
+            });
+    }
+
+    /* タブ (選んでいるタブの行だけが内訳を絞り込む) */
+    var tabs = document.querySelectorAll('#due-tabs button');
+    tabs.forEach(function (b) {
+        b.addEventListener('click', function () {
+            tabs.forEach(function (x) { x.classList.toggle('active', x === b); });
+            document.querySelectorAll('[data-pane]').forEach(function (p) { p.hidden = p.dataset.pane !== b.dataset.tab; });
+        });
+    });
+
+    /* ドリルダウン */
+    ['summary', 'by-partner', 'by-instrument'].forEach(function (id) {
+        var grid = document.getElementById(id);
+        if (!grid) return;
+        grid.addEventListener('grid-select', function (e) {
+            var drill = id === 'summary' ? 'summary' : id === 'by-partner' ? 'partner' : 'instrument';
+            loadDetail(drill, e.detail.key);
+        });
+    });
+
+    document.getElementById('btn-clear').addEventListener('click', function () {
+        document.querySelectorAll('table.grid tr.selected').forEach(function (r) { r.classList.remove('selected'); });
+        loadDetail(null, null);
+    });
+})();
+</script>
+}

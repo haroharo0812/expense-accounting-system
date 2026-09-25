@@ -1,0 +1,209 @@
+@page
+@model ExpenseAccounting.Web.Pages.Spa.StoresModel
+@using ExpenseAccounting.Web.Pages.Spa
+@{
+    ViewData["Title"] = "店舗・店舗在庫";
+    var baseQuery = $"?Store={Uri.EscapeDataString(Model.Store ?? "")}&Keyword={Uri.EscapeDataString(Model.Keyword ?? "")}&HideZero={Model.HideZero}";
+}
+<div class="page-header">
+    <h1>店舗・店舗在庫</h1>
+    <p>店舗を登録し、本部から店舗への出荷・店舗間の移動と、店舗ごとの在庫を見ます。出荷すると本部の在庫が減り、その単価のまま店舗の在庫になります。</p>
+</div>
+
+@if (Model.Editing is { } store)
+{
+    <form method="post" class="card" style="border-color:var(--primary)">
+        <h2>@(Model.IsNewStore ? "店舗の登録" : $"店舗の修正 - {store.StoreName}")</h2>
+        <input type="hidden" name="isNew" value="@Model.IsNewStore.ToString().ToLowerInvariant()" />
+        <div class="form-grid">
+            <label>店舗コード</label>
+            <div>
+                @if (Model.IsNewStore)
+                {
+                    <input name="code" class="w-s" maxlength="20" required />
+                }
+                else
+                {
+                    @* コードを変えると過去の在庫と切れてしまうので修正させない *@
+                    <input type="hidden" name="code" value="@store.StoreCode" />
+                    <span class="bold">@store.StoreCode</span>
+                }
+                <span class="text-sub" style="margin-left:24px">種類</span>
+                <select name="storeType" class="w-m">
+                    @foreach (var (value, label) in Codes.StoreTypes)
+                    {
+                        <option value="@value" selected="@(store.StoreType == value)">@label</option>
+                    }
+                </select>
+            </div>
+
+            <label>店舗名</label>
+            <input name="name" value="@store.StoreName" class="w-xl" maxlength="80" required />
+
+            <label>店舗名カナ</label>
+            <input name="kana" value="@store.StoreKana" class="w-xl" maxlength="80" />
+
+            <label>部門</label>
+            <div>
+                <select name="deptCode" class="w-l">
+                    <option value="">(指定しない)</option>
+                    @foreach (var d in Model.Departments)
+                    {
+                        <option value="@d.DeptCode" selected="@(store.DeptCode == d.DeptCode)">@d.DeptCode @d.DeptName</option>
+                    }
+                </select>
+                <span class="text-sub" style="margin-left:24px">エリア</span>
+                <input name="area" value="@store.AreaName" class="w-m" maxlength="40" />
+            </div>
+
+            <label>売場面積 (㎡)</label>
+            <div>
+                <input name="floor" value="@(store.FloorSpace?.ToString("0.##"))" class="number w-s" />
+                <span class="text-sub" style="margin-left:24px">表示順</span>
+                <input name="displayOrder" value="@store.DisplayOrder" class="number w-s" />
+            </div>
+
+            <label>開店日 / 閉店日</label>
+            <div>
+                <input type="date" name="openDate" value="@(store.OpenDate?.ToString("yyyy-MM-dd"))" class="w-m" />
+                <span class="text-sub" style="margin:0 8px">〜</span>
+                <input type="date" name="closeDate" value="@(store.CloseDate?.ToString("yyyy-MM-dd"))" class="w-m" />
+                <span class="hint" style="margin-left:16px">閉店した店舗は削除せず、閉店日を入れて残します。</span>
+            </div>
+
+            <label>備考</label>
+            <input name="remarks" value="@store.Remarks" class="w-xl" maxlength="400" />
+
+            <label>使う</label>
+            <div><input type="checkbox" name="isActive" value="true" checked="@store.IsActive" /></div>
+        </div>
+        <div class="toolbar">
+            @if (!Model.IsNewStore)
+            {
+                <button type="submit" class="btn danger" asp-page-handler="DeleteStore"
+                        data-confirm="@store.StoreName を削除しますか。">削除</button>
+            }
+            <span class="spacer"></span>
+            <button type="submit" class="btn primary" asp-page-handler="SaveStore">保存</button>
+            <a class="btn" href="@baseQuery">キャンセル</a>
+        </div>
+    </form>
+}
+
+@if (Model.MoveType is { Length: > 0 })
+{
+    var needFrom = Model.MoveType != Codes.SMoveShip;
+    var needTo = Model.MoveType is Codes.SMoveShip or Codes.SMoveTransfer;
+
+    <form method="post" class="card" style="border-color:var(--primary)">
+        <h2>店舗在庫を動かす - @Model.MoveTypeLabel</h2>
+        <input type="hidden" name="moveType" value="@Model.MoveType" />
+        <div class="form-grid">
+            @if (needFrom)
+            {
+                <label>@(Model.MoveType == Codes.SMoveTransfer ? "移動元の店舗" : "店舗")</label>
+                <select name="fromStore" class="w-l">
+                    @foreach (var s in Model.Stores.Where(s => s.IsActive))
+                    {
+                        <option value="@s.StoreCode" selected="@(Model.Store == s.StoreCode)">@s.StoreCode @s.StoreName</option>
+                    }
+                </select>
+            }
+            @if (needTo)
+            {
+                <label>@(Model.MoveType == Codes.SMoveShip ? "出荷先の店舗" : "移動先の店舗")</label>
+                <select name="toStore" class="w-l">
+                    @foreach (var s in Model.Stores.Where(s => s.IsActive))
+                    {
+                        <option value="@s.StoreCode" selected="@(Model.Store == s.StoreCode)">@s.StoreCode @s.StoreName</option>
+                    }
+                </select>
+            }
+
+            <label>商品</label>
+            <select name="productCode" class="w-xl">
+                @foreach (var p in Model.Products)
+                {
+                    <option value="@p.ProductCode">@p.ProductCode @p.ProductName</option>
+                }
+            </select>
+
+            <label>@(Model.MoveType == Codes.SMoveAdjust ? "数えた数" : "数量")</label>
+            <div>
+                <input name="qty" value="1" class="number w-s" />
+                <span class="text-sub" style="margin-left:24px">日付</span>
+                <input type="date" name="date" value="@DateTime.Today.ToString("yyyy-MM-dd")" class="w-m" />
+                @if (Model.MoveType == Codes.SMoveAdjust)
+                {
+                    <span class="hint" style="margin-left:16px">増減ではなく、数えた結果を入れてください。</span>
+                }
+            </div>
+
+            <label>内容・理由</label>
+            <input name="description" class="w-xl" maxlength="200" />
+        </div>
+        <div class="toolbar">
+            <span class="spacer"></span>
+            <button type="submit" class="btn primary" asp-page-handler="Move">実行</button>
+            <a class="btn" href="@baseQuery">キャンセル</a>
+        </div>
+    </form>
+}
+
+<form method="get" class="filter">
+    <label>店舗
+        <select asp-for="Store" class="w-l" data-autosubmit>
+            <option value="">すべて</option>
+            @foreach (var s in Model.Stores)
+            {
+                <option value="@s.StoreCode">@s.StoreCode @s.StoreName</option>
+            }
+        </select>
+    </label>
+    <label>商品 <input asp-for="Keyword" placeholder="商品コード・商品名" class="w-l" /></label>
+    <label class="inline"><input asp-for="HideZero" data-autosubmit /> 在庫 0 は隠す</label>
+    <button type="submit" class="btn primary">検索</button>
+    <span class="spacer"></span>
+    <span class="bold text-primary">@Model.Summary</span>
+</form>
+
+<div class="card" id="store-card" data-base="@baseQuery">
+    <h2>店舗 (行を選ぶと、その店の在庫だけになります)</h2>
+    <partial name="_Grid" model="Model.Grid" />
+</div>
+
+<div class="toolbar">
+    <a class="btn primary" href="@baseQuery&edit=new">店舗を登録</a>
+    <a class="btn" data-grid="grid" data-need-select="修正する店舗を選択してください。"
+       data-nav="@(baseQuery)&Store={id}&edit={id}">店舗を修正</a>
+    <a class="btn primary" href="@baseQuery&move=@Codes.SMoveShip">本部から出荷</a>
+    <a class="btn" href="@baseQuery&move=@Codes.SMoveTransfer">店舗間の移動</a>
+    <a class="btn" href="@baseQuery&move=@Codes.SMoveReturn">本部へ返品</a>
+    <a class="btn" href="@baseQuery&move=@Codes.SMoveAdjust">棚卸調整</a>
+    <span class="spacer"></span>
+    <a class="btn" href="@Model.HandlerUrl("Csv")">CSV 出力</a>
+</div>
+
+<div class="card">
+    <h2>店舗ごとの在庫</h2>
+    <partial name="_Grid" model="Model.Stock" />
+    <p class="hint">消化率 = 販売数 ÷ 投入数。@Model.WarnPercent.ToString("0")% を下回る行は色を変えています。</p>
+</div>
+
+<div class="card">
+    <h2>直近 3 か月の動き</h2>
+    <partial name="_Grid" model="Model.Moves" />
+</div>
+
+@section Scripts {
+<script>
+(function () {
+    /* 店舗の行を選んだら、その店の在庫だけにする (WinForms 版 CellClick と同じ) */
+    var card = document.getElementById('store-card');
+    var grid = document.getElementById('grid');
+    if (grid) grid.addEventListener('grid-select', function (e) {
+        window.location.href = card.dataset.base.replace(/Store=[^&]*/, 'Store=' + encodeURIComponent(e.detail.key));
+    });
+})();
+</script>
+}

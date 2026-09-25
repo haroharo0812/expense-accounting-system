@@ -1,0 +1,49 @@
+@page
+@model ExpenseAccounting.Web.Pages.Sales.QuotationsModel
+@{
+    ViewData["Title"] = "販売見積";
+    var back = Uri.EscapeDataString(Model.CurrentUrl);
+}
+<div class="page-header">
+    <h1>販売見積</h1>
+    <p>得意先に出す見積です。明細ごとに売価と仕入原価を持たせ、粗利を見ながら金額を決められます。受注すると発注・請求へ展開できます。</p>
+</div>
+
+<form method="get" class="filter">
+    <label>状態
+        <select asp-for="Status">
+            @for (var i = 0; i < ExpenseAccounting.Web.Pages.Sales.QuotationsModel.Statuses.Length; i++)
+            {
+                <option value="@i">@ExpenseAccounting.Web.Pages.Sales.QuotationsModel.Statuses[i]</option>
+            }
+        </select>
+    </label>
+    <label>得意先
+        <select asp-for="PartnerCode" class="w-l">
+            <option value="">すべて</option>
+            @foreach (var p in Model.Partners)
+            {
+                <option value="@p.PartnerCode">@p.PartnerCode @p.PartnerName</option>
+            }
+        </select>
+    </label>
+    <label>見積日 <input asp-for="From" type="date" /> 〜 <input asp-for="To" type="date" /></label>
+    <label>キーワード <input asp-for="Keyword" placeholder="件名・見積番号" class="w-m" /></label>
+    <button type="submit" class="btn primary">検索</button>
+</form>
+
+<partial name="_Grid" model="Model.Grid" />
+
+<form method="post" class="toolbar">
+    <a class="btn primary" href="/Sales/QuotationEdit?returnUrl=@back">見積を作成</a>
+    <a class="btn" data-grid="grid" data-need-select="対象の見積を選択してください。" data-nav="/Sales/QuotationEdit?id={id}&returnUrl=@back">開く</a>
+    <a class="btn" data-grid="grid" data-need-select="対象の見積を選択してください。" data-nav="/Sales/QuotationEdit?copyFrom={id}&returnUrl=@back">複製</a>
+    <button class="btn" asp-page-handler="Cancel" data-grid="grid" data-need-select="対象の見積を選択してください。"
+            data-confirm="{label} を取り消します。よろしいですか?">取消</button>
+    <button class="btn" asp-page-handler="Delete" data-grid="grid" data-need-select="対象の見積を選択してください。"
+            data-confirm="{label} を削除します。よろしいですか?">削除</button>
+    <a class="btn" href="@Model.HandlerUrl("Csv")">CSV出力</a>
+    <span class="spacer"></span>
+    <span class="summary">@Model.Summary</span>
+</form>
+<p class="hint">行をダブルクリックすると見積を開きます。</p>

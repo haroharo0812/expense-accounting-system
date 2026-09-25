@@ -1,0 +1,38 @@
+@page
+@model ExpenseAccounting.Web.Pages.Hr.PayrollInputModel
+@{
+    ViewData["Title"] = $"勤怠の入力 - {Model.D?.EmployeeName}";
+    ViewData["Feature"] = Codes.Features.HrPayroll;
+}
+<div class="page-header">
+    <h1>勤怠の入力</h1>
+    <p>保存すると、この年月の給与を計算し直します。</p>
+</div>
+
+<form method="post">
+    <input type="hidden" asp-for="PayrollId" />
+    <input type="hidden" asp-for="DetailId" />
+    <input type="hidden" asp-for="ReturnUrl" />
+
+    <div class="card">
+        <h2>@Model.P?.PeriodText / @Model.D?.EmployeeNo @Model.D?.EmployeeName</h2>
+        <div class="form-grid">
+            <label asp-for="WorkDays">勤務日数</label>
+            <div>
+                <input asp-for="WorkDays" type="number" min="0" max="31" step="0.1" class="w-s number" /> 日
+                <span class="text-sub" style="margin:0 8px 0 24px">時間外</span>
+                <input asp-for="OvertimeHours" type="number" min="0" max="300" step="0.1" class="w-s number" /> 時間
+            </div>
+            <label asp-for="OtherDeduction">その他控除</label>
+            <div><input asp-for="OtherDeduction" type="text" class="money w-m" value="@Model.OtherDeduction.ToString("0")" /> 円</div>
+            <label asp-for="Remarks">備考</label>
+            <input asp-for="Remarks" class="w-xl" />
+        </div>
+    </div>
+
+    <div class="toolbar">
+        <span class="spacer"></span>
+        <button type="submit" class="btn primary">保存して再計算</button>
+        <a class="btn" href="@Model.Back">閉じる</a>
+    </div>
+</form>

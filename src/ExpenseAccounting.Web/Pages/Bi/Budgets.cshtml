@@ -1,0 +1,102 @@
+@page
+@model ExpenseAccounting.Web.Pages.Bi.BudgetsModel
+@{
+    ViewData["Title"] = "予算入力";
+    var back = Uri.EscapeDataString(Model.CurrentUrl);
+    var cur = Model.Current;
+}
+<div class="page-header">
+    <h1>予算入力</h1>
+    <p>年度と部門ごとに、勘定科目 × 月の予算を入力します。確定すると予実対比の基準になります。</p>
+</div>
+
+<form method="get" class="filter">
+    <label>年度
+        <select name="Year" data-autosubmit class="w-s">
+            @foreach (var y in Model.Years)
+            {
+                <option value="@y" selected="@(y == Model.Year)">@y</option>
+            }
+        </select>
+    </label>
+</form>
+
+<div class="split" style="grid-template-columns: 460px minmax(0, 1fr)">
+    <div class="card">
+        <h2>予算</h2>
+        <partial name="_Grid" model="Model.Budgets" />
+    </div>
+    <div class="card">
+        <h2>明細 (勘定科目 × 月)</h2>
+        <partial name="_Grid" model="Model.Lines" />
+    </div>
+</div>
+
+@if (Model.Copy && cur is not null)
+{
+    <div class="card" id="copy-card">
+        <h2>予算の複製</h2>
+        <p class="hint">前年度の予算をもとに、次年度の予算を作ります。</p>
+        <form method="post" asp-page-handler="Copy">
+            <input type="hidden" name="sourceId" value="@cur.BudgetId" />
+            <div class="form-grid">
+                <label>複製元</label>
+                <div>@cur.Title (@cur.Lines.Count 科目)</div>
+                <label>作成する年度</label>
+                <select name="newYear" class="w-s">
+                    @foreach (var y in Model.Years)
+                    {
+                        <option value="@y" selected="@(y == Model.DefaultCopyYear)">@y</option>
+                    }
+                </select>
+                <label>増減率</label>
+                <div><input type="number" name="rate" value="0" min="-90" max="200" step="0.1" class="number w-s" /> %</div>
+            </div>
+            <p class="hint">月ごとの形 (季節性) はそのままに、金額だけを増減させます。</p>
+            <div class="toolbar">
+                <button type="submit" class="btn primary">作成</button>
+                <a class="btn" href="?Year=@Model.Year&Id=@cur.BudgetId">閉じる</a>
+            </div>
+        </form>
+    </div>
+}
+
+<form method="post" class="toolbar">
+    @if (Model.CanEdit)
+    {
+        <a class="btn primary" href="/Bi/BudgetEdit?year=@Model.Year&returnUrl=@back">予算を作成</a>
+        <a class="btn" data-grid="budgets" data-need-select="編集する予算を選んでください。" data-nav="/Bi/BudgetEdit?id={id}&returnUrl=@back">編集</a>
+    }
+    else
+    {
+        <button type="button" class="btn primary" onclick="alert('@ExpenseAccounting.Web.Pages.Bi.BudgetsModel.NoPermission')">予算を作成</button>
+        <button type="button" class="btn" onclick="alert('@ExpenseAccounting.Web.Pages.Bi.BudgetsModel.NoPermission')">編集</button>
+    }
+    <a class="btn" data-grid="budgets" data-need-select="複製元の予算を選んでください。" data-nav="?Year=@Model.Year&Id={id}&Copy=true#copy-card">複製して作成</a>
+    <button class="btn" asp-page-handler="Fix" data-grid="budgets" data-need-select="確定する予算を選んでください。"
+            data-confirm="{label} を確定します。確定すると編集できなくなります。よろしいですか?">確定</button>
+    <button class="btn" asp-page-handler="Unfix" data-grid="budgets" data-need-select="確定を解除する予算を選んでください。"
+            data-prompt="解除する理由を入力してください。" data-prompt-title="確定の解除" data-prompt-required>確定解除</button>
+    <button class="btn" asp-page-handler="Delete" data-grid="budgets" data-need-select="削除する予算を選んでください。"
+            data-confirm="{label} を削除します。よろしいですか?">削除</button>
+    <a class="btn" href="@Model.HandlerUrl("Csv")">CSV出力</a>
+    <span class="spacer"></span>
+    <span>
+        <span class="bold">@Model.StatusText</span><br />
+        <span class="summary">@Model.SummaryText</span>
+    </span>
+</form>
+<p class="hint">左の表で予算を選ぶと、右に明細を出します。青字は収益の科目、緑字は確定済みの予算です。</p>
+
+@section Scripts {
+<script>
+(function () {
+    /* 左の表で予算を選んだら、その予算の明細を出す (WinForms 版の SelectionChanged) */
+    var grid = document.getElementById('budgets');
+    grid.addEventListener('grid-select', function (e) {
+        if (e.detail.key === '@(cur?.BudgetId)') return;
+        location.href = '?Year=@Model.Year&Id=' + encodeURIComponent(e.detail.key);
+    });
+})();
+</script>
+}

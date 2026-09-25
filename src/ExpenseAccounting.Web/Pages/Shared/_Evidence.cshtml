@@ -1,0 +1,79 @@
+@model EvidenceBox
+@inject KikanSession S
+@*
+    証憑の一覧と操作。WinForms 版の EvidencePanel に当たる。
+    操作は /Evidence の各ハンドラが受け、終わったら ReturnUrl に戻る。
+    「開く」はブラウザでファイルを受け取る形になる (サーバーにあるファイルを送る)。
+*@
+@{
+    List<Evidence> items;
+    string? error = null;
+    try { items = S.Evidence.List(Model.SourceType, Model.SourceId); }
+    catch (Exception ex) { items = new(); error = ex.Message; }
+
+    var gridId = "ev-" + Model.SourceType.ToLowerInvariant() + "-" + Model.SourceId;
+    var grid = new GridModel(gridId) { SelectName = "evidenceId", EmptyText = "証憑は登録されていません。" };
+    grid.Col("FileName", "ファイル名", 200).Col("Mode", "登録方法", 120).Col("Size", "サイズ", 70, rightAlign: true)
+        .Col("Lock", "フォルダ", 70).Col("By", "登録者", 80).Col("At", "登録日時", 120).Col("Path", "保存場所", 260);
+    foreach (var e in items)
+    {
+        var row = grid.Add(e.EvidenceId, e.FileName, e.StorageModeName, e.SizeText,
+            e.IsFolderLocked ? "ロック中" : "―", e.RegisteredByName ?? "", e.RegisteredAt.ToString("yyyy/MM/dd HH:mm"), e.FilePath);
+        row.Label = e.FileName;
+        row.Href = $"/Evidence?handler=Download&id={e.EvidenceId}";
+        if (e.IsFolderLocked) row.Css("Lock", "text-accent");
+        if (!e.Exists) row.RowClass = "text-danger";
+    }
+    var locked = items.Count(e => e.IsFolderLocked);
+    var formId = gridId + "-form";
+}
+@if (error is not null)
+{
+    <p class="text-danger">証憑を読めませんでした : @error</p>
+}
+<partial name="_Grid" model="grid" />
+<div class="hint">登録済み @items.Count 件@(locked > 0 ? $" / フォルダロック {locked} 件" : "")</div>
+<div class="toolbar">
+    <a class="btn" data-grid="@gridId" data-need-select="対象の証憑を選択してください。" data-nav="/Evidence?handler=Download&id={id}">開く</a>
+    @if (!Model.ReadOnly)
+    {
+        <button class="btn" form="@formId" formaction="/Evidence?handler=Remove" data-grid="@gridId" data-need-select="対象の証憑を選択してください。"
+                data-confirm="{label}&#10;&#10;この証憑の登録を解除しますか?&#10;(ファイルの実体は削除しません)">登録解除</button>
+    }
+    <button class="btn" form="@formId" formaction="/Evidence?handler=Lock" data-grid="@gridId" data-need-select="対象の証憑を選択してください。"
+            data-confirm="{label} の保管フォルダをロックします。&#10;&#10;・Users グループに対して、書き込み・削除・属性変更を拒否します&#10;・フォルダ内のファイルも同じ設定を継承します&#10;・解除は経理・システム管理者のみ行えます&#10;&#10;実行してよろしいですか?">フォルダをロック</button>
+    @if (S.CurrentUser.IsAccountingStaff)
+    {
+        <button class="btn" form="@formId" formaction="/Evidence?handler=Unlock" data-grid="@gridId" data-need-select="対象の証憑を選択してください。"
+                data-prompt="{label}&#10;&#10;ロックを解除する理由を入力してください。(監査ログに記録されます)" data-prompt-title="フォルダのロック解除" data-prompt-required>ロック解除</button>
+    }
+    <button class="btn" form="@formId" formaction="/Evidence?handler=Verify">整合性チェック</button>
+</div>
+<form method="post" asp-antiforgery="true" id="@formId" action="/Evidence" class="inline">
+    <input type="hidden" name="sourceType" value="@Model.SourceType" />
+    <input type="hidden" name="sourceId" value="@Model.SourceId" />
+    <input type="hidden" name="returnUrl" value="@Model.ReturnUrl" />
+</form>
+@if (!Model.ReadOnly)
+{
+    <details style="margin-top:6px">
+        <summary>証憑を添付する</summary>
+        <form method="post" asp-antiforgery="true" action="/Evidence?handler=Upload" enctype="multipart/form-data" style="margin-top:8px">
+            <input type="hidden" name="sourceType" value="@Model.SourceType" />
+            <input type="hidden" name="sourceId" value="@Model.SourceId" />
+            <input type="hidden" name="returnUrl" value="@Model.ReturnUrl" />
+            <div class="form-grid">
+                <label><input type="radio" name="mode" value="@EvidenceStorage.Copy" checked /> 取り込む</label>
+                <input type="file" name="files" multiple accept=".pdf,.jpg,.jpeg,.png,.tif,.tiff,.xlsx,.docx" />
+                <label><input type="radio" name="mode" value="@EvidenceStorage.Link" /> パスを登録</label>
+                <input name="linkPath" placeholder="サーバーから見えるファイルのパス (例 \\fileserver\証憑\2026\領収書.pdf)" class="w-full" />
+                <label>備考</label>
+                <input name="remarks" class="w-full" />
+                <label></label>
+                <label class="field-inline"><input type="checkbox" name="lockAfter" value="true" /> 登録後にフォルダをロックする</label>
+            </div>
+            <div class="toolbar"><button type="submit" class="btn primary">登録する</button></div>
+            <p class="hint">「取り込む」は証憑保管フォルダ (サーバー) へ複製して読み取り専用にします (推奨)。「パスを登録」はファイルを動かさず場所だけを記録します。</p>
+        </form>
+    </details>
+}

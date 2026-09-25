@@ -1,0 +1,49 @@
+@page
+@model ExpenseAccounting.Web.Pages.Manufacturing.LotsModel
+@{
+    ViewData["Title"] = "製造ロット";
+    var back = Uri.EscapeDataString(Model.CurrentUrl);
+}
+<div class="page-header">
+    <h1>製造ロット</h1>
+    <p>ロット単位で製造を管理します。材料を払い出し、工程を進めるたびに原価が積み上がり、完成すると製品在庫に入ります。</p>
+</div>
+
+<form method="get" class="filter">
+    <label>状態
+        <select asp-for="Status" class="w-s" data-autosubmit>
+            @foreach (var s in ExpenseAccounting.Web.Pages.Manufacturing.LotsModel.Statuses)
+            {
+                <option value="@s.Code">@s.Name</option>
+            }
+        </select>
+    </label>
+    <label>製品
+        <select asp-for="ProductCode" class="w-l">
+            <option value="">すべて</option>
+            @foreach (var p in Model.Products)
+            {
+                <option value="@p.ProductCode">@p.ToString()</option>
+            }
+        </select>
+    </label>
+    <label>製造予定日 <input asp-for="From" type="date" /> 〜 <input asp-for="To" type="date" /></label>
+    <button type="submit" class="btn primary">検索</button>
+</form>
+
+<partial name="_Grid" model="Model.Grid" />
+
+<form method="post" class="toolbar">
+    <a class="btn primary" href="/Manufacturing/LotEdit?returnUrl=@back">ロットを発行</a>
+    <a class="btn" data-grid="grid" data-need-select="対象のロットを選択してください。" data-nav="/Manufacturing/LotEdit?id={id}&returnUrl=@back">開く</a>
+    <button class="btn" asp-page-handler="Release" data-grid="grid" data-need-select="対象のロットを選択してください。"
+            data-confirm="{label} の製造指示を出します。よろしいですか?">製造指示</button>
+    <button class="btn" asp-page-handler="Cancel" data-grid="grid" data-need-select="対象のロットを選択してください。"
+            data-confirm="{label} を中止します。よろしいですか?">中止</button>
+    <button class="btn" asp-page-handler="Delete" data-grid="grid" data-need-select="対象のロットを選択してください。"
+            data-confirm="{label} を削除します。よろしいですか?">削除</button>
+    <a class="btn" href="@Model.HandlerUrl("Csv")">CSV出力</a>
+    <span class="spacer"></span>
+    <span class="summary">@Model.Summary</span>
+</form>
+<p class="hint">行をダブルクリックするとロットを開きます。</p>

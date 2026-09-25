@@ -1,0 +1,114 @@
+@page
+@model ExpenseAccounting.Web.Pages.SystemPages.ClusterModel
+@{
+    ViewData["Title"] = "分散処理モニタ";
+    var job = Model.Current;
+    string TabUrl(string tab) => $"/System/Cluster?status={Model.Status}&job={job?.JobId}&tab={tab}{(Model.Auto ? "&auto=true" : "")}";
+}
+<div class="page-header">
+    <h1>分散処理モニタ</h1>
+    <p>重い集計をシャードに分けて、複数のノードで手分けして処理します。ノードは別の PC でも構いません。</p>
+</div>
+
+<form method="get" class="filter" id="cluster-filter">
+    <input type="hidden" asp-for="Job" />
+    <input type="hidden" asp-for="Tab" />
+    <input type="hidden" asp-for="Auto" value="@(Model.Auto ? "true" : "false")" />
+    <label>状態
+        <select asp-for="Status" class="w-s" data-autosubmit>
+            @for (var i = 0; i < ExpenseAccounting.Web.Pages.SystemPages.ClusterModel.Statuses.Length; i++)
+            {
+                <option value="@i">@ExpenseAccounting.Web.Pages.SystemPages.ClusterModel.Statuses[i]</option>
+            }
+        </select>
+    </label>
+    <span class="text-sub" style="font-size:12px">@Model.ThisNode</span>
+</form>
+
+<div class="card">
+    <h2>ノード (処理を実行しているプロセス)</h2>
+    @{ Model.Nodes.MaxHeight = 190; }
+    <partial name="_Grid" model="Model.Nodes" />
+</div>
+
+<div class="card">
+    <h2>ジョブ</h2>
+    @{ Model.Jobs.MaxHeight = 360; }
+    <partial name="_Grid" model="Model.Jobs" />
+</div>
+
+<form method="post" class="toolbar">
+    <input type="hidden" name="id" value="@job?.JobId" />
+    <a class="btn primary" href="/System/Cluster?status=@Model.Status&job=@job?.JobId&tab=@Model.ActiveTab">更新</a>
+    <button type="submit" class="btn" asp-page-handler="Resume">残りを処理</button>
+    <button type="submit" class="btn" asp-page-handler="Retry"
+            data-confirm="@(job is { FailedShards: > 0 } ? $"失敗した {job.FailedShards} 件を待機に戻します。\n元の画面からもう一度実行すると、戻した分だけが処理されます。" : null)">失敗を再実行</button>
+    <button type="submit" class="btn danger" asp-page-handler="Cancel"
+            data-confirm="@(job is { IsFinished: false } ? $"ジョブ {job.JobId} を中止します。\n未処理のシャードは「対象なし」になります。" : null)">中止</button>
+    <button type="submit" class="btn" asp-page-handler="Purge"
+            data-confirm="30 日より前に終わったジョブの記録を削除します。">古い記録を削除</button>
+    <label class="inline" style="margin-left:8px"><input type="checkbox" id="auto-refresh" @(Model.Auto ? "checked" : "") /> 自動更新</label>
+    <span class="summary @(Model.SummaryError ? "text-danger" : "")" style="margin-left:12px">@Model.Summary</span>
+</form>
+
+<div class="card">
+    <h2>内訳@(job is null ? "" : $" - ジョブ {job.JobId} {job.Title}")</h2>
+    <div class="tabs">
+        <a class="@(Model.ActiveTab == "shards" ? "active" : "")" href="@TabUrl("shards")">シャード</a>
+        <a class="@(Model.ActiveTab == "logs" ? "active" : "")" href="@TabUrl("logs")">実行ログ</a>
+        <a class="@(Model.ActiveTab == "rules" ? "active" : "")" href="@TabUrl("rules")">分割の規則</a>
+    </div>
+    @switch (Model.ActiveTab)
+    {
+        case "logs":
+            <partial name="_Grid" model="Model.Logs" />
+            break;
+        case "rules":
+            <partial name="_Grid" model="Model.Rules" />
+            break;
+        default:
+            <partial name="_Grid" model="Model.Shards" />
+            break;
+    }
+</div>
+<p class="hint">ジョブの行を選ぶと、その内訳を下に出します。[自動更新] にすると 3 秒ごとに読み直します。</p>
+
+@section Scripts {
+<script>
+(function () {
+    function urlWith(changes) {
+        var u = new URL(location.href);
+        u.searchParams.delete('handler');
+        Object.keys(changes).forEach(function (k) {
+            if (changes[k] === null) u.searchParams.delete(k); else u.searchParams.set(k, changes[k]);
+        });
+        return u.toString();
+    }
+
+    /* ジョブを選んだら、その内訳を出す (WinForms 版の SelectionChanged) */
+    var jobs = document.getElementById('jobs');
+    if (jobs) jobs.addEventListener('grid-select', function (e) {
+        if (e.detail.key === '@job?.JobId') return;
+        location.href = urlWith({ job: e.detail.key, status: '@Model.Status', tab: '@Model.ActiveTab' });
+    });
+
+    /* 自動更新 (WinForms 版の 3 秒タイマー) */
+    var auto = document.getElementById('auto-refresh');
+    var timer = null;
+    function schedule() {
+        if (timer) { clearTimeout(timer); timer = null; }
+        if (auto.checked) timer = setTimeout(function () {
+            location.href = urlWith({ auto: 'true', job: '@job?.JobId', status: '@Model.Status', tab: '@Model.ActiveTab' });
+        }, 3000);
+    }
+    auto.addEventListener('change', function () {
+        if (!auto.checked) {
+            /* 止めたら URL からも外す (読み直しても自動更新に戻らないように) */
+            history.replaceState(null, '', urlWith({ auto: null }));
+        }
+        schedule();
+    });
+    schedule();
+})();
+</script>
+}

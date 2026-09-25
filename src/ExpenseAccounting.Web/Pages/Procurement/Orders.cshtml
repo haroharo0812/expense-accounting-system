@@ -1,0 +1,57 @@
+@page
+@model ExpenseAccounting.Web.Pages.Procurement.OrdersModel
+@{
+    ViewData["Title"] = "発注管理";
+    var back = Uri.EscapeDataString(Model.CurrentUrl);
+}
+<div class="page-header">
+    <h1>発注管理</h1>
+    <p>承認済みの申請と採用した見積をもとに発注し、検収した時点で費用を計上します。検収で作られた債務は支払管理に引き継がれます。</p>
+</div>
+
+<form method="get" class="filter">
+    <label>状態
+        <select asp-for="Status" class="w-s">
+            @foreach (var s in ExpenseAccounting.Web.Pages.Procurement.OrdersModel.Statuses)
+            {
+                <option value="@s.Code">@s.Name</option>
+            }
+        </select>
+    </label>
+    <label>発注先
+        <select asp-for="PartnerCode" class="w-l">
+            <option value="">すべて</option>
+            @foreach (var p in Model.Partners)
+            {
+                <option value="@p.PartnerCode">@p.ToString()</option>
+            }
+        </select>
+    </label>
+    <label>発注日 <input asp-for="From" type="date" /> 〜 <input asp-for="To" type="date" /></label>
+    <label>キーワード <input asp-for="Keyword" placeholder="件名・発注番号" class="w-m" /></label>
+    <button type="submit" class="btn primary">検索</button>
+</form>
+
+<partial name="_Grid" model="Model.Grid" />
+
+<form method="post" class="toolbar">
+    <a class="btn primary" href="/Procurement/OrderEdit?returnUrl=@back">発注を作成</a>
+    <a class="btn" data-grid="grid" data-need-select="対象の発注を選択してください。" data-nav="/Procurement/OrderEdit?id={id}&returnUrl=@back">編集</a>
+    <button class="btn" asp-page-handler="Place" data-grid="grid" data-need-select="対象の発注を選択してください。"
+            data-confirm="" data-row-attrs="confirm=place">発注確定</button>
+    <button class="btn" asp-page-handler="Withdraw" data-grid="grid" data-need-select="対象の発注を選択してください。"
+            data-prompt="{label}&#10;&#10;発注確定を取り消して「未発注」に戻します。理由を入力してください。" data-prompt-title="発注確定の取消" data-prompt-required>発注を戻す</button>
+    <a class="btn" data-grid="grid" data-need-select="対象の発注を選択してください。" data-nav="/Procurement/Receive?id={id}&returnUrl=@back">検収</a>
+    <button class="btn" asp-page-handler="CancelReceipt" data-grid="grid" data-need-select="対象の発注を選択してください。"
+            data-prompt="{label}&#10;&#10;検収を取り消します。仕訳が転記済みの場合は赤伝を作成し、未払の債務は取り消します。&#10;理由を入力してください。" data-prompt-title="検収の取消" data-prompt-required>検収取消</button>
+    <button class="btn" asp-page-handler="Cancel" data-grid="grid" data-need-select="対象の発注を選択してください。"
+            data-prompt="{label}&#10;&#10;この発注を取り消します。理由を入力してください。" data-prompt-title="発注の取消" data-prompt-required>発注取消</button>
+    <button class="btn" asp-page-handler="Delete" data-grid="grid" data-need-select="対象の発注を選択してください。"
+            data-confirm="{label}&#10;&#10;この発注を削除しますか? 元に戻せません。">削除</button>
+    <a class="btn" href="@Model.HandlerUrl("Csv")">CSV出力</a>
+    <span class="spacer"></span>
+    <span class="summary">@Model.Summary</span>
+</form>
+<p class="hint">行をダブルクリックすると編集します。</p>
+
+<partial name="_RowAttrs" model="Model.Attrs" />

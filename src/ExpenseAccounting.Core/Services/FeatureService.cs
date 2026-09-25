@@ -1,4 +1,4 @@
-using Microsoft.Data.SqlClient;
+﻿using Microsoft.Data.SqlClient;
 using ExpenseAccounting.Core.Data;
 using ExpenseAccounting.Core.Models;
 
@@ -66,6 +66,7 @@ UPDATE dbo.m_system_config SET ConfigValue = @Value, UpdatedAt = SYSDATETIME() W
         Description = Database.GetStringOrNull(r, "Description"),
         DefaultRoles = Database.GetString(r, "DefaultRoles"),
         BusinessType = Database.GetStringOrNull(r, "BusinessType"),
+        ParentOnly = Database.GetBool(r, "ParentOnly"),
         DisplayOrder = Database.GetInt(r, "DisplayOrder"),
         IsActive = Database.GetBool(r, "IsActive"),
     };
@@ -73,14 +74,21 @@ UPDATE dbo.m_system_config SET ConfigValue = @Value, UpdatedAt = SYSDATETIME() W
     public List<Feature> ListFeatures(bool activeOnly = true)
     {
         return _db.Query(@"
-SELECT FeatureKey, FeatureName, CategoryName, Description, DefaultRoles, BusinessType, DisplayOrder, IsActive
+SELECT FeatureKey, FeatureName, CategoryName, Description, DefaultRoles, BusinessType,
+       ParentOnly, DisplayOrder, IsActive
 FROM dbo.m_feature
 WHERE (@ActiveOnly = 0 OR IsActive = 1)
 ORDER BY DisplayOrder, FeatureKey;", MapFeature, ("@ActiveOnly", activeOnly));
     }
 
     /// <summary>指定利用者に表示する機能キーの集合。</summary>
-    public HashSet<string> GetVisibleKeys(User user)
+    /// <summary>
+    /// この利用者に出す機能キー。
+    ///
+    /// isParentCompany には、いま開いている会社が連結の頂点かどうかを渡す。
+    /// 連結決算などの機能は、子会社でログインしたときには出さない。
+    /// </summary>
+    public HashSet<string> GetVisibleKeys(User user, bool isParentCompany = true)
     {
         var features = ListFeatures();
         var overrides = GetOverrides(user.UserId);
@@ -91,6 +99,9 @@ ORDER BY DisplayOrder, FeatureKey;", MapFeature, ("@ActiveOnly", activeOnly));
         {
             // 使っていない業態の機能は、利用者ごとの設定より先に落とす
             if (!f.IsEnabledFor(enabled)) continue;
+
+            // 親会社だけの機能は、子会社では利用者の設定にかかわらず出さない
+            if (!f.IsAllowedForCompany(isParentCompany)) continue;
 
             var visible = overrides.TryGetValue(f.FeatureKey, out var ov)
                 ? ov

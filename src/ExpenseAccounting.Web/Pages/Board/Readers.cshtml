@@ -1,0 +1,15 @@
+@page
+@model ExpenseAccounting.Web.Pages.Board.ReadersModel
+@{
+    ViewData["Title"] = "既読状況";
+    ViewData["Feature"] = Codes.Features.Board;
+}
+<div class="page-header">
+    <h1>既読状況</h1>
+</div>
+<div class="card" style="max-width:720px">
+    <div class="pre">@Model.Text</div>
+</div>
+<div class="toolbar">
+    <a class="btn primary" href="@Model.Back">OK</a>
+</div>

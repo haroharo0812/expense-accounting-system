@@ -1,0 +1,238 @@
+@page
+@model ExpenseAccounting.Web.Pages.Expense.EditModel
+@{
+    var r = Model.Req;
+    ViewData["Title"] = r.RequestId == 0 ? "経費申請の作成" : $"経費申請の編集 - {r.RequestNo}";
+    ViewData["Feature"] = r.RequestId == 0 ? Codes.Features.ExpenseNew : Codes.Features.ExpenseList;
+    var info = ViewData["Info"] as string;
+}
+<div class="page-header">
+    <h1>経費申請</h1>
+    <p>明細を追加して申請してください。申請すると承認ルートに従って回付されます。</p>
+</div>
+@if (!string.IsNullOrEmpty(info))
+{
+    <div class="flash info pre">@info</div>
+}
+
+<form method="post" enctype="multipart/form-data" id="expense-form">
+    <input type="hidden" asp-for="Id" />
+    <input type="hidden" asp-for="ReturnUrl" />
+
+    <div class="card">
+        <div class="form-grid two">
+            <label>申請番号</label>
+            <div class="bold">@(string.IsNullOrEmpty(r.RequestNo) ? "(保存時に採番)" : r.RequestNo)
+                <span class="badge @(r.Status == Codes.ReqReturned ? "warn" : "")" style="margin-left:12px">@r.StatusName</span></div>
+            <label asp-for="RequestDate">申請日</label>
+            <input asp-for="RequestDate" type="date" class="w-m" />
+
+            <label asp-for="Title" class="req">件名</label>
+            <input asp-for="Title" class="w-full" maxlength="200" />
+            <label asp-for="DeptCode">負担部門</label>
+            <select asp-for="DeptCode" class="w-m">
+                @foreach (var d in Model.Departments)
+                {
+                    <option value="@d.DeptCode">@d.DeptName</option>
+                }
+            </select>
+
+            <label asp-for="PaymentMethod">支払方法</label>
+            <div>
+                <select asp-for="PaymentMethod" id="pay-method" class="w-m">
+                    <option value="@Codes.PayReimburse">立替精算</option>
+                    <option value="@Codes.PayAdvance">仮払精算</option>
+                    <option value="@Codes.PayCard">法人カード</option>
+                </select>
+                <span id="advance-box" class="field-inline" style="margin-left:12px">仮払金額
+                    <input asp-for="AdvanceAmount" class="money w-s" type="text" />
+                </span>
+            </div>
+            <label id="card-caption">カード会社</label>
+            <select asp-for="CardPartnerCode" id="card-partner" class="w-l">
+                <option value="">(指定なし)</option>
+                @foreach (var p in Model.Partners)
+                {
+                    <option value="@p.PartnerCode">@p.PartnerName</option>
+                }
+            </select>
+
+            <label asp-for="Remarks">備考</label>
+            <input asp-for="Remarks" class="w-full full" style="grid-column: 2 / -1" />
+        </div>
+    </div>
+
+    <div class="split" style="grid-template-columns: minmax(0, 3fr) minmax(300px, 1fr)">
+        <div class="card">
+            <h2>経費明細</h2>
+            <div class="grid-wrap">
+                <table class="edit" id="lines">
+                    <thead>
+                        <tr>
+                            <th style="width:36px">No</th>
+                            <th style="width:130px">発生日</th>
+                            <th style="width:150px">費目 / 勘定科目</th>
+                            <th style="width:120px">部門</th>
+                            <th style="width:150px">取引先</th>
+                            <th>摘要 / 参加者・相手先</th>
+                            <th style="width:120px">税込金額</th>
+                            <th style="width:130px">税区分</th>
+                        </tr>
+                    </thead>
+                    @for (var i = 0; i < Model.Lines.Count; i++)
+                    {
+                        @await Html.PartialAsync("_ExpenseLine", new ExpenseAccounting.Web.Pages.Expense.ExpenseLineRow(Model, "k" + i, i + 1, Model.Lines[i]))
+                    }
+                </table>
+            </div>
+            <template id="line-template">
+                @await Html.PartialAsync("_ExpenseLine", new ExpenseAccounting.Web.Pages.Expense.ExpenseLineRow(Model, "__i__", 0,
+                    new ExpenseAccounting.Web.Pages.Expense.EditModel.LineInput { ExpenseDate = DateTime.Today, DeptCode = Model.DeptCode }))
+            </template>
+            <div class="toolbar">
+                <button type="button" class="btn primary" data-add-row="line-template" data-target="lines">明細を追加</button>
+                <span class="hint">行の右端の ↑ ↓ で並べ替え、「複製」「削除」で行を操作します。</span>
+            </div>
+            <div class="flash info pre" style="margin:0">@Model.TotalsText</div>
+        </div>
+
+        <div>
+            <div class="card">
+                <h2>入力チェック</h2>
+                @if (!Model.IssuesChecked)
+                {
+                    <p class="hint">[再計算・入力チェック] を押すと結果が出ます。</p>
+                }
+                else if (Model.Issues.Count == 0)
+                {
+                    <p class="text-accent">問題は見つかりませんでした。</p>
+                }
+                else
+                {
+                    <ul style="padding-left:18px;margin:0">
+                        @foreach (var i in Model.Issues.OrderByDescending(i => i.IsError))
+                        {
+                            <li class="@(i.IsError ? "text-danger" : "text-warning")">@i.ToString()</li>
+                        }
+                    </ul>
+                }
+            </div>
+            <div class="card">
+                <h2>保存時に添付する証憑</h2>
+                <p class="hint">選んだファイルは、申請を保存すると証憑保管フォルダへ取り込まれて登録されます。@(r.RequestId > 0 ? "登録済みの証憑は画面の下にあります。" : "")</p>
+                <input type="file" name="EvidenceFiles" multiple accept=".pdf,.jpg,.jpeg,.png,.tif,.tiff,.xlsx,.docx" />
+            </div>
+        </div>
+    </div>
+
+    @if (Model.PendingWarnings is { Count: > 0 } warns)
+    {
+        <div class="flash warn pre">次の警告があります。このまま申請しますか?
+
+@string.Join("\n", warns.Select(w => $"・{w.Target} : {w.Message}"))
+
+合計 @r.TotalAmount.ToString("N0") 円</div>
+    }
+
+    <div class="toolbar">
+        <span class="spacer"></span>
+        <button type="submit" class="btn" asp-page-handler="Check">再計算・入力チェック</button>
+        <button type="submit" class="btn" asp-page-handler="Save">下書き保存</button>
+        @if (Model.PendingWarnings is { Count: > 0 })
+        {
+            <input type="hidden" name="WarningsConfirmed" value="true" />
+            <button type="submit" class="btn primary" asp-page-handler="Submit">警告を確認して申請する</button>
+        }
+        else
+        {
+            <button type="submit" class="btn primary" asp-page-handler="Submit"
+                    data-confirm="この内容で申請しますか?&#10;&#10;件名 : @Model.Title&#10;合計 : @r.TotalAmount.ToString("N0") 円 (保存前の再計算で変わることがあります)">申請する</button>
+        }
+        <a class="btn" href="@Model.Back">閉じる</a>
+    </div>
+</form>
+
+@if (r.RequestId > 0)
+{
+    <div class="card">
+        <h2>登録済みの証憑</h2>
+        <partial name="_Evidence" model='new EvidenceBox(EvidenceSource.ExpenseRequest, r.RequestId, Model.ReadOnly, Model.CurrentUrl)' />
+    </div>
+}
+
+<datalist id="dl-none"></datalist>
+@section Scripts {
+<script>
+(function () {
+    var method = document.getElementById('pay-method');
+    function updateMethod() {
+        var m = method.value;
+        document.getElementById('advance-box').style.display = m === '@Codes.PayAdvance' ? '' : 'none';
+        var card = m === '@Codes.PayCard';
+        document.getElementById('card-caption').style.visibility = card ? 'visible' : 'hidden';
+        document.getElementById('card-partner').style.visibility = card ? 'visible' : 'hidden';
+    }
+    method.addEventListener('change', updateMethod);
+    updateMethod();
+
+    var table = document.getElementById('lines');
+
+    function renumber() {
+        var n = 1;
+        table.querySelectorAll('tbody.row').forEach(function (b) {
+            var no = b.querySelector('.line-no');
+            if (no) no.textContent = n++;
+        });
+    }
+
+    table.addEventListener('change', function (e) {
+        var body = e.target.closest('tbody.row');
+        if (!body) return;
+        if (e.target.matches('.cat')) {
+            var opt = e.target.selectedOptions[0];
+            var tax = body.querySelector('.tax');
+            if (opt && opt.dataset.tax && tax) tax.value = opt.dataset.tax;
+            body.querySelector('.account').textContent = opt ? (opt.dataset.account || '') : '';
+        }
+        if (e.target.matches('.partner')) {
+            var p = e.target.selectedOptions[0];
+            if (p && p.dataset.reg) {
+                body.querySelector('.has-invoice').checked = true;
+                body.querySelector('.invoice-no').value = p.dataset.reg;
+            }
+        }
+    });
+
+    table.addEventListener('click', function (e) {
+        var b = e.target.closest('button[data-line]');
+        if (!b) return;
+        e.preventDefault();
+        var body = b.closest('tbody.row');
+        switch (b.dataset.line) {
+            case 'up': if (body.previousElementSibling && body.previousElementSibling.matches('tbody.row')) body.parentNode.insertBefore(body, body.previousElementSibling); break;
+            case 'down': if (body.nextElementSibling && body.nextElementSibling.matches('tbody.row')) body.parentNode.insertBefore(body.nextElementSibling, body); break;
+            case 'copy':
+                var key = body.dataset.key, nk = 'c' + Date.now().toString(36);
+                var clone = body.cloneNode(true);
+                clone.dataset.key = nk;
+                clone.querySelectorAll('[name]').forEach(function (el) {
+                    el.name = el.name.split('[' + key + ']').join('[' + nk + ']');
+                    if (el.name === 'Lines.Index') el.value = nk;
+                    if (el.name.endsWith('.LineId')) el.value = '0';
+                    if (el.type === 'file') el.value = '';
+                    if (el.name.endsWith('.ReceiptFileName')) el.value = '';
+                });
+                clone.querySelectorAll('select').forEach(function (s, i) { s.value = body.querySelectorAll('select')[i].value; });
+                body.parentNode.insertBefore(clone, body.nextSibling);
+                break;
+            case 'delete':
+                if (confirm('明細 ' + body.querySelector('.line-no').textContent + ' を削除しますか?')) body.remove();
+                break;
+        }
+        renumber();
+    });
+    table.addEventListener('row-added', renumber);
+    renumber();
+})();
+</script>
+}

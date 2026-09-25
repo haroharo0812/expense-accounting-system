@@ -1,0 +1,220 @@
+@page
+@model ExpenseAccounting.Web.Pages.Accounting.JournalEditModel
+@{
+    var j = Model.J;
+    ViewData["Title"] = j.JournalId == 0 ? "仕訳の新規入力" : $"仕訳 {j.JournalNo}";
+    ViewData["Feature"] = Codes.Features.AccJournal;
+    var ro = Model.ReadOnly;
+    var period = Model.Period;
+}
+<div class="page-header">
+    <h1>@(ro ? "仕訳の参照" : "仕訳の入力")</h1>
+    <p>@(ro
+        ? "転記済み・取消済みの仕訳は変更できません。修正が必要な場合は取消 (赤伝) を作成してください。"
+        : "借方・貸方の合計が一致するように入力してください。金額は税込・税抜のどちらで入力するかを運用で統一してください。")</p>
+</div>
+
+<form method="post" id="journal-form">
+    <input type="hidden" asp-for="Id" />
+    <input type="hidden" asp-for="ReturnUrl" />
+
+    <div class="card">
+        <div class="form-grid two">
+            <label>仕訳番号</label>
+            <div class="bold">@(string.IsNullOrEmpty(j.JournalNo) ? "(保存時に採番)" : j.JournalNo)</div>
+            <label>状態</label>
+            <div class="bold @AccountingUi.StatusCss(j.Status)">@j.StatusName</div>
+
+            <label asp-for="JournalDate">計上日</label>
+            <div>
+                <input asp-for="JournalDate" type="date" class="w-m" id="journal-date" readonly="@ro" />
+                <span id="period-info" class="@(period.Bad ? "text-danger" : "text-sub")" style="margin-left:8px">@period.Text</span>
+            </div>
+            <label asp-for="JournalType">種別</label>
+            <div>
+                @if (Model.TypeEditable)
+                {
+                    <select asp-for="JournalType" class="w-m">
+                        @foreach (var t in AccountingUi.JournalTypes)
+                        {
+                            <option value="@t.Code">@t.Name</option>
+                        }
+                    </select>
+                }
+                else
+                {
+                    <input type="hidden" asp-for="JournalType" />
+                    <select class="w-m" disabled>
+                        @foreach (var t in AccountingUi.JournalTypes)
+                        {
+                            <option value="@t.Code" selected="@(t.Code == Model.JournalType)">@t.Name</option>
+                        }
+                    </select>
+                }
+            </div>
+
+            <label asp-for="Description">摘要</label>
+            <input asp-for="Description" class="w-full" style="grid-column: 2 / -1" readonly="@ro" maxlength="200" />
+        </div>
+    </div>
+
+    <div class="card">
+        <h2>仕訳明細</h2>
+        <div class="grid-wrap">
+            <table class="edit" id="lines-table">
+                <thead>
+                    <tr>
+                        <th style="width:36px">No</th>
+                        <th style="width:80px">貸借</th>
+                        <th style="width:240px">勘定科目</th>
+                        <th style="width:150px">部門</th>
+                        <th style="width:220px">取引先</th>
+                        <th style="width:130px">金額</th>
+                        <th style="width:170px">税区分</th>
+                        <th style="width:110px">うち消費税</th>
+                        <th>摘要</th>
+                        @if (!ro)
+                        {
+                            <th style="width:70px"></th>
+                        }
+                    </tr>
+                </thead>
+                <tbody id="lines">
+                    @for (var i = 0; i < Model.Lines.Count; i++)
+                    {
+                        @LineRow("k" + i, i + 1, Model.Lines[i])
+                    }
+                </tbody>
+                <tfoot>
+                    <tr>
+                        <td colspan="@(ro ? 9 : 10)" id="totals">借方合計 0 円      貸方合計 0 円      差額 0 円</td>
+                    </tr>
+                </tfoot>
+            </table>
+        </div>
+        @if (!ro)
+        {
+            <template id="line-template">
+                @LineRow("__i__", 0, new ExpenseAccounting.Web.Pages.Accounting.JournalEditModel.LineInput { DrCr = "D", Dept = Codes.DeptCommon })
+            </template>
+            <div class="toolbar">
+                <button type="button" class="btn" data-add-row="line-template" data-target="lines">行を追加</button>
+                <span class="hint">勘定科目・取引先はコードを入れるか、名称・カナの一部を入れて候補から選びます。</span>
+            </div>
+        }
+    </div>
+
+    <div class="toolbar">
+        <span class="spacer"></span>
+        @if (!ro)
+        {
+            <button type="submit" class="btn primary" asp-page-handler="Save">保存</button>
+            <button type="submit" class="btn primary" asp-page-handler="SavePost">保存して転記</button>
+        }
+        @if (j.JournalId > 0)
+        {
+            <a class="btn" href="/Accounting/Voucher?id=@j.JournalId&readOnly=@(Model.ReadOnlyView ? "true" : "false")&returnUrl=@Uri.EscapeDataString(Model.Back)">伝票形式で開く</a>
+        }
+        <a class="btn" href="@Model.Back">閉じる</a>
+    </div>
+</form>
+
+<datalist id="dl-account">
+    @foreach (var a in Model.Accounts)
+    {
+        <option value="@a.Code" label="@a.Label" data-name="@a.Name"></option>
+    }
+</datalist>
+<datalist id="dl-partner">
+    @foreach (var p in Model.Partners)
+    {
+        <option value="@p.Code" label="@p.Label" data-name="@p.Name"></option>
+    }
+</datalist>
+
+@functions {
+    private Microsoft.AspNetCore.Html.IHtmlContent LineRow(string k, int no, ExpenseAccounting.Web.Pages.Accounting.JournalEditModel.LineInput l)
+    {
+        var ro = Model.ReadOnly;
+        string N(string f) => $"Lines[{k}].{f}";
+        var sb = new System.Text.StringBuilder();
+        var enc = System.Text.Encodings.Web.HtmlEncoder.Create(System.Text.Unicode.UnicodeRanges.All);
+        string E(string? s) => enc.Encode(s ?? "");
+        var dis = ro ? " disabled" : "";
+        var rdo = ro ? " readonly" : "";
+
+        sb.Append($"<tr class=\"line\"><td class=\"num\"><span class=\"line-no\">{(no > 0 ? no.ToString() : "")}</span>");
+        sb.Append($"<input type=\"hidden\" name=\"Lines.Index\" value=\"{k}\" /></td>");
+
+        sb.Append($"<td><select name=\"{N("DrCr")}\" class=\"drcr\"{dis}>");
+        sb.Append($"<option value=\"D\"{(l.DrCr != "C" ? " selected" : "")}>借方</option>");
+        sb.Append($"<option value=\"C\"{(l.DrCr == "C" ? " selected" : "")}>貸方</option></select></td>");
+
+        sb.Append($"<td><input name=\"{N("Account")}\" value=\"{E(l.Account)}\" list=\"dl-account\" id=\"acc-{k}\" class=\"code-input\" style=\"width:80px\"{rdo} autocomplete=\"off\" /> ");
+        sb.Append($"<span data-picker-name-for=\"acc-{k}\" class=\"text-sub\">{E(Model.Accounts.FirstOrDefault(a => a.Code == l.Account)?.Name)}</span></td>");
+
+        sb.Append($"<td><select name=\"{N("Dept")}\"{dis}>");
+        foreach (var d in Model.Departments)
+            sb.Append($"<option value=\"{E(d.Code)}\"{(d.Code == l.Dept ? " selected" : "")}>{E(d.Code)} {E(d.Name)}</option>");
+        sb.Append("</select></td>");
+
+        sb.Append($"<td><input name=\"{N("Partner")}\" value=\"{E(l.Partner)}\" list=\"dl-partner\" id=\"ptn-{k}\" class=\"code-input\" style=\"width:80px\"{rdo} autocomplete=\"off\" /> ");
+        sb.Append($"<span data-picker-name-for=\"ptn-{k}\" class=\"text-sub\">{E(Model.Partners.FirstOrDefault(p => p.Code == l.Partner)?.Name)}</span></td>");
+
+        sb.Append($"<td><input name=\"{N("Amount")}\" value=\"{(l.Amount is null or 0 ? "" : l.Amount.Value.ToString("0.##"))}\" class=\"money amount\"{rdo} /></td>");
+
+        sb.Append($"<td><select name=\"{N("Tax")}\"{dis}><option value=\"\"></option>");
+        foreach (var t in Model.Taxes)
+            sb.Append($"<option value=\"{E(t.Code)}\"{(t.Code == l.Tax ? " selected" : "")}>{E(t.Code)} {E(t.Name)}</option>");
+        sb.Append("</select></td>");
+
+        sb.Append($"<td><input name=\"{N("TaxAmount")}\" value=\"{(l.TaxAmount is null or 0 ? "" : l.TaxAmount.Value.ToString("0.##"))}\" class=\"money\"{rdo} /></td>");
+        sb.Append($"<td><input name=\"{N("Description")}\" value=\"{E(l.Description)}\"{rdo} /></td>");
+
+        if (!ro) sb.Append("<td><button type=\"button\" class=\"btn small row-remove\">行削除</button></td>");
+        sb.Append("</tr>");
+        return new Microsoft.AspNetCore.Html.HtmlString(sb.ToString());
+    }
+}
+
+@section Scripts {
+<partial name="_CodePickerScript" />
+<script>
+(function () {
+    var table = document.getElementById('lines-table');
+    var totals = document.getElementById('totals');
+
+    /* 借方・貸方の合計と差額 (WinForms 版 UpdateTotals) */
+    function update() {
+        var dr = 0, cr = 0, n = 1;
+        table.querySelectorAll('tbody tr.line').forEach(function (tr) {
+            var no = tr.querySelector('.line-no');
+            if (no) no.textContent = n;
+            n++;
+            var amt = window.kikan.num(tr.querySelector('.amount').value);
+            if (tr.querySelector('.drcr').value === 'C') cr += amt; else dr += amt;
+        });
+        var diff = dr - cr;
+        totals.textContent = '借方合計 ' + dr.toLocaleString('ja-JP') + ' 円      貸方合計 ' + cr.toLocaleString('ja-JP') +
+            ' 円      差額 ' + diff.toLocaleString('ja-JP') + ' 円';
+        totals.style.color = diff === 0 ? '' : 'var(--danger)';
+        totals.style.background = diff === 0 ? '' : '#fdebeb';
+    }
+    table.addEventListener('input', update);
+    table.addEventListener('change', update);
+    table.addEventListener('row-added', update);
+    table.addEventListener('row-removed', update);
+    update();
+
+    /* 計上日を変えたら会計期間を出し直す */
+    var date = document.getElementById('journal-date');
+    var info = document.getElementById('period-info');
+    date.addEventListener('change', function () {
+        if (!date.value) return;
+        fetch('?handler=Period&date=' + encodeURIComponent(date.value), { credentials: 'same-origin' })
+            .then(function (r) { return r.json(); })
+            .then(function (p) { info.textContent = p.text; info.className = p.bad ? 'text-danger' : 'text-sub'; });
+    });
+})();
+</script>
+}

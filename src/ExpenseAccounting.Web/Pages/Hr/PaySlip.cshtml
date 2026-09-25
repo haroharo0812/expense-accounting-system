@@ -1,0 +1,80 @@
+@page
+@model ExpenseAccounting.Web.Pages.Hr.PaySlipModel
+@{
+    var p = Model.P!;
+    var d = Model.D!;
+    ViewData["Title"] = $"給与明細 - {p.PeriodText} {d.EmployeeName}";
+    ViewData["Feature"] = Codes.Features.HrPayroll;
+}
+@section Head {
+<style>
+    .slip-print { display: none; }
+    @@media print {
+        body * { visibility: hidden; }
+        .slip-print, .slip-print * { visibility: visible; }
+        .slip-print { display: block; position: absolute; left: 0; top: 0; width: 100%; padding: 12mm; font-size: 10pt; color: #000; }
+        .slip-print h1 { font-size: 16pt; margin-bottom: 10px; }
+        .slip-print .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; margin-top: 16px; }
+        .slip-print table { width: 100%; border-collapse: collapse; }
+        .slip-print td { padding: 2px 0; }
+        .slip-print td.r { text-align: right; }
+        .slip-print tr.sum td { border-top: 1px solid #000; font-weight: bold; padding-top: 4px; }
+        .slip-print .net { display: flex; justify-content: space-between; font-size: 16pt; font-weight: bold; margin-top: 40px; }
+    }
+</style>
+}
+<div class="page-header">
+    <h1>給与明細書</h1>
+    <p>@Model.Company @p.PeriodText (支給日 @p.PayDate.ToString("yyyy年M月d日"))</p>
+</div>
+
+<div class="card">
+    <div class="form-grid two" style="grid-template-columns: 110px minmax(0,1fr) 110px minmax(0,1fr) 110px minmax(0,1fr)">
+        <label>社員番号</label><div>@d.EmployeeNo</div>
+        <label>氏名</label><div>@d.EmployeeName</div>
+        <label>所属</label><div>@d.DeptName</div>
+        <label>勤務日数</label><div>@d.WorkDays.ToString("0.#") 日</div>
+        <label>時間外</label><div>@d.OvertimeHours.ToString("0.#") 時間</div>
+        <label>標準報酬月額</label><div>@d.InsuranceBase.ToString("N0") 円</div>
+    </div>
+</div>
+
+<div class="cols">
+    <div class="card"><h2>支給</h2><partial name="_Grid" model="Model.Earnings" /></div>
+    <div class="card"><h2>控除</h2><partial name="_Grid" model="Model.Deductions" /></div>
+</div>
+
+<div class="toolbar" style="align-items:flex-end">
+    <div>
+        <div style="font-size:24px;font-weight:bold" class="text-primary">差引支給額 @d.NetPay.ToString("N0") 円</div>
+        <div class="text-sub">支給合計 @d.TotalEarning.ToString("N0") 円 (うち課税 @d.TaxableEarning.ToString("N0") 円 / 非課税 @d.NonTaxableEarning.ToString("N0") 円) − 控除合計 @d.TotalDeduction.ToString("N0") 円 (うち社会保険料 @d.SocialInsurance.ToString("N0") 円)</div>
+    </div>
+    <span class="spacer"></span>
+    <button type="button" class="btn" onclick="window.print()">印刷</button>
+    <a class="btn" href="@Model.Back">閉じる</a>
+</div>
+
+@* 印刷用 (WinForms 版 PaySlipForm.Draw と同じ並び) *@
+<div class="slip-print">
+    <h1>給 与 明 細 書</h1>
+    <div>@Model.Company   @p.PeriodText   支給日 @p.PayDate.ToString("yyyy年M月d日")</div>
+    <div style="margin-top:8px">社員番号 @d.EmployeeNo   氏名 @d.EmployeeName   所属 @d.DeptName</div>
+    <div>勤務日数 @d.WorkDays.ToString("0.#") 日   時間外 @d.OvertimeHours.ToString("0.#") 時間   標準報酬月額 @d.InsuranceBase.ToString("N0") 円</div>
+    <div class="cols">
+        <div>
+            <div style="font-weight:bold">支給</div>
+            <table>
+                @foreach (var l in d.Earnings) { <tr><td>@l.PayItemName</td><td class="r">@l.Amount.ToString("N0")</td></tr> }
+                <tr class="sum"><td>支給合計</td><td class="r">@d.TotalEarning.ToString("N0")</td></tr>
+            </table>
+        </div>
+        <div>
+            <div style="font-weight:bold">控除</div>
+            <table>
+                @foreach (var l in d.Deductions) { <tr><td>@l.PayItemName</td><td class="r">@l.Amount.ToString("N0")</td></tr> }
+                <tr class="sum"><td>控除合計</td><td class="r">@d.TotalDeduction.ToString("N0")</td></tr>
+            </table>
+        </div>
+    </div>
+    <div class="net"><span>差引支給額</span><span>@d.NetPay.ToString("N0") 円</span></div>
+</div>

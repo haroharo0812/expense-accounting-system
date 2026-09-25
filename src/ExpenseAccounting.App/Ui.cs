@@ -1,4 +1,4 @@
-using System.Drawing.Drawing2D;
+﻿using System.Drawing.Drawing2D;
 using ExpenseAccounting.Core.Services;
 
 namespace ExpenseAccounting.App;
@@ -349,6 +349,22 @@ public static class Ui
     }
 
     /// <summary>グリッドの内容を CSV (UTF-8 BOM 付き) に書き出す。</summary>
+    /// <summary>
+    /// グリッドに 1 行足す。
+    ///
+    /// DataGridViewRowCollection.Add は null を受け付けない宣言になっているが、
+    /// 実際には null を渡すと空欄になる。金額の欄を空にしたい場面が多いので、
+    /// null を渡せる形にまとめておく。
+    /// </summary>
+    public static int AddRow(DataGridView grid, params object?[] values) =>
+        grid.Rows.Add(values!);
+
+    /// <summary>
+    /// KB を、桁に応じて読みやすい単位にする。
+    /// 規則は Core (SizeText) に置いてある。ブラウザ版と同じ見え方にするため。
+    /// </summary>
+    public static string Size(long kb) => Core.Models.SizeText.Of(kb);
+
     public static void ExportGridToCsv(DataGridView grid, string path)
     {
         using var sw = new StreamWriter(path, false, new System.Text.UTF8Encoding(true));

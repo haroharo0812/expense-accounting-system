@@ -1,0 +1,175 @@
+@page
+@model ExpenseAccounting.Web.Pages.Accounting.PayablesModel
+@{
+    ViewData["Title"] = "債務・支払管理";
+    var statuses = Model.PaymentRows.ToDictionary(r => r.PaymentId.ToString(), r => r.Status);
+    string TabUrl(string tab)
+    {
+        var q = HttpContext.Request.Query
+            .Where(x => !string.Equals(x.Key, "handler", StringComparison.OrdinalIgnoreCase) && !string.Equals(x.Key, "tab", StringComparison.OrdinalIgnoreCase))
+            .Select(x => new KeyValuePair<string, string?>(x.Key, x.Value.ToString())).ToList();
+        q.Add(new("tab", tab));
+        return HttpContext.Request.Path + QueryString.Create(q).ToUriComponent();
+    }
+}
+<div class="page-header">
+    <h1>債務・支払管理</h1>
+    <p>経費精算などから発生した未払金を一覧し、支払データの作成・全銀フォーマット出力・支払消込を行います。</p>
+</div>
+
+<div class="tabs">
+    <a class="@(Model.IsPaymentTab ? "" : "active")" href="@TabUrl("payables")">未払一覧</a>
+    <a class="@(Model.IsPaymentTab ? "active" : "")" href="@TabUrl("payments")">支払データ</a>
+</div>
+
+@if (!Model.IsPaymentTab)
+{
+    <form method="get" class="filter">
+        <input type="hidden" name="tab" value="payables" />
+        <input type="hidden" name="PayFrom" value="@(Model.PayFrom?.ToString("yyyy-MM-dd"))" />
+        <input type="hidden" name="PayTo" value="@(Model.PayTo?.ToString("yyyy-MM-dd"))" />
+        <label>状態
+            <select asp-for="PayableStatus">
+                @for (var i = 0; i < ExpenseAccounting.Web.Pages.Accounting.PayablesModel.PayableStatuses.Length; i++)
+                {
+                    <option value="@i">@ExpenseAccounting.Web.Pages.Accounting.PayablesModel.PayableStatuses[i]</option>
+                }
+            </select>
+        </label>
+        <label class="field-inline"><input type="checkbox" name="UseDueFilter" value="true" @(Model.UseDueFilter ? "checked" : "") /> 支払期日で絞る</label>
+        <input asp-for="DueTo" type="date" />
+        <button type="submit" class="btn primary">表示</button>
+        <span class="bold text-primary">@Model.PayableSummary</span>
+    </form>
+
+    @if (Model.CreateTargets is { } targets)
+    {
+        var noBank = targets.Count(t => !t.HasBankAccount);
+        <div class="card">
+            <h2>支払データの作成</h2>
+            <form method="post" asp-page-handler="Create">
+                @foreach (var t in targets)
+                {
+                    <input type="hidden" name="ids" value="@t.PayableId" />
+                }
+                <p class="pre @(noBank > 0 ? "text-warning" : "")">対象 @targets.Count 件   合計 @(targets.Sum(t => t.RemainingAmount).ToString("N0")) 円@(noBank > 0 ? $"\n※ 振込先口座が未登録の債務が {noBank} 件あります。全銀データからは除外されます。" : "")</p>
+                <div class="form-grid">
+                    <label asp-for="PaymentDate">支払日</label>
+                    <input asp-for="PaymentDate" type="date" class="w-m" />
+                    <label asp-for="PayFromAccount">出金元科目</label>
+                    <select asp-for="PayFromAccount" class="w-l">
+                        @foreach (var a in Model.BankAccounts)
+                        {
+                            <option value="@a.AccountCode">@a.AccountCode @a.AccountName</option>
+                        }
+                    </select>
+                    <label asp-for="Remarks">備考</label>
+                    <input asp-for="Remarks" class="w-xl" />
+                </div>
+                <div class="toolbar">
+                    <span class="spacer"></span>
+                    <button type="submit" class="btn primary">作成する</button>
+                    <a class="btn" href="@Model.CurrentUrl">キャンセル</a>
+                </div>
+            </form>
+        </div>
+    }
+
+    <form method="post" id="payable-form">
+        <partial name="_CheckGrid" model="Model.PayableGrid" />
+        <div class="toolbar">
+            <button type="submit" class="btn primary" asp-page-handler="Prepare" id="btn-prepare">選択分の支払データを作成</button>
+            <a class="btn" href="@Model.HandlerUrl("Csv")">CSV出力</a>
+        </div>
+    </form>
+    <p class="hint">Ctrl キー・Shift キーを押しながらクリックすると複数の債務を選べます。</p>
+}
+else
+{
+    <form method="get" class="filter">
+        <input type="hidden" name="tab" value="payments" />
+        <input type="hidden" asp-for="PayableStatus" />
+        <input type="hidden" name="UseDueFilter" value="@(Model.UseDueFilter ? "true" : "false")" />
+        <input type="hidden" name="DueTo" value="@(Model.DueTo?.ToString("yyyy-MM-dd"))" />
+        <label>支払日 <input asp-for="PayFrom" type="date" /> 〜 <input asp-for="PayTo" type="date" /></label>
+        <button type="submit" class="btn primary">表示</button>
+    </form>
+
+    <form method="post" id="payment-form">
+        <div class="card">
+            <h2>支払データ</h2>
+            <partial name="_Grid" model="Model.PaymentGrid" />
+        </div>
+        <div class="card">
+            <h2>支払明細 <span class="hint" id="detail-head"></span></h2>
+            <div id="detail-box">
+                <div class="grid-wrap"><table class="grid"><tbody><tr class="empty"><td>支払データを選ぶと明細が出ます。</td></tr></tbody></table></div>
+            </div>
+        </div>
+        <div class="toolbar">
+            <button type="submit" class="btn primary" asp-page-handler="Confirm" id="btn-confirm" data-grid="payments" data-need-select="対象の支払データを選択してください。"
+                    data-confirm="{label}&#10;&#10;支払を確定します。次の処理が行われます。&#10;・支払仕訳 (借) 未払金 / (貸) 預金 を作成して転記&#10;・対象の債務を消込&#10;・経費精算から発生した債務は申請を「支払済」に更新&#10;&#10;よろしいですか?">支払を確定 (仕訳作成)</button>
+            <button type="submit" class="btn" asp-page-handler="Zengin" id="btn-zengin" data-grid="payments" data-need-select="対象の支払データを選択してください。">全銀データ出力</button>
+            <button type="submit" class="btn" asp-page-handler="Delete" data-grid="payments" data-need-select="対象の支払データを選択してください。"
+                    data-confirm="{label} を削除しますか?">削除</button>
+        </div>
+    </form>
+}
+
+@section Scripts {
+<script>
+(function () {
+    var grid = document.getElementById('payments');
+    if (grid) {
+        var statuses = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(statuses));
+        var box = document.getElementById('detail-box');
+        var head = document.getElementById('detail-head');
+
+        /* 支払データを選ぶと、その明細を下に出す */
+        var show = function (key, label) {
+            if (!key) return;
+            head.textContent = label || '';
+            fetch('?handler=Detail&id=' + encodeURIComponent(key), { credentials: 'same-origin' })
+                .then(function (r) { return r.text(); })
+                .then(function (html) { box.innerHTML = html; });
+        };
+        grid.addEventListener('grid-select', function (e) { show(e.detail.key, e.detail.label); });
+        var first = grid.querySelector('tbody tr.selected');
+        if (first) show(first.dataset.key, first.dataset.label);
+
+        /* 確定は作成中のものだけ (確認を出す前に確かめる) */
+        window.addEventListener('click', function (e) {
+            if (!e.target.closest || !e.target.closest('#btn-confirm')) return;
+            var row = window.kikan.selectedRow('payments');
+            if (row && statuses[row.dataset.key] !== '@Codes.PaymentDraft') {
+                e.preventDefault();
+                e.stopPropagation();
+                alert('作成中の支払データのみ確定できます。');
+            }
+        }, true);
+
+        /* 全銀データはダウンロードになるので、少し待ってから一覧を読み直す (出力結果のお知らせとファイル名を出すため) */
+        document.getElementById('btn-zengin').addEventListener('click', function () {
+            if (!window.kikan.selectedRow('payments')) return;
+            var row = window.kikan.selectedRow('payments');
+            setTimeout(function () {
+                var u = new URL(location.href);
+                u.searchParams.set('tab', 'payments');
+                u.searchParams.set('sel', row.dataset.key);
+                u.searchParams.delete('handler');
+                location.href = u.toString();
+            }, 1500);
+        });
+    }
+
+    /* 選択分の支払データを作成 : 未選択なら止める */
+    var prepare = document.getElementById('btn-prepare');
+    if (prepare) prepare.addEventListener('click', function (e) {
+        if (!document.querySelector('#payables input.row-check:checked')) {
+            e.preventDefault();
+            alert('支払対象の債務を選択してください。(Ctrl キーで複数選択できます)');
+        }
+    });
+})();
+</script>
+}

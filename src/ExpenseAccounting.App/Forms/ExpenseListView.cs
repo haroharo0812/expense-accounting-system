@@ -101,6 +101,10 @@ public sealed class ExpenseListView : ViewBase
 
         var flow = new FlowLayoutPanel { Dock = DockStyle.Left, AutoSize = true, WrapContents = false, BackColor = Ui.Surface };
         flow.Controls.AddRange(new Control[] { newBtn, editBtn, detailBtn, copyBtn, cancelBtn, deleteBtn, csvBtn });
+        flow.Controls.AddRange(ReportOutput.Buttons(
+            this, Session, _grid, ReportCatalog.ExpenseList,
+            () => "経費申請一覧",
+            () => $"{_from.Value:yyyy/MM/dd} 〜 {_to.Value:yyyy/MM/dd}　{_scope.Text}　{_status.Text}"));
 
         _summary.Location = new Point(0, 16);
         var right = new Panel { Dock = DockStyle.Right, Width = 320, BackColor = Ui.Surface };

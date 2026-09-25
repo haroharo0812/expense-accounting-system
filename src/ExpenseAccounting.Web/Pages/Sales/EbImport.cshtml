@@ -1,0 +1,182 @@
+@page
+@model ExpenseAccounting.Web.Pages.Sales.EbImportModel
+@{
+    ViewData["Title"] = "EB 入金取込";
+    var back = Uri.EscapeDataString(Model.CurrentUrl);
+    var tab = Model.ActiveTab;
+    var fmt = Model.SelectedFormat;
+    string TabUrl(string t) => $"?Tab={t}&Format={Uri.EscapeDataString(Model.Format ?? "")}&From={Model.From:yyyy-MM-dd}&To={Model.To:yyyy-MM-dd}"
+        + (Model.CurrentImport is { } ci ? $"&ImportId={ci.ImportId}" : "");
+    var lineInfo = System.Text.Json.JsonSerializer.Serialize(Model.LineInfo);
+}
+<div class="page-header">
+    <h1>EB 入金取込</h1>
+    <p>銀行の入出金明細を取り込み、振込依頼人名から取引先を突き止めて入金にします。一度確定した名義は覚えるので、次回からは自動で一致します。</p>
+</div>
+
+<div class="filter">
+    <form method="get" id="filter-form" style="display:contents">
+        <input type="hidden" name="Tab" value="@tab" />
+        <label>取込形式
+            <select name="Format" data-autosubmit class="w-l">
+                @foreach (var f in Model.Formats)
+                {
+                    <option value="@f.FormatCode" selected="@(f.FormatCode == fmt?.FormatCode)">@f.FormatName</option>
+                }
+            </select>
+        </label>
+    </form>
+    <form method="post" enctype="multipart/form-data" asp-page-handler="Import" id="import-form" style="display:contents">
+        <input type="hidden" name="Format" value="@fmt?.FormatCode" />
+        <input type="file" name="upload" id="upload" hidden
+               accept="@(fmt is { IsFixedLength: true } ? ".txt,.dat,*" : ".csv,.txt")" />
+        <button type="button" class="btn primary" id="pick">ファイルを選んで取込</button>
+    </form>
+    <a class="btn" href="@Model.HandlerUrl("Sample")"
+       data-confirm="いまの未入金の請求書から、取り込みの見本になるファイルを作ります。&#10;実際の入金データではありません。動作確認のためだけに使ってください。&#10;&#10;続けますか?">見本を作る</a>
+    <label>取込日
+        <input type="date" name="From" value="@Model.From?.ToString("yyyy-MM-dd")" form="filter-form" />
+        〜
+        <input type="date" name="To" value="@Model.To?.ToString("yyyy-MM-dd")" form="filter-form" />
+    </label>
+    <button type="submit" class="btn" form="filter-form">表示</button>
+    <span class="bold text-primary">@Model.Summary</span>
+</div>
+
+<div class="tabs">
+    <a class="@(tab == "import" ? "active" : "")" href="@TabUrl("import")">取込</a>
+    <a class="@(tab == "unknown" ? "active" : "")" href="@TabUrl("unknown")">不明一覧</a>
+    <a class="@(tab == "accounts" ? "active" : "")" href="@TabUrl("accounts")">登録済みの名義</a>
+</div>
+
+@if (tab == "accounts")
+{
+    <p class="hint">不明一覧で取引先を確定すると、その名義がここに自動で登録されます (出どころ = 取込で学習)。あらかじめ分かっている名義は、ここで先に登録しておけます。</p>
+    <div class="card">
+        <h2>取引先ごとの振込依頼人名</h2>
+        <partial name="_Grid" model="Model.AccountGrid" />
+    </div>
+    <form method="post" class="toolbar">
+        <a class="btn primary" href="/Sales/EbAccountEdit?returnUrl=@back">追加</a>
+        <a class="btn" data-grid="accounts" data-need-select="名義を選んでください。" data-nav="/Sales/EbAccountEdit?id={id}&returnUrl=@back">編集</a>
+        <button class="btn" asp-page-handler="DeleteAccount" data-grid="accounts" data-need-select="名義を選んでください。" data-confirm="{label}">削除</button>
+    </form>
+    <p class="hint">行をダブルクリックすると編集を開きます。</p>
+}
+else
+{
+    if (tab == "import")
+    {
+        <div class="card">
+            <h2>取込の履歴</h2>
+            <partial name="_Grid" model="Model.ImportGrid" />
+        </div>
+    }
+    else
+    {
+        <p class="hint">取込をまたいで、まだ取引先の決まっていない入金を並べます。行を選んで [取引先を選ぶ] を押すと、似ている取引先が候補で出ます。</p>
+    }
+
+    <div class="card">
+        <h2>@(tab == "import" ? "明細" : "相手の分からない入金")</h2>
+        <partial name="_Grid" model="Model.LineGrid" />
+    </div>
+
+    <form method="post" class="toolbar" id="line-actions">
+        <input type="hidden" name="lineId" id="line-id" />
+        <input type="hidden" name="importId" value="@Model.CurrentImport?.ImportId" />
+        <button type="button" class="btn primary" data-eb="confirm">取引先を選ぶ</button>
+        <button type="submit" class="btn" data-eb="ignore" asp-page-handler="Ignore">対象外にする</button>
+        <button type="submit" class="btn" data-eb="reset" asp-page-handler="Reset">判定を戻す</button>
+        @if (tab == "import")
+        {
+            <button type="submit" class="btn" data-eb="receipt" asp-page-handler="CreateReceipt">入金を作る</button>
+            <button type="submit" class="btn" data-eb="all" asp-page-handler="CreateReceipts">まとめて入金を作る</button>
+            <button type="submit" class="btn" data-eb="cancel" asp-page-handler="CancelReceipt">入金を取り消す</button>
+            <button type="button" class="btn" data-eb="open">入金を開く</button>
+            <span class="spacer"></span>
+            <span class="summary">@Model.LineSummary</span>
+        }
+    </form>
+    <p class="hint">明細の行をダブルクリックすると、取引先を選ぶ画面を開きます。赤字は相手の分からない入金です。</p>
+}
+
+@section Scripts {
+<script>
+(function () {
+    /* ファイルを選んだら、そのまま取り込む (WinForms 版はファイルを選ぶダイアログのあと取り込む) */
+    var pick = document.getElementById('pick');
+    var upload = document.getElementById('upload');
+    pick.addEventListener('click', function () {
+        @if (fmt is null)
+        {
+            <text>alert('取込形式を選んでください。'); return;</text>
+        }
+        upload.click();
+    });
+    upload.addEventListener('change', function () {
+        var form = document.getElementById('import-form');
+        if (upload.files.length === 0) return;
+        if (typeof form.requestSubmit === 'function') form.requestSubmit(); else form.submit();
+    });
+
+    /* 取込の履歴で行を選んだら、その取込の明細を出す (WinForms 版の SelectionChanged) */
+    var imports = document.getElementById('imports');
+    if (imports) imports.addEventListener('grid-select', function (e) {
+        if (e.detail.key === '@Model.CurrentImport?.ImportId') return;
+        var u = new URL(location.href);
+        u.searchParams.set('ImportId', e.detail.key);
+        u.searchParams.set('Tab', 'import');
+        location.href = u.href;
+    });
+
+    /* 明細の操作。確認の文言と止め方は WinForms 版と同じ */
+    var info = @Html.Raw(lineInfo);
+    var hasImport = @(Model.CurrentImport is null ? "false" : "true");
+    var canMake = @Model.CanMakeCount;
+    var back = '@Html.Raw(back)';
+
+    document.querySelectorAll('#line-actions [data-eb]').forEach(function (b) {
+        b.addEventListener('click', function (e) {
+            var action = b.dataset.eb;
+
+            if (action === 'all') {
+                if (!hasImport) { e.preventDefault(); alert('取込を選んでください。'); return; }
+                if (canMake === 0) { e.preventDefault(); alert('入金伝票を作れる行がありません。'); return; }
+                if (!confirm('取引先の決まっている ' + canMake + ' 件から、入金伝票をまとめて作ります。\n伝票は未確定で作られます。よろしいですか?')) e.preventDefault();
+                return;
+            }
+
+            var row = kikan.selectedRow('lines');
+            var line = row ? info[row.dataset.key] : null;
+
+            if (action === 'cancel' || action === 'open') {
+                if (!line || !line.receiptId) { e.preventDefault(); alert('入金伝票のある明細を選んでください。'); return; }
+            } else if (!line) {
+                e.preventDefault(); alert('明細を選んでください。'); return;
+            }
+
+            document.getElementById('line-id').value = row.dataset.key;
+
+            switch (action) {
+                case 'confirm':
+                    if (line.receiptId) { alert('入金伝票を作成済みのため、取引先を変えられません。'); return; }
+                    location.href = '/Sales/EbCandidate?lineId=' + encodeURIComponent(row.dataset.key) + '&returnUrl=' + back;
+                    return;
+                case 'ignore':
+                    if (!confirm(line.payer + ' / ' + line.amount + ' 円 を取り込みの対象外にします。\n'
+                        + '自社間の移動や利息など、売掛金の入金でないものに使います。\n\nよろしいですか?')) e.preventDefault();
+                    return;
+                case 'cancel':
+                    if (!confirm('入金伝票 ' + line.receiptNo + ' を取り消します。\n'
+                        + 'この行は「確定」に戻り、入金を作り直せます。\n\nよろしいですか?')) e.preventDefault();
+                    return;
+                case 'open':
+                    location.href = '/Sales/ReceiptEdit?id=' + line.receiptId + '&returnUrl=' + back;
+                    return;
+            }
+        });
+    });
+})();
+</script>
+}

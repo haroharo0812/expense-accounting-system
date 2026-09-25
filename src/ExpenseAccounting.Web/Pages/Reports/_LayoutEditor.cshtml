@@ -1,0 +1,284 @@
+@model ExpenseAccounting.Web.Pages.Reports.LayoutEditorBase
+@*
+    帳票レイアウトの設定 (WinForms 版 Controls/ReportLayoutEditor)。
+    /Reports/Layout (メニュー) と /Reports/LayoutEdit (帳票の画面の [レイアウト]) の両方で使う。
+*@
+@{
+    var fixedReport = Model.ReportFixed;
+}
+<style>
+    .layout-editor { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 12px; align-items: start; }
+    #layout-cols tbody tr { cursor: pointer; }
+    #layout-cols tbody tr.current td { background: var(--selected); }
+    #layout-cols td.key { color: var(--text-sub); white-space: nowrap; }
+    #layout-cols input.w { text-align: right; }
+    .paper-grid { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 6px 8px; align-items: center; }
+    .paper-grid > label { color: var(--text-sub); }
+    .paper-grid .margins { display: grid; grid-template-columns: auto 64px auto 64px; gap: 4px 6px; align-items: center; }
+    .paper-grid input[type=number] { width: 64px; text-align: right; }
+    .checks label { display: block; margin: 4px 0; }
+</style>
+
+<form method="get" class="filter" id="layout-pick">
+    @if (fixedReport)
+    {
+        <input type="hidden" name="key" value="@Model.ReportKey" />
+        @if (Model.HttpContext.Request.Query.TryGetValue("returnUrl", out var ru))
+        {
+            <input type="hidden" name="returnUrl" value="@ru" />
+        }
+    }
+    <label>帳票
+        <select name="Key" class="w-xl" disabled="@fixedReport" data-reset-on-change="Sel">
+            @foreach (var def in ReportCatalog.All)
+            {
+                <option value="@def.Key" selected="@(def.Key == Model.ReportKey)">@ExpenseAccounting.Web.Pages.Reports.LayoutEditorBase.ReportLabel(def)</option>
+            }
+        </select>
+    </label>
+    <label>設定
+        <select name="Sel" class="w-l" data-autosubmit>
+            <option value="0" selected="@(Model.Sel == 0)">(新規に作る)</option>
+            @foreach (var l in Model.Saved)
+            {
+                <option value="@l.LayoutId" selected="@(l.LayoutId == Model.Sel)">@ExpenseAccounting.Web.Pages.Reports.LayoutEditorBase.SavedLabel(l)</option>
+            }
+        </select>
+    </label>
+    <button type="submit" class="btn" form="layout-form" asp-page-handler="Reset"
+            data-confirm="画面の内容を、この帳票の既定に戻します。よろしいですか?">既定に戻す</button>
+</form>
+
+<form method="post" id="layout-form">
+    <div class="layout-editor">
+        <div class="card">
+            <h2>出力する列</h2>
+            <div class="grid-wrap">
+                <table class="edit" id="layout-cols">
+                    <thead>
+                        <tr>
+                            <th style="width:44px">出す</th>
+                            <th style="width:120px">列</th>
+                            <th>見出し</th>
+                            <th style="width:84px">幅 (mm)</th>
+                            <th style="width:80px">寄せ</th>
+                            <th style="width:90px">書式</th>
+                            <th style="width:48px">合計</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @for (var i = 0; i < Model.Cols.Count; i++)
+                        {
+                            var c = Model.Cols[i];
+                            var k = "c" + i;
+                            <tr>
+                                <td style="text-align:center">
+                                    <input type="hidden" name="Cols.Index" value="@k" />
+                                    <input type="hidden" name="Cols[@k].Key" value="@c.Key" />
+                                    <input type="checkbox" class="vis" name="Cols[@k].Visible" value="true" checked="@c.Visible" /><input type="hidden" name="Cols[@k].Visible" value="false" />
+                                </td>
+                                <td class="key">@c.Key</td>
+                                <td><input name="Cols[@k].Caption" value="@c.Caption" /></td>
+                                <td><input name="Cols[@k].Width" value="@c.Width" class="w" /></td>
+                                <td>
+                                    <select name="Cols[@k].Align">
+                                        @foreach (var a in ColumnAligns.All)
+                                        {
+                                            <option value="@a" selected="@(a == c.Align)">@ColumnAligns.Name(a)</option>
+                                        }
+                                    </select>
+                                </td>
+                                <td>
+                                    <select name="Cols[@k].Format">
+                                        @foreach (var f in ValueFormats.All)
+                                        {
+                                            <option value="@f" selected="@(f == c.Format)">@ValueFormats.Name(f)</option>
+                                        }
+                                    </select>
+                                </td>
+                                <td style="text-align:center">
+                                    <input type="checkbox" name="Cols[@k].Total" value="true" checked="@c.Total" /><input type="hidden" name="Cols[@k].Total" value="false" />
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            <div class="toolbar">
+                <button type="button" class="btn" data-col-move="-1">↑ 上へ</button>
+                <button type="button" class="btn" data-col-move="1">↓ 下へ</button>
+                <button type="button" class="btn" data-col-all="1">全部出す</button>
+                <button type="button" class="btn" data-col-all="0">全部隠す</button>
+                <button type="button" class="btn" id="col-fit">幅を用紙に合わせる</button>
+                <span id="width-note" class="text-sub"></span>
+            </div>
+        </div>
+
+        <div class="card">
+            <h2>用紙と見出し</h2>
+            <div class="paper-grid">
+                <label>用紙</label>
+                <select name="PaperSizeCode" id="paper" class="w-m">
+                    @foreach (var p in PaperSize.All)
+                    {
+                        <option value="@p.Code" selected="@(p.Code == Model.PaperSizeCode)">@p.Name</option>
+                    }
+                </select>
+                <label>向き</label>
+                <select name="Orientation" id="orientation" class="w-m">
+                    <option value="PORTRAIT" selected="@(Model.Orientation != "LANDSCAPE")">縦</option>
+                    <option value="LANDSCAPE" selected="@(Model.Orientation == "LANDSCAPE")">横</option>
+                </select>
+                <label>余白 (mm)</label>
+                <div class="margins">
+                    <span class="text-sub">上</span><input type="number" name="MarginTop" value="@Model.MarginTop" min="0" max="60" />
+                    <span class="text-sub">下</span><input type="number" name="MarginBottom" value="@Model.MarginBottom" min="0" max="60" />
+                    <span class="text-sub">左</span><input type="number" name="MarginLeft" id="margin-left" value="@Model.MarginLeft" min="0" max="60" />
+                    <span class="text-sub">右</span><input type="number" name="MarginRight" id="margin-right" value="@Model.MarginRight" min="0" max="60" />
+                </div>
+                <label>文字 (pt)</label>
+                <input type="number" name="FontSize" value="@Model.FontSize" min="6" max="20" />
+                <label>表題</label>
+                <input name="LayoutTitle" value="@Model.LayoutTitle" class="w-full" />
+                <label>見出しの文言</label>
+                <input name="HeaderText" value="@Model.HeaderText" class="w-full" />
+                <label>脚注</label>
+                <input name="FooterText" value="@Model.FooterText" class="w-full" />
+            </div>
+
+            <div class="checks" style="margin-top:8px">
+                <label><input type="checkbox" name="ShowCompany" value="true" checked="@Model.ShowCompany" /><input type="hidden" name="ShowCompany" value="false" /> 会社名を出す</label>
+                <label><input type="checkbox" name="ShowPrintedAt" value="true" checked="@Model.ShowPrintedAt" /><input type="hidden" name="ShowPrintedAt" value="false" /> 出力した日時を出す</label>
+                <label><input type="checkbox" name="ShowPageNo" value="true" checked="@Model.ShowPageNo" /><input type="hidden" name="ShowPageNo" value="false" /> ページ番号を出す</label>
+                <label><input type="checkbox" name="RepeatHeader" value="true" checked="@Model.RepeatHeader" /><input type="hidden" name="RepeatHeader" value="false" /> ページごとに見出しを繰り返す</label>
+                <label><input type="checkbox" name="GridLines" value="true" checked="@Model.GridLines" /><input type="hidden" name="GridLines" value="false" /> 罫線を引く</label>
+                <label><input type="checkbox" name="Zebra" value="true" checked="@Model.Zebra" /><input type="hidden" name="Zebra" value="false" /> 1 行おきに色を敷く</label>
+                <label><input type="checkbox" name="TotalRow" value="true" checked="@Model.TotalRow" /><input type="hidden" name="TotalRow" value="false" /> 最後に合計を出す</label>
+            </div>
+
+            <div class="paper-grid" style="margin-top:10px">
+                <label>保存先</label>
+                <div>
+                    <label class="field-inline"><input type="radio" name="Scope" value="mine" checked="@(Model.Scope != "all")" /> 自分だけ</label>
+                    <label class="field-inline" style="margin-left:12px"><input type="radio" name="Scope" value="all" checked="@(Model.Scope == "all")" /> 全社</label>
+                </div>
+                <label>設定の名前</label>
+                <input name="LayoutName" value="@Model.LayoutName" class="w-full" />
+            </div>
+            <div class="checks">
+                <label><input type="checkbox" name="IsDefault" value="true" checked="@Model.IsDefault" /><input type="hidden" name="IsDefault" value="false" /> この帳票の既定にする</label>
+            </div>
+        </div>
+    </div>
+
+    <div class="toolbar">
+        <button type="submit" class="btn primary" asp-page-handler="Save">保存</button>
+        <button type="submit" class="btn" asp-page-handler="Preview" formtarget="_blank" id="preview">見本を印刷プレビュー</button>
+        <button type="submit" class="btn" asp-page-handler="Delete"
+                data-confirm="@(Model.Sel is > 0 ? $"{Model.LayoutName} を削除します。よろしいですか?" : "")">この設定を削除</button>
+        @RenderCloseButton()
+    </div>
+</form>
+
+<script>
+(function () {
+    var paper = @Html.Raw(ExpenseAccounting.Web.Pages.Reports.LayoutEditorBase.PaperJson);
+    var table = document.getElementById('layout-cols');
+    var tbody = table.tBodies[0];
+    var note = document.getElementById('width-note');
+    var current = null;
+
+    function num(v, fallback) { var n = parseFloat(String(v || '').replace(/,/g, '')); return isNaN(n) ? fallback : n; }
+
+    function bodyWidth() {
+        var p = paper[document.getElementById('paper').value] || [210, 297];
+        var landscape = document.getElementById('orientation').value === 'LANDSCAPE';
+        var w = landscape ? p[1] : p[0];
+        return Math.max(10, w - num(document.getElementById('margin-left').value, 0) - num(document.getElementById('margin-right').value, 0));
+    }
+
+    function visibleRows() {
+        return Array.prototype.filter.call(tbody.rows, function (r) { return r.querySelector('input.vis').checked; });
+    }
+
+    /* 列の幅の合計と、用紙の内側の幅を並べて出す (はみ出すときは赤) */
+    function updateNote() {
+        var total = visibleRows().reduce(function (s, r) { return s + num(r.querySelector('input.w').value, 25); }, 0);
+        var body = Math.round(bodyWidth() * 10) / 10;
+        var t = Math.round(total * 10) / 10;
+        note.textContent = '列の幅の合計 ' + t + ' mm ／ 用紙の内側 ' + body + ' mm' + (total > body ? '　※ 縮めて刷られます' : '');
+        note.className = total > body ? 'text-danger' : 'text-sub';
+    }
+
+    tbody.addEventListener('click', function (e) {
+        var tr = e.target.closest('tr');
+        if (!tr) return;
+        if (current) current.classList.remove('current');
+        current = tr;
+        tr.classList.add('current');
+    });
+
+    /* 上へ・下へ : 選んだ行を 1 つ動かす */
+    document.querySelectorAll('[data-col-move]').forEach(function (b) {
+        b.addEventListener('click', function () {
+            if (!current) return;
+            if (b.dataset.colMove === '-1' && current.previousElementSibling) tbody.insertBefore(current, current.previousElementSibling);
+            if (b.dataset.colMove === '1' && current.nextElementSibling) tbody.insertBefore(current.nextElementSibling, current);
+        });
+    });
+
+    document.querySelectorAll('[data-col-all]').forEach(function (b) {
+        b.addEventListener('click', function () {
+            tbody.querySelectorAll('input.vis').forEach(function (c) { c.checked = b.dataset.colAll === '1'; });
+            updateNote();
+        });
+    });
+
+    /* 出す列の幅を、用紙の内側にちょうど収まるよう同じ割合で伸縮させる */
+    document.getElementById('col-fit').addEventListener('click', function () {
+        var rows = visibleRows();
+        if (rows.length === 0) { alert('出す列がありません。'); return; }
+        var total = rows.reduce(function (s, r) { return s + num(r.querySelector('input.w').value, 25); }, 0);
+        if (total <= 0) return;
+        var scale = bodyWidth() / total;
+        rows.forEach(function (r) {
+            var input = r.querySelector('input.w');
+            var w = Math.round(num(input.value, 25) * scale * 10) / 10;
+            input.value = Math.min(200, Math.max(5, w));
+        });
+        updateNote();
+    });
+
+    ['paper', 'orientation', 'margin-left', 'margin-right'].forEach(function (id) {
+        document.getElementById(id).addEventListener('change', updateNote);
+        document.getElementById(id).addEventListener('input', updateNote);
+    });
+    table.addEventListener('change', updateNote);
+    table.addEventListener('input', updateNote);
+
+    /* 見本 : 出す列が無いときは止める */
+    document.getElementById('preview').addEventListener('click', function (e) {
+        if (visibleRows().length === 0) { e.preventDefault(); alert('出す列がありません。'); }
+    });
+
+    /* 帳票を変えたら、設定は新しい帳票の既定の選び方に戻す */
+    document.querySelectorAll('[data-reset-on-change]').forEach(function (el) {
+        el.addEventListener('change', function () {
+            el.dataset.resetOnChange.split(',').forEach(function (n) { var x = el.form.elements[n]; if (x) x.disabled = true; });
+            el.form.submit();
+        });
+    });
+
+    updateNote();
+})();
+</script>
+
+@functions {
+    private Microsoft.AspNetCore.Html.IHtmlContent RenderCloseButton()
+    {
+        var back = ViewData["CloseUrl"] as string;
+        if (string.IsNullOrEmpty(back)) return Microsoft.AspNetCore.Html.HtmlString.Empty;
+        return new Microsoft.AspNetCore.Html.HtmlString(
+            $"<span class=\"spacer\"></span><a class=\"btn\" href=\"{System.Net.WebUtility.HtmlEncode(back)}\">閉じる</a>");
+    }
+}

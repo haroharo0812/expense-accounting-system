@@ -1,0 +1,115 @@
+@page
+@model ExpenseAccounting.Web.Pages.SystemPages.DemoDataModel
+@{
+    ViewData["Title"] = "デモデータ切替";
+}
+<div class="page-header">
+    <h1>デモデータ切替</h1>
+    <p>建設業 29 業種から選んでデモを入れ替えます。データ無し (本番開始) への切替もここで行います。マスタは消しません。</p>
+</div>
+
+@if (!Model.CanSwitch)
+{
+    <div class="flash warn" role="alert">デモデータの切替はシステム管理者だけが行えます。</div>
+}
+
+@if (Model.ShowClear)
+{
+    <form method="post" class="card" style="border-color:var(--danger)" id="clear-form">
+        <h2>伝票データを消す</h2>
+        <p class="text-danger">
+            伝票データ @Model.State.TransactionRows.ToString("N0") 行を消します。元に戻すことはできません。<br />
+            続ける場合は、下の欄に「@Model.ClearKeyword」と入力してください。
+        </p>
+        <div class="form-grid">
+            <label>確認</label>
+            <div>
+                <input name="confirmation" id="clear-input" class="w-m" autocomplete="off"
+                       data-keyword="@Model.ClearKeyword" />
+                <span class="text-sub" style="margin-left:16px">「@Model.ClearKeyword」と入力すると押せるようになります</span>
+            </div>
+            <label>メモ</label>
+            <input name="note" class="w-xl" maxlength="400" placeholder="なぜ消すのか (記録に残ります)" />
+            <label>監査ログ</label>
+            <div>
+                <label class="inline"><input type="checkbox" name="clearAuditLog" value="true" /> 監査ログも消す (通常は残します)</label>
+            </div>
+        </div>
+        <div class="toolbar">
+            <span class="spacer"></span>
+            <button type="submit" class="btn danger" id="clear-button" asp-page-handler="Clear" disabled>消す</button>
+            <a class="btn" href="?">やめる</a>
+        </div>
+        <p class="hint">マスタ (科目・部門・取引先・商品・利用者) と、監査ログ・データベース使用状況の記録は残します。</p>
+    </form>
+}
+
+<form method="get" class="filter">
+    <span class="bold text-primary">@Model.State.Label</span>
+    <span class="text-sub">
+        @if (Model.State.IsEmpty)
+        {
+            <text>伝票データはありません (本番として使い始められます)</text>
+        }
+        else
+        {
+            <text>伝票データ @Model.State.TransactionRows.ToString("N0") 行</text>
+            @if (Model.State.LastAppliedAt is { } at)
+            {
+                <text> ／ 最終切替 @at.ToString("yyyy/MM/dd HH:mm")</text>
+            }
+        }
+    </span>
+</form>
+
+<div class="split" style="grid-template-columns: minmax(0, 1fr) 560px">
+    <div class="card">
+        <h2>建設業 29 業種 (建設業法の許可業種)</h2>
+        <partial name="_Grid" model="Model.Types" />
+    </div>
+    <div class="card">
+        <h2>いま入っている伝票データ</h2>
+        @if (Model.Counts.Rows.Count == 0)
+        {
+            <p class="text-sub">伝票データはありません。</p>
+        }
+        else
+        {
+            <partial name="_Grid" model="Model.Counts" />
+            <p class="hint">切り替えると、ここに出ている行が消えます。</p>
+        }
+    </div>
+</div>
+
+<div class="toolbar">
+    <form method="post" style="display:inline">
+        <label class="inline">メモ <input name="note" class="w-l" maxlength="400" placeholder="切替の理由 (記録に残ります)" /></label>
+        <button type="submit" class="btn primary" asp-page-handler="Apply"
+                data-grid="grid" data-need-select="業種を選択してください。"
+                data-confirm="デモデータを「{label}」に入れ替えます。\n\n・いま入っている伝票データを消します\n・その業種の工事・実行予算・原価・出来高を作ります\n\n元に戻すことはできません。よろしいですか。"
+                disabled="@(!Model.CanSwitch)">この業種のデモにする</button>
+    </form>
+    <a class="btn danger" href="?clear=true">データ無しにする</a>
+    <span class="spacer"></span>
+    <span class="text-warning" style="font-size:12px">切り替えると、いま入っている伝票データは消えます。元に戻すことはできません。</span>
+</div>
+
+<div class="card">
+    <h2>切り替えた記録</h2>
+    <partial name="_Grid" model="Model.History" />
+</div>
+
+@section Scripts {
+<script>
+(function () {
+    /* 決められた語を入力するまで [消す] を押せないようにする (WinForms 版 DemoClearForm と同じ) */
+    var input = document.getElementById('clear-input');
+    var button = document.getElementById('clear-button');
+    if (!input || !button) return;
+
+    function check() { button.disabled = input.value.trim() !== input.dataset.keyword; }
+    input.addEventListener('input', check);
+    check();
+})();
+</script>
+}

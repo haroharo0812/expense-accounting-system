@@ -1,0 +1,30 @@
+@model ExpenseAccounting.Web.Pages.Hr.PayRow
+@*
+    固定の手当 1 行 (WinForms 版 EmployeeEditForm の「固定の手当」の表の 1 行)。
+*@
+@{
+    var k = Model.Key;
+    var p = Model.Input;
+}
+<tr>
+    <td>
+        <input type="hidden" name="Pays.Index" value="@k" />
+        <select name="Pays[@k].PayItemCode" style="width:100%">
+            <option value=""></option>
+            @foreach (var i in Model.Items)
+            {
+                if (i.PayItemCode == p.PayItemCode)
+                {
+                    <option value="@i.PayItemCode" selected>@i.PayItemName</option>
+                }
+                else
+                {
+                    <option value="@i.PayItemCode">@i.PayItemName</option>
+                }
+            }
+        </select>
+    </td>
+    <td><input name="Pays[@k].Amount" value="@p.Amount.ToString("0")" class="money" /></td>
+    <td><input name="Pays[@k].Remarks" value="@p.Remarks" style="width:100%" /></td>
+    <td><button type="button" class="btn small row-remove">削除</button></td>
+</tr>

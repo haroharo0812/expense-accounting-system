@@ -1,0 +1,24 @@
+@model (string Key, ExpenseAccounting.Web.Pages.Manufacturing.SubcontractEditModel.LineInput Line, List<Product> Products)
+@*
+    外注加工の支給する材料 1 行 (WinForms 版 SubcontractEditForm の表の 1 行)。
+*@
+@{
+    var k = Model.Key;
+    var l = Model.Line;
+}
+<tr>
+    <td>
+        <input type="hidden" name="Lines.Index" value="@k" />
+        <select name="Lines[@k].ProductCode">
+            <option value=""></option>
+            @foreach (var p in Model.Products)
+            {
+                <option value="@p.ProductCode" selected="@(p.ProductCode == l.ProductCode)">@p.ProductCode&nbsp;&nbsp;@p.ProductName</option>
+            }
+        </select>
+    </td>
+    <td><input name="Lines[@k].Qty" value="@l.Qty" class="number qty" /></td>
+    <td><input name="Lines[@k].Price" value="@l.Price" class="money price" /></td>
+    <td><input name="Lines[@k].Remarks" value="@l.Remarks" /></td>
+    <td><button type="button" class="btn small row-remove">行を削除</button></td>
+</tr>

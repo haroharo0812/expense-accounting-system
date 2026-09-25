@@ -1,0 +1,122 @@
+@page
+@model ExpenseAccounting.Web.Pages.Manufacturing.ProcessesModel
+@{
+    ViewData["Title"] = "工程マスタ";
+    var back = Uri.EscapeDataString(Model.CurrentUrl);
+
+    /* 工順に出てくる工程が無効になっていても、表示が消えないように選択肢に足す */
+    var options = Model.ActiveProcesses.Select(p => (p.ProcessCode, Text: $"{p.ProcessCode} {p.ProcessName}")).ToList();
+    foreach (var r in Model.RouteRows.Where(r => options.All(o => o.ProcessCode != r.ProcessCode)))
+        options.Add((r.ProcessCode, $"{r.ProcessCode} {r.ProcessName}"));
+}
+<div class="page-header">
+    <h1>工程マスタ</h1>
+    <p>製造の工程と、1 時間あたりの賃率・製造経費率を登録します。製品ごとの標準工順もここで設定します。</p>
+</div>
+
+<div class="card">
+    <h2>工程</h2>
+    <partial name="_Grid" model="Model.Grid" />
+</div>
+
+<form method="post" class="toolbar">
+    <a class="btn primary" href="/Manufacturing/ProcessEdit?returnUrl=@back">工程を登録</a>
+    <a class="btn" data-grid="grid" data-need-select="対象の工程を選択してください。" data-nav="/Manufacturing/ProcessEdit?code={id}&returnUrl=@back">編集</a>
+    <button class="btn" asp-page-handler="Delete" data-grid="grid" data-need-select="対象の工程を選択してください。"
+            data-confirm="{label} を削除します。よろしいですか?">削除</button>
+    <span class="spacer"></span>
+    <span class="summary">@Model.Summary</span>
+</form>
+<p class="hint">行をダブルクリックすると編集します。</p>
+
+<div class="card">
+    <h2>製品ごとの標準工順</h2>
+    <form method="get" class="toolbar" style="margin-top:0">
+        <label class="field-inline">製品
+            <select asp-for="Product" class="w-xl" data-autosubmit>
+                @foreach (var p in Model.Products)
+                {
+                    <option value="@p.ProductCode">@p.ToString()</option>
+                }
+            </select>
+        </label>
+    </form>
+
+    <form method="post" id="route-form">
+        <input type="hidden" name="Product" value="@Model.Product" />
+        <div class="grid-wrap">
+            <table class="edit" id="route">
+                <thead>
+                    <tr>
+                        <th style="width:44px">順</th>
+                        <th style="width:220px">工程</th>
+                        <th style="width:150px">標準時間 (1個あたり)</th>
+                        <th>備考</th>
+                        <th style="width:70px"></th>
+                    </tr>
+                </thead>
+                <tbody id="route-body">
+                    @for (var i = 0; i < Model.RouteRows.Count; i++)
+                    {
+                        var r = Model.RouteRows[i];
+                        var k = "k" + i;
+                        <tr>
+                            <td class="num route-no">@r.LineNo</td>
+                            <td>
+                                <input type="hidden" name="Route.Index" value="@k" />
+                                <select name="Route[@k].ProcessCode">
+                                    <option value=""></option>
+                                    @foreach (var o in options)
+                                    {
+                                        <option value="@o.ProcessCode" selected="@(o.ProcessCode == r.ProcessCode)">@o.Text</option>
+                                    }
+                                </select>
+                            </td>
+                            <td><input name="Route[@k].Hours" value="@r.StandardHours.ToString("0.###")" class="number" /></td>
+                            <td><input name="Route[@k].Remarks" value="@r.Remarks" maxlength="200" /></td>
+                            <td><button type="button" class="btn small row-remove">削除</button></td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        <template id="route-template">
+            <tr>
+                <td class="num route-no"></td>
+                <td>
+                    <input type="hidden" name="Route.Index" value="__i__" />
+                    <select name="Route[__i__].ProcessCode">
+                        <option value=""></option>
+                        @foreach (var o in options)
+                        {
+                            <option value="@o.ProcessCode">@o.Text</option>
+                        }
+                    </select>
+                </td>
+                <td><input name="Route[__i__].Hours" class="number" /></td>
+                <td><input name="Route[__i__].Remarks" maxlength="200" /></td>
+                <td><button type="button" class="btn small row-remove">削除</button></td>
+            </tr>
+        </template>
+        <div class="toolbar">
+            <button type="button" class="btn" data-add-row="route-template" data-target="route-body">行を追加</button>
+            <button type="submit" class="btn" asp-page-handler="SaveRoute">工順を保存</button>
+            <span class="hint">工程を選んでいない行は保存しません。順は保存したときに上から振り直します。</span>
+        </div>
+    </form>
+</div>
+
+@section Scripts {
+<script>
+(function () {
+    var body = document.getElementById('route-body');
+    function renumber() {
+        var n = 1;
+        body.querySelectorAll('.route-no').forEach(function (td) { td.textContent = n++; });
+    }
+    body.addEventListener('row-added', renumber);
+    body.addEventListener('row-removed', renumber);
+    renumber();
+})();
+</script>
+}

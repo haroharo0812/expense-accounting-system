@@ -1,0 +1,116 @@
+@inject KikanSession S
+@{
+    var loggedIn = S.IsLoggedIn;
+    var path = Context.Request.Path.Value ?? "";
+    var title = ViewData["Title"] as string ?? "";
+    var active = ViewData["Feature"] as string;
+
+    List<Feature> features = new();
+    string? navError = null;
+    if (loggedIn)
+    {
+        try
+        {
+            var visible = S.VisibleFeatures;
+            features = S.Features.ListFeatures()
+                .Where(f => visible.Contains(f.FeatureKey) && FeatureRoutes.PathOf(f.FeatureKey) is not null)
+                .OrderBy(f => f.DisplayOrder)
+                .ToList();
+        }
+        catch (Exception ex)
+        {
+            navError = ex.Message;
+        }
+    }
+
+    /* 機能キーが指定されていない画面は、URL の一致でメニューの選択を決める */
+    if (active is null)
+    {
+        active = features
+            .Select(f => (f.FeatureKey, Path: FeatureRoutes.PathOf(f.FeatureKey)!))
+            .Where(x => path.Equals(x.Path, StringComparison.OrdinalIgnoreCase)
+                     || path.StartsWith(x.Path + "/", StringComparison.OrdinalIgnoreCase))
+            .OrderByDescending(x => x.Path.Length)
+            .Select(x => x.FeatureKey)
+            .FirstOrDefault();
+    }
+
+    var sections = features
+        .GroupBy(f => f.CategoryName)
+        .Select(g => (Title: g.Key, Items: g.OrderBy(x => x.DisplayOrder).ToList()))
+        .OrderBy(x => x.Items.Min(i => i.DisplayOrder))
+        .ToList();
+}
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>@(string.IsNullOrEmpty(title) ? "" : title + " - ")ワークフロー型基幹システム</title>
+    <link rel="icon" href="~/favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    @await RenderSectionAsync("Head", required: false)
+</head>
+<body>
+@if (loggedIn)
+{
+    var u = S.CurrentUser;
+    <header class="topbar">
+        <a class="brand" href="/Dashboard">ワークフロー型基幹システム</a>
+        <span class="company-tag">@S.CompanyName</span>
+        <div class="topbar-right">
+            <span class="user-label">@u.UserName (@u.DeptName / @u.RoleName)</span>
+            <a class="top-btn" href="/ChangePassword">パスワード変更</a>
+            <form method="post" action="/Logout" class="inline" data-confirm="ログアウトしますか?">
+                @Html.AntiForgeryToken()
+                <button type="submit" class="top-btn">ログアウト</button>
+            </form>
+        </div>
+    </header>
+    <div class="shell">
+        <nav class="sidenav">
+            @if (navError is not null)
+            {
+                <div class="nav-empty">メニューを読めませんでした。<br />@navError</div>
+            }
+            else if (features.Count == 0)
+            {
+                <div class="nav-empty">表示できる機能がありません。<br />システム管理者に連絡してください。</div>
+            }
+            @foreach (var (sectionTitle, items) in sections)
+            {
+                <div class="nav-header">@sectionTitle</div>
+                @foreach (var f in items)
+                {
+                    <a class="nav-item @(f.FeatureKey == active ? "selected" : "")"
+                       href="@FeatureRoutes.PathOf(f.FeatureKey)" title="@f.Description">@f.FeatureName</a>
+                }
+            }
+        </nav>
+        <main class="content">
+            <partial name="_Flash" />
+            @RenderBody()
+        </main>
+    </div>
+    <footer class="statusbar">@StatusBar.Text(S)</footer>
+}
+else
+{
+    @RenderBody()
+}
+<dialog id="prompt-dialog" class="dialog">
+    <form method="dialog">
+        <h3 id="prompt-title">入力</h3>
+        <p id="prompt-message" class="pre"></p>
+        <textarea id="prompt-text" rows="4"></textarea>
+        <p id="prompt-error" class="text-danger"></p>
+        <div class="dialog-buttons">
+            <button type="button" class="btn" id="prompt-cancel">キャンセル</button>
+            <button type="submit" class="btn primary" id="prompt-ok">OK</button>
+        </div>
+    </form>
+</dialog>
+<script src="~/js/site.js" asp-append-version="true"></script>
+@await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

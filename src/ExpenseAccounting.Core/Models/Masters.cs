@@ -1,4 +1,4 @@
-namespace ExpenseAccounting.Core.Models;
+﻿namespace ExpenseAccounting.Core.Models;
 
 public sealed class Department
 {
@@ -122,6 +122,15 @@ public sealed class Partner
     public int? PaymentMonthOffset { get; set; }
     public int? PaymentDay { get; set; }
     public bool IsActive { get; set; } = true;
+
+    /// <summary>
+    /// この取引先がグループ会社そのものである場合の会社コード。
+    /// 連結決算で内部取引を抜き出すときに使う。自社は入れない。
+    /// </summary>
+    public string? GroupCompanyCode { get; set; }
+
+    /// <summary>グループ会社との取引か。</summary>
+    public bool IsGroupCompany => !string.IsNullOrWhiteSpace(GroupCompanyCode);
 
     public bool HasInvoiceReg => !string.IsNullOrWhiteSpace(InvoiceRegNo);
 

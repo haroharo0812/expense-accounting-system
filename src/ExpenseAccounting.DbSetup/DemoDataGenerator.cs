@@ -1,4 +1,4 @@
-using System.Text;
+﻿using System.Text;
 using ExpenseAccounting.Core.Data;
 using ExpenseAccounting.Core.Models;
 using ExpenseAccounting.Core.Services;
@@ -39,6 +39,7 @@ internal sealed class DemoDataGenerator
     private readonly PayrollService _payroll;
     private readonly AssignmentService _assignments;
     private readonly BiExportService _biExport;
+    private readonly NoteService _note;
 
     private readonly Dictionary<string, User> _users;
 
@@ -76,6 +77,7 @@ internal sealed class DemoDataGenerator
         _payroll = new PayrollService(db, audit, _employees);
         _assignments = new AssignmentService(db, audit);
         _biExport = new BiExportService(db, audit, _master);
+        _note = new NoteService(db, audit, _master);
 
         _users = _master.ListUsers().ToDictionary(u => u.LoginId, StringComparer.OrdinalIgnoreCase);
     }
@@ -117,6 +119,10 @@ internal sealed class DemoDataGenerator
         var billingCount = CreateBilling();
         Console.WriteLine($"    {billingCount} 件");
 
+        Console.WriteLine("  手形・でんさいを作成しています ...");
+        var noteCount = CreateNotes();
+        Console.WriteLine($"    {noteCount} 件");
+
         Console.WriteLine("  工事を作成しています ...");
         var projectCount = CreateProjects();
         Console.WriteLine($"    {projectCount} 件");
@@ -145,6 +151,10 @@ internal sealed class DemoDataGenerator
         var payrollCount = CreatePayrolls();
         Console.WriteLine($"    {payrollCount} 件");
 
+        // グループ会社・工事の経審と積算・生産管理のデモ。
+        // 仕訳を足すため、分析用データのコピーと月次締めより前に実行する。
+        new GroupDemoData(_db).Run();
+
         Console.WriteLine("  分析用データをコピーしています ...");
         CreateBiSnapshot();
 
@@ -155,6 +165,146 @@ internal sealed class DemoDataGenerator
         Console.WriteLine("  月次締めを実行しています ...");
         var closed = CloseEarlyPeriods();
         Console.WriteLine($"    {closed} 期間");
+    }
+
+    /// <summary>
+    /// 手形・でんさいのデモだけを作る。
+    ///
+    /// 機能を足すたびにデータベースを作り直すわけにはいかないため、
+    /// 既に動いているデータベースへ後から入れられるようにしてある。
+    /// 呼ぶ側 (--demo-notes) が「まだ 1 件も無いこと」を確かめてから呼ぶ。
+    /// </summary>
+    public int RunNotesOnly() => CreateNotes();
+
+    /*================================================================
+     * 手形・でんさい・ファクタリング
+     *
+     * 受取と支払、紙の手形と電子記録債権、保有中と割引後 —
+     * 画面を開いたときに一覧が一通り埋まるように、状態を散らして作る。
+     *
+     * 日付は 8〜9 月に置く。第 1〜3 期間 (4〜6 月) は最後に締めるため、
+     * そこへ仕訳を起こすと投入が止まる。
+     *==============================================================*/
+
+    private int CreateNotes()
+    {
+        var count = 0;
+        var keiri = U("keiri");
+
+        /*--- 1. 受取手形 : 未回収の請求を手形で回収する ---------------*/
+        /* 期日は取引先の手形サイト (120 日) に合わせる */
+        var openInvoices = _note.OpenInvoices();
+        var target = openInvoices.FirstOrDefault(i => i.Outstanding > 0m);
+
+        if (target is not null)
+        {
+            var issued = NotBefore(new DateTime(2026, 9, 10), DateTime.Today.AddMonths(-1));
+            var received = new Note
+            {
+                NoteKind = Codes.NoteReceivable,
+                InstrumentType = Codes.InstBill,
+                PartnerCode = target.PartnerCode,
+                DraftNo = "AB123456",
+                IssueDate = issued,
+                DueDate = issued.AddDays(120),
+                Amount = target.Outstanding,
+                DrawerName = target.PartnerName,
+                PayerBankName = "みずほ銀行",
+                PayerBranchName = "新宿支店",
+                Remarks = "8月分の請求を約束手形で回収。",
+            };
+
+            _note.Receive(keiri, received, new[]
+            {
+                new NoteApplication { TargetId = target.TargetId, AppliedAmount = target.Outstanding },
+            });
+            count++;
+        }
+
+        /*--- 2. 受取のでんさい (電子記録債権) -------------------------*/
+        var densaiIssued = NotBefore(new DateTime(2026, 9, 5), DateTime.Today.AddMonths(-1));
+        _note.Receive(keiri, new Note
+        {
+            NoteKind = Codes.NoteReceivable,
+            InstrumentType = Codes.InstDensai,
+            PartnerCode = "P0010",
+            DraftNo = "00012026090500001",
+            IssueDate = densaiIssued,
+            DueDate = densaiIssued.AddDays(90),
+            Amount = 550_000m,
+            Remarks = "でんさいネット経由。紙の手形からの切り替え分。",
+        }, Array.Empty<NoteApplication>());
+        count++;
+
+        /*--- 3. 受け取った手形を銀行で割り引く ------------------------*/
+        /* 割引料は 年 2.4% の日割り。1 円未満は切り捨てる */
+        var discountIssued = NotBefore(new DateTime(2026, 8, 20), DateTime.Today.AddMonths(-2));
+        var discountDue = discountIssued.AddDays(120);
+        var discounted = _note.Receive(keiri, new Note
+        {
+            NoteKind = Codes.NoteReceivable,
+            InstrumentType = Codes.InstBill,
+            PartnerCode = "P0020",
+            DraftNo = "CD654321",
+            IssueDate = discountIssued,
+            DueDate = discountDue,
+            Amount = 1_000_000m,
+            DrawerName = "東西電機株式会社",
+            PayerBankName = "三菱UFJ銀行",
+            PayerBranchName = "本店営業部",
+            Remarks = "工事代金の一部を手形で受領。",
+        }, Array.Empty<NoteApplication>());
+        count++;
+
+        var discountDate = NotBefore(new DateTime(2026, 9, 1), discountIssued);
+        var days = (discountDue.Date - discountDate.Date).Days;
+        var fee = Math.Floor(1_000_000m * 0.024m * days / 365m);
+
+        _note.Discount(keiri, discounted, discountDate,
+                       bankAccountCode: null, feeAmount: fee,
+                       remarks: $"年 2.4% ・ 残り {days} 日ぶんの割引料。");
+        count++;
+
+        /*--- 4. 支払手形の振出 : 未払の債務を手形で支払う --------------*/
+        var openPayables = _note.OpenPayables();
+        var payable = openPayables.FirstOrDefault(p => p.Outstanding > 0m);
+
+        if (payable is not null)
+        {
+            var payIssued = NotBefore(new DateTime(2026, 9, 12), DateTime.Today.AddMonths(-1));
+            _note.Issue(keiri, new Note
+            {
+                NoteKind = Codes.NotePayable,
+                InstrumentType = Codes.InstBill,
+                PartnerCode = payable.PartnerCode,
+                DraftNo = "EF001122",
+                IssueDate = payIssued,
+                DueDate = payIssued.AddDays(120),
+                Amount = payable.Outstanding,
+                Remarks = "仕入代金を約束手形で支払。",
+            }, new[]
+            {
+                new NoteApplication { TargetId = payable.TargetId, AppliedAmount = payable.Outstanding },
+            });
+            count++;
+        }
+
+        /*--- 5. でんさい債務の振出 ------------------------------------*/
+        var densaiPayIssued = NotBefore(new DateTime(2026, 9, 14), DateTime.Today.AddMonths(-1));
+        _note.Issue(keiri, new Note
+        {
+            NoteKind = Codes.NotePayable,
+            InstrumentType = Codes.InstDensai,
+            PartnerCode = "P0030",
+            DraftNo = "00022026091400007",
+            IssueDate = densaiPayIssued,
+            DueDate = densaiPayIssued.AddDays(60),
+            Amount = 330_000m,
+            Remarks = "でんさいで支払。相手先の希望による。",
+        }, Array.Empty<NoteApplication>());
+        count++;
+
+        return count;
     }
 
     /*================================================================
@@ -343,7 +493,7 @@ internal sealed class DemoDataGenerator
         count++;
 
         _order.PlaceOrder(keiri, orderId);
-        _order.Receive(keiri, orderId, new DateTime(2026, 9, 12), "2台とも動作確認済み。校正証明書を受領。", postJournal: true);
+        _order.Receive(keiri, orderId, NotBefore(new DateTime(2026, 9, 12), DateTime.Today), "2台とも動作確認済み。校正証明書を受領。", postJournal: true);
 
         /*--- 稟議申請の相見積 (2社) : 承認待ちのため発注はまだ ---*/
         var q4 = NewQuotation(yamada, _ringiRequestId, "P0010", new DateTime(2026, 8, 28),
@@ -449,7 +599,7 @@ internal sealed class DemoDataGenerator
         {
             var orderId = _order.Save(keiri, order);
             _order.PlaceOrder(keiri, orderId);
-            _order.Receive(keiri, orderId, new DateTime(2026, 9, 10), "検収完了", postJournal: true);
+            _order.Receive(keiri, orderId, NotBefore(new DateTime(2026, 9, 10), DateTime.Today), "検収完了", postJournal: true);
         }
 
         // 請求書を作って発行する (実績売上が確定する)
@@ -1606,6 +1756,31 @@ internal sealed class DemoDataGenerator
         return req;
     }
 
+    /// <summary>
+    /// 日付を下限より前にしない。発注日より前の検収日などを避けるために使う。
+    /// デモデータの日付は固定だが、インストーラーの実行日は分からないため。
+    /// </summary>
+    private static DateTime NotBefore(DateTime date, DateTime lowerBound) =>
+        date.Date < lowerBound.Date ? lowerBound.Date : date.Date;
+
+    /// <summary>
+    /// 経費の発生日を、申請期限の内側に収める。
+    ///
+    /// デモデータの日付は 2026 年度に固定してあるが、インストーラーは
+    /// いつ実行されるか分からない。そのままだと「発生日から 60 日超過」で
+    /// 申請が通らず、投入が途中で止まってしまう。
+    /// 期限より古い日付だけを、期限の少し内側へ寄せる。
+    /// </summary>
+    private DateTime WithinDeadline(DateTime date)
+    {
+        var deadline = int.TryParse(_master.GetConfig(Codes.CfgExpenseDeadline, "60"), out var d) ? d : 60;
+        var oldest = DateTime.Today.AddDays(-(deadline - 5));
+
+        if (date.Date < oldest.Date) return oldest.Date;
+        if (date.Date > DateTime.Today) return DateTime.Today;
+        return date.Date;
+    }
+
     private ExpenseLine Line(DateTime date, string categoryCode, string deptCode, string description,
         decimal amount, bool hasReceipt, bool hasInvoice, string? partnerCode, string? attendees = null)
     {
@@ -1622,7 +1797,7 @@ internal sealed class DemoDataGenerator
 
         return new ExpenseLine
         {
-            ExpenseDate = date,
+            ExpenseDate = WithinDeadline(date),
             CategoryCode = cat.CategoryCode,
             AccountCode = cat.AccountCode,
             DeptCode = deptCode,

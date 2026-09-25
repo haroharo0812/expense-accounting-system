@@ -1,0 +1,52 @@
+@page
+@model ExpenseAccounting.Web.Pages.Procurement.ReceiveModel
+@{
+    var o = Model.O;
+    ViewData["Title"] = $"検収 - {o.OrderNo}";
+    ViewData["Feature"] = Codes.Features.ProcOrder;
+}
+<div class="page-header">
+    <h1>検収 - @o.OrderNo</h1>
+    <p>検収日を計上日として起票される仕訳をその場で確認し、転記まで行うかを選んでから実行します。</p>
+</div>
+
+<div class="card">
+    <h2>検収の内容</h2>
+    <div class="bold">@o.OrderNo&nbsp;&nbsp;&nbsp;@o.Title</div>
+    <div class="text-sub" style="margin-top:4px">発注先 @o.PartnerName&nbsp;&nbsp;&nbsp;発注日 @o.OrderDate.ToString("yyyy/MM/dd")&nbsp;&nbsp;&nbsp;税込 @o.Amount.ToString("N0") 円</div>
+
+    <form method="get" class="form-grid" style="margin-top:12px">
+        <input type="hidden" name="id" value="@Model.Id" />
+        <input type="hidden" name="returnUrl" value="@Model.ReturnUrl" />
+        <label class="req">検収日</label>
+        <div>
+            <input type="date" name="date" value="@Model.Date?.ToString("yyyy-MM-dd")" class="w-m" data-autosubmit />
+            <span class="text-sub">(この日付で費用を計上します)</span>
+        </div>
+    </form>
+    <div style="margin:8px 0 0 162px">@Model.DueDateText</div>
+</div>
+
+<div class="card">
+    <h2>起票される仕訳</h2>
+    <partial name="_Grid" model="Model.Preview" />
+    <div class="bold @(Model.Balanced ? "text-primary" : "text-danger")" style="margin-top:8px">@Model.BalanceText</div>
+</div>
+
+<form method="post" class="card">
+    <input type="hidden" asp-for="Id" />
+    <input type="hidden" asp-for="ReturnUrl" />
+    <input type="hidden" name="Date" value="@Model.Date?.ToString("yyyy-MM-dd")" />
+    <div class="form-grid">
+        <label>検収メモ</label>
+        <textarea asp-for="Note" rows="3" class="w-xl"></textarea>
+    </div>
+    <div class="toolbar">
+        <label class="field-inline"><input type="checkbox" name="Post" value="true" checked /> 検収と同時に仕訳を転記する</label>
+        <input type="hidden" name="Post" value="false" />
+        <span class="spacer"></span>
+        <button type="submit" class="btn primary"
+                data-confirm="@o.OrderNo を検収日 @(Model.Date?.ToString("yyyy/MM/dd")) で検収します。&#10;&#10;費用の仕訳と取引先への債務が作成されます。よろしいですか?">検収する</button>
+        <a class="btn" href="@Model.Back">キャンセル</a>
+    </div>
+</form>

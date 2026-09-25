@@ -1,0 +1,881 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ワークフロー型基幹システム 構築手順書</title>
+<style>
+:root{
+  --primary:#174e80; --primary-dark:#0f375c; --primary-light:#e8f0f8;
+  --accent:#008272; --danger:#b22828; --warning:#b87600;
+  --border:#d6dbe2; --text:#20262e; --sub:#68707a; --surface:#f8f9fb;
+}
+*{box-sizing:border-box}
+body{
+  margin:0; font-family:"Yu Gothic UI","Yu Gothic","Hiragino Sans","Noto Sans JP",sans-serif;
+  color:var(--text); background:#fff; line-height:1.8; font-size:15px;
+}
+#layout{display:flex; align-items:flex-start}
+nav{
+  position:sticky; top:0; width:270px; flex:0 0 270px; height:100vh; overflow-y:auto;
+  background:var(--surface); border-right:1px solid var(--border); padding:24px 0;
+}
+nav h2{font-size:13px; color:var(--sub); margin:0 0 12px 20px; letter-spacing:.08em}
+nav a{
+  display:block; padding:7px 20px; color:var(--text); text-decoration:none; font-size:13.5px;
+  border-left:3px solid transparent;
+}
+nav a:hover{background:var(--primary-light); border-left-color:var(--primary); color:var(--primary-dark)}
+main{flex:1; min-width:0; padding:36px 48px 96px; max-width:1080px}
+header.doc{border-bottom:3px solid var(--primary); padding-bottom:18px; margin-bottom:32px}
+header.doc h1{margin:0 0 6px; font-size:27px; color:var(--primary-dark); letter-spacing:.02em}
+header.doc .meta{color:var(--sub); font-size:13px}
+h2{
+  font-size:20px; color:var(--primary-dark); margin:48px 0 14px; padding:8px 0 8px 14px;
+  border-left:5px solid var(--primary); background:linear-gradient(90deg,var(--primary-light),transparent);
+}
+h3{font-size:16px; color:var(--primary); margin:28px 0 10px; padding-bottom:4px; border-bottom:1px solid var(--border)}
+h4{font-size:14.5px; margin:20px 0 6px; color:var(--text)}
+p{margin:10px 0}
+table{border-collapse:collapse; width:100%; margin:14px 0; font-size:13.5px}
+th,td{border:1px solid var(--border); padding:7px 10px; text-align:left; vertical-align:top}
+th{background:var(--primary-light); color:var(--primary-dark); font-weight:600; white-space:nowrap}
+td.num,th.num{text-align:right; font-family:Consolas,monospace}
+code{background:#f2f4f7; padding:2px 5px; border-radius:3px; font-family:Consolas,"MS Gothic",monospace; font-size:.92em}
+pre{
+  background:#1e2b38; color:#e6edf3; padding:14px 18px; border-radius:5px; overflow-x:auto;
+  font-family:Consolas,"MS Gothic",monospace; font-size:12.5px; line-height:1.65;
+}
+pre .c{color:#8aa2b8}
+.note,.warn,.ok{
+  border-left:4px solid var(--primary); background:var(--primary-light);
+  padding:12px 16px; margin:14px 0; border-radius:0 4px 4px 0; font-size:14px;
+}
+.warn{border-left-color:var(--warning); background:#fdf4e3}
+.ok{border-left-color:var(--accent); background:#e6f5f2}
+.note b,.warn b,.ok b{display:block; margin-bottom:4px}
+.flow{display:flex; flex-wrap:wrap; align-items:stretch; gap:0; margin:18px 0}
+.flow .step{
+  background:#fff; border:1px solid var(--border); border-top:3px solid var(--primary);
+  padding:10px 14px; min-width:132px; font-size:13px; border-radius:3px;
+}
+.flow .step b{display:block; color:var(--primary-dark); font-size:13.5px}
+.flow .step span{color:var(--sub); font-size:12px}
+.flow .arrow{display:flex; align-items:center; color:var(--primary); padding:0 8px; font-size:18px}
+.arch{display:grid; gap:10px; margin:18px 0}
+.arch .layer{border:1px solid var(--border); border-radius:4px; padding:12px 16px; background:#fff}
+.arch .layer h4{margin:0 0 6px; color:var(--primary-dark)}
+.arch .layer.ui{border-top:3px solid var(--primary)}
+.arch .layer.svc{border-top:3px solid var(--accent)}
+.arch .layer.data{border-top:3px solid var(--warning)}
+.arch .layer.db{border-top:3px solid var(--sub); background:var(--surface)}
+.arch .items{display:flex; flex-wrap:wrap; gap:6px; margin-top:6px}
+.arch .items span{background:var(--surface); border:1px solid var(--border); border-radius:3px; padding:3px 9px; font-size:12.5px}
+.journal{width:auto; min-width:560px}
+.journal th{text-align:center}
+.journal td.dr{background:#fbfcfd}
+.journal td.cr{background:#fdfcfb}
+.badge{display:inline-block; padding:1px 8px; border-radius:10px; font-size:11.5px; border:1px solid}
+.badge.a{color:var(--accent); border-color:var(--accent); background:#e6f5f2}
+.badge.b{color:var(--primary); border-color:var(--primary); background:var(--primary-light)}
+.badge.c{color:var(--warning); border-color:var(--warning); background:#fdf4e3}
+.badge.d{color:var(--danger); border-color:var(--danger); background:#fdecec}
+ul,ol{margin:8px 0; padding-left:24px}
+li{margin:3px 0}
+footer{margin-top:64px; padding-top:18px; border-top:1px solid var(--border); color:var(--sub); font-size:12.5px}
+@media (max-width:900px){
+  #layout{display:block}
+  nav{position:static; width:auto; height:auto; border-right:none; border-bottom:1px solid var(--border)}
+  main{padding:24px}
+}
+@media print{
+  @page{size:A4; margin:14mm 12mm}
+  body{font-size:10.5pt; line-height:1.6}
+  #layout{display:block}
+  nav{display:none}
+  main{max-width:none; padding:0}
+  h2{page-break-after:avoid; break-after:avoid}
+  h3,h4{page-break-after:avoid; break-after:avoid}
+  table,pre,.note,.warn,.ok,.flow,.arch{page-break-inside:avoid; break-inside:avoid}
+  tr{page-break-inside:avoid; break-inside:avoid}
+  pre{background:#f2f4f7; color:#1e2b38; border:1px solid var(--border); font-size:8.5pt}
+  pre .c{color:#5a6b7c}
+  a{color:inherit; text-decoration:none}
+}
+
+ol.steps-plain{margin:14px 0; padding-left:26px}
+ol.steps-plain li{margin:8px 0}
+ol.steps-plain b{color:var(--text)}
+.sub{color:var(--sub); font-size:13px}
+</style>
+</head>
+<body>
+<div id="layout">
+<nav>
+  <h2>目次</h2>
+  <a href="#s1">1. この手順書について</a>
+  <a href="#s2">2. 動作環境</a>
+  <a href="#s3">3. 事前準備 (ミドルウェア)</a>
+  <a href="#s4">4. 構築 (インストーラー)</a>
+  <a href="#s5">5. 構築後の確認</a>
+  <a href="#s6">6. 任意の設定</a>
+  <a href="#s7">7. 入れ替え (更新)</a>
+  <a href="#s8">8. アンインストール</a>
+  <a href="#s9">9. うまくいかないとき</a>
+  <a href="#s10">10. 構築上の留意事項</a>
+</nav>
+
+<main>
+<header class="doc">
+  <h1>ワークフロー型基幹システム 構築手順書</h1>
+  <div class="meta">インストーラーによる新規環境の構築 ／ OS 要件とミドルウェアの事前準備を含む ／ 2026年9月</div>
+</header>
+
+<!-- ============================================================ -->
+<h2 id="s1">1. この手順書について</h2>
+
+<p>
+配布物 (インストーラー一式) を使って、<b>まだ何も入っていない Windows PC にこのシステムを構築する</b>手順です。
+上から順に実行すれば構築できるように書いています。
+</p>
+
+<h3>1-1. 構築の全体像</h3>
+<div class="flow">
+  <div class="step"><b>3 章</b><span>SQL Server を入れる</span></div>
+  <div class="arrow">→</div>
+  <div class="step"><b>4 章</b><span>install.cmd を実行</span></div>
+  <div class="arrow">→</div>
+  <div class="step"><b>5 章</b><span>できたことを確認</span></div>
+  <div class="arrow">→</div>
+  <div class="step"><b>6 章</b><span>必要なら追加設定</span></div>
+</div>
+<p>
+所要時間の目安は、SQL Server の導入に 15〜30 分 (回線速度による)、
+アプリの構築に 3〜10 分です。<b>SQL Server が既に入っている環境なら 3 章は飛ばせます。</b>
+</p>
+
+<h3>1-2. 配布物</h3>
+<table>
+<tr><th style="width:220px">名前</th><th>中身</th></tr>
+<tr><td><code>install.cmd</code></td><td>構築の入口。ダブルクリックで始まる</td></tr>
+<tr><td><code>installer\</code></td><td>インストーラー本体 (<code>install.ps1</code> / <code>uninstall.ps1</code> / <code>build-dist.ps1</code>)</td></tr>
+<tr><td><code>dist\</code></td><td>.NET ランタイムを同梱した実行ファイル一式 (312 ファイル / 約 128 MB)</td></tr>
+<tr><td><code>db\</code></td><td>SQL Server の導入スクリプトと、テーブル定義・初期データの SQL 6 本</td></tr>
+<tr><td><code>docs\</code></td><td>設計書・逐次解説書・この手順書</td></tr>
+<tr><td><code>src\</code> / <code>tests\</code></td><td>ソースコード。構築には使わない (自分でビルドしたいときだけ)</td></tr>
+</table>
+
+<div class="note">
+<b>ZIP は展開してから使ってください</b>
+ZIP の中身を直接ダブルクリックしても動きません (一時フォルダへ展開されて相対パスが崩れます)。
+<b>フォルダごと展開し、パスに空白や日本語が入らない場所</b> (例 <code>C:\Setup\WorkflowKikan\</code>) に置いてから
+<code>install.cmd</code> を実行してください。
+</div>
+
+<h3>1-3. この手順書で構築される姿</h3>
+<pre>
+  C:\Users\&lt;利用者&gt;\AppData\Local\Programs\WorkflowKikan\    <span class="c">アプリ本体</span>
+      ├── ExpenseAccounting.App.exe          <span class="c">画面</span>
+      ├── ExpenseAccounting.DbSetup.exe      <span class="c">データベース初期化</span>
+      ├── ExpenseAccounting.EdiRunner.exe    <span class="c">EDI のスケジュール実行</span>
+      ├── appsettings.json                   <span class="c">接続先などの設定</span>
+      ├── receipts\ / export\                <span class="c">証憑と出力</span>
+      ├── db\ / docs\
+      └── uninstall.ps1
+
+  SQL Server (既定 .\SQLEXPRESS)
+      ├── ExpenseAccountingCtlDb        <span class="c">統制 : 会社の一覧と分散処理だけ</span>
+      ├── ExpenseAccountingDb           <span class="c">C001 (親会社)</span>
+      ├── ExpenseAccountingDb_C002      <span class="c">C002</span>
+      └── ExpenseAccountingDb_C003      <span class="c">C003</span>
+</pre>
+
+<!-- ============================================================ -->
+<h2 id="s2">2. 動作環境</h2>
+
+<h3>2-1. OS 要件</h3>
+<table>
+<tr><th style="width:170px">項目</th><th style="width:250px">要件</th><th>補足</th></tr>
+<tr><td>OS</td><td>Windows 10 (バージョン 1607 以降) / Windows 11<br>Windows Server 2016 以降</td>
+  <td>デスクトップ アプリケーション (WinForms) です。<b>Server Core では動きません</b> (デスクトップ エクスペリエンスが要ります)。</td></tr>
+<tr><td>アーキテクチャ</td><td><b>x64</b></td>
+  <td>配布物は <code>win-x64</code> で発行しています。Arm 版 Windows では x64 エミュレーションで動く見込みですが、<b>検証していません</b>。</td></tr>
+<tr><td>.NET ランタイム</td><td><b>不要</b></td>
+  <td>.NET 10 を実行ファイルに同梱 (self-contained) しています。導入先に .NET を入れる必要はありません。</td></tr>
+<tr><td>表示</td><td>1366 × 768 以上を推奨</td>
+  <td>一覧画面は横に広いため、1920 × 1080 だと折り返しなく収まります。高 DPI に対応しています。</td></tr>
+<tr><td>言語 / ロケール</td><td>日本語環境を前提</td>
+  <td>画面・帳票・データはすべて日本語です。日付は明示的な書式で扱うため端末のロケールに依存しませんが、<b>SQL Server の照合順序は Japanese_CI_AS</b> を使います (3-2)。</td></tr>
+<tr><td>実行アカウント</td><td>標準ユーザーで可</td>
+  <td>インストール先が <code>%LOCALAPPDATA%</code> 配下のため、通常は管理者権限が要りません。<b>管理者が要るのは SQL Server を新しく入れるときだけ</b>です。</td></tr>
+</table>
+
+<h3>2-2. ハードウェアとディスク</h3>
+<table>
+<tr><th style="width:170px">項目</th><th style="width:160px">最小</th><th style="width:160px">推奨</th><th>根拠</th></tr>
+<tr><td>CPU</td><td>2 コア</td><td>4 コア以上</td>
+  <td>分散処理 (42 章) は既定で論理コア数ぶん並列に動きます。</td></tr>
+<tr><td>メモリ</td><td>4 GB</td><td>8 GB 以上</td>
+  <td>同一 PC に SQL Server を同居させる場合。SQL Server Express は最大 1,410 MB のバッファ プールを使います。</td></tr>
+<tr><td>ディスク (アプリ)</td><td colspan="2">約 350 MB</td>
+  <td>実行ファイル 128 MB + SQL Server の導入メディア (作業用、後で消せます) 約 200 MB。</td></tr>
+<tr><td>ディスク (SQL Server 本体)</td><td colspan="2">約 1.5 GB</td>
+  <td>SQL Server 2022 Express の導入後のサイズ。</td></tr>
+<tr><td>ディスク (データベース)</td><td colspan="2">会社 1 社あたり 約 150 MB</td>
+  <td>デモデータ込みの実測値 (データ 72 MB + ログ 72 MB)。統制データベースは 16 MB。</td></tr>
+</table>
+<div class="note">
+<b>合計の目安</b>
+アプリ + SQL Server + 会社 3 社 = <b>約 2.5 GB</b>。運用で伝票が増えるぶんは別途見込んでください。
+</div>
+
+<h3>2-3. ミドルウェア</h3>
+<table>
+<tr><th style="width:190px">ミドルウェア</th><th style="width:220px">要件</th><th>補足</th></tr>
+<tr><td>Microsoft SQL Server</td>
+  <td><b>2019 以降</b><br>Express / Standard / Enterprise / Developer<br>(LocalDB も可)</td>
+  <td>同梱スクリプトが入れるのは <b>2022 Express</b>。開発時の動作確認は 2022 Express (16.0.1200) で行っています。</td></tr>
+<tr><td>照合順序</td><td>データベースは <b>Japanese_CI_AS</b></td>
+  <td>作成スクリプトが <code>COLLATE Japanese_CI_AS</code> を明示するため、<b>サーバーの既定照合順序が違っていても構いません</b>。</td></tr>
+<tr><td>認証</td><td><b>Windows 認証</b></td>
+  <td>接続文字列は <code>Integrated Security=True</code>。SQL Server 認証を使う場合は接続文字列を書き換えます (6-1)。</td></tr>
+<tr><td>プロトコル</td><td>同一 PC なら共有メモリで可<br>別 PC からは <b>TCP/IP</b></td>
+  <td>同梱スクリプトは TCP/IP と名前付きパイプを有効にし、SQL Server Browser を自動起動にします。</td></tr>
+<tr><td>その他</td><td>不要</td>
+  <td>IIS・Web サーバー・Java・Office などは要りません。<b>Microsoft.Data.SqlClient は実行ファイルに同梱</b>されているため、ODBC ドライバーや OLE DB プロバイダーの追加導入も不要です。</td></tr>
+</table>
+
+<h3>2-4. 必要な権限</h3>
+<table>
+<tr><th style="width:190px">場面</th><th style="width:220px">要る権限</th><th>理由</th></tr>
+<tr><td>SQL Server を新しく入れる</td><td>Windows の管理者</td><td>サービスの登録が要るため。UAC の確認画面が出ます</td></tr>
+<tr><td>アプリを配置する</td><td>標準ユーザー</td><td><code>%LOCALAPPDATA%</code> 配下に置くため</td></tr>
+<tr><td>データベースを作る</td><td>SQL Server の <b>dbcreator</b> 以上</td><td><code>CREATE DATABASE</code> を実行します。同梱スクリプトで入れた場合、導入した本人が sysadmin になります</td></tr>
+<tr><td>日々の利用</td><td>各データベースの <b>db_owner</b></td><td>テーブルの読み書きと、分散処理の行ロックに使います</td></tr>
+<tr><td>分析用データのコピー先</td><td>コピー先データベースの <b>db_owner</b></td><td>コピーのたびにテーブルを作り直すため (設計書 37 章)</td></tr>
+<tr><td>証憑フォルダのロック</td><td>そのフォルダの所有者</td><td>Windows の ACL を変更します (設計書 17 章)</td></tr>
+</table>
+
+<!-- ============================================================ -->
+<h2 id="s3">3. 事前準備 (ミドルウェアのインストール)</h2>
+
+<p>
+SQL Server が既に入っていて、<b>dbcreator 以上の権限で接続できる</b>なら、この章は飛ばして 4 章へ進んでください。
+入っているかどうかは次で確認できます。
+</p>
+<pre>
+  <span class="c">コマンド プロンプトで実行。「MSSQL$SQLEXPRESS」が RUNNING なら入っています</span>
+  sc query MSSQL$SQLEXPRESS
+
+  <span class="c">インスタンス名が分からないときは、入っているものを全部並べる</span>
+  sc query state= all | findstr /i "MSSQL"
+</pre>
+
+<h3>3-1. 同梱スクリプトで SQL Server 2022 Express を入れる</h3>
+
+<div class="warn">
+<b>管理者として実行してください</b>
+<code>db\install-sqlexpress.cmd</code> を<b>右クリック → 管理者として実行</b>。
+標準ユーザーで実行すると、何もせずに <code>[ERROR] Please run this script as Administrator.</code> で終わります。
+</div>
+
+<p>スクリプトは次の 4 段階を無人で行います。途中で入力を求められることはありません。</p>
+<ol class="steps-plain">
+  <li><b>ブートストラッパーの取得</b> — <code>SQL2022-SSEI-Expr.exe</code> を Microsoft のサイトから取得します (約 6 MB)</li>
+  <li><b>インストール メディアの取得</b> — 約 280 MB。<b>ここが一番時間がかかります</b></li>
+  <li><b>メディアの展開</b></li>
+  <li><b>サイレント インストール</b> — 数分かかります</li>
+</ol>
+
+<p>入る構成は次のとおりです。</p>
+<table>
+<tr><th style="width:190px">項目</th><th>値</th></tr>
+<tr><td>インスタンス名</td><td><code>SQLEXPRESS</code> (接続先は <code>.\SQLEXPRESS</code>)</td></tr>
+<tr><td>機能</td><td>データベース エンジンのみ (<code>SQLEngine</code>)。管理ツールは入りません</td></tr>
+<tr><td>サービス アカウント</td><td><code>NT AUTHORITY\NETWORK SERVICE</code> / 自動起動</td></tr>
+<tr><td>sysadmin</td><td><code>BUILTIN\Administrators</code> と<b>実行した本人</b></td></tr>
+<tr><td>照合順序</td><td><code>Japanese_CI_AS</code></td></tr>
+<tr><td>プロトコル</td><td>TCP/IP 有効 / 名前付きパイプ有効 / SQL Server Browser 自動起動</td></tr>
+<tr><td>Windows Update</td><td>無効 (<code>UPDATEENABLED=0</code>)</td></tr>
+<tr><td>ログ</td><td><code>db\_setup\install.log</code></td></tr>
+</table>
+
+<div class="note">
+<b>インターネットに出られない環境では</b>
+スクリプトは Microsoft のサイトから取得します。閉じた環境では、別の端末で
+<code>SQL2022-SSEI-Expr.exe</code> と インストール メディア (<code>SQLEXPR_x64_JPN.exe</code> など) を取得し、
+<code>db\_setup\</code> と <code>db\_setup\media\</code> に置いてから実行してください。
+既にあるファイルは取得を飛ばします。
+</div>
+
+<h3>3-2. 既にある SQL Server を使う</h3>
+<p>
+このシステムはデータベースを<b>新しく作ります</b>。既存のデータベースに相乗りはしません。
+次の 3 点を満たしていれば、そのまま使えます。
+</p>
+<ul>
+  <li>SQL Server <b>2019 以降</b>であること</li>
+  <li>接続するアカウントが <b>dbcreator 以上</b>であること (<code>CREATE DATABASE</code> を実行します)</li>
+  <li>別の PC にある場合は、<b>TCP/IP が有効</b>で、ファイアウォールで通信が許可されていること</li>
+</ul>
+<p>
+サーバー名やインスタンス名が既定 (<code>.\SQLEXPRESS</code>) と違う場合は、
+<b>構築の前に</b> 6-1 の手順で接続先を変えるか、インストーラーを一度 <code>-SkipDatabase</code> で通してから
+接続先を変えてデータベースを作ってください。
+</p>
+<table>
+<tr><th style="width:190px">構成</th><th>接続文字列の <code>Server=</code></th></tr>
+<tr><td>同じ PC の既定インスタンス</td><td><code>.</code> または <code>localhost</code></td></tr>
+<tr><td>同じ PC の名前付きインスタンス</td><td><code>.\SQLEXPRESS</code></td></tr>
+<tr><td>別の PC</td><td><code>SRV01\SQLEXPRESS</code> または <code>SRV01,1433</code></td></tr>
+<tr><td>LocalDB</td><td><code>(localdb)\MSSQLLocalDB</code></td></tr>
+</table>
+<div class="warn">
+<b>別の PC の SQL Server を使うときに開ける通信</b>
+TCP <b>1433</b> (既定インスタンス)。名前付きインスタンスは動的ポートのため、
+UDP <b>1434</b> (SQL Server Browser) も開けるか、インスタンスに固定ポートを割り当てて
+<code>SRV01,49172</code> のようにポートまで書いてください。
+</div>
+
+<h3>3-3. ここまでの確認</h3>
+<pre>
+  <span class="c">接続できるかを確かめる (sqlcmd があるとき)</span>
+  sqlcmd -S .\SQLEXPRESS -d master -Q "SELECT @@VERSION, SERVERPROPERTY('Collation');"
+
+  <span class="c">sqlcmd が無ければ PowerShell で</span>
+  powershell -NoProfile -Command "(New-Object System.Data.SqlClient.SqlConnection('Server=.\SQLEXPRESS;Database=master;Integrated Security=True;TrustServerCertificate=True;Encrypt=False;')).Open(); 'OK'"
+</pre>
+<p>
+バージョンが返れば準備完了です。次の 4 章へ進んでください。
+</p>
+
+<!-- ============================================================ -->
+<h2 id="s4">4. 構築 (インストーラー)</h2>
+
+<h3>4-1. 実行する</h3>
+<p>
+展開したフォルダの <b><code>install.cmd</code> をダブルクリック</b>します。
+黒い画面が開き、5 段階で進みます。
+</p>
+<table>
+<tr><th style="width:60px">段階</th><th style="width:210px">内容</th><th>補足</th></tr>
+<tr><td>1 / 5</td><td>アプリケーションの発行</td>
+  <td>.NET SDK が入っている PC では発行し直します。<b>SDK が無ければ同梱の <code>dist\</code> をそのまま使います</b> (通常はこちら)</td></tr>
+<tr><td>2 / 5</td><td>ファイルのコピー</td>
+  <td><code>%LOCALAPPDATA%\Programs\WorkflowKikan</code> へ配置。<code>db\</code> <code>docs\</code> <code>README.md</code> も一緒に置きます</td></tr>
+<tr><td>3 / 5</td><td>SQL Server の確認</td>
+  <td>入っていなければ、入れるかどうか聞かれます。ここで「はい」と答えると<b>管理者への昇格 (UAC) が出ます</b></td></tr>
+<tr><td>4 / 5</td><td>データベースの作成</td>
+  <td>統制データベースを作り、<b>そこに登録された会社の数だけ</b>データベースを作ります</td></tr>
+<tr><td>5 / 5</td><td>ショートカットの作成</td>
+  <td>デスクトップとスタートメニューに登録します</td></tr>
+</table>
+
+<h3>4-2. 途中で聞かれること</h3>
+<table>
+<tr><th style="width:290px">質問</th><th style="width:110px">既定</th><th>どう答えるか</th></tr>
+<tr><td>SQL Server が見つかりません。導入しますか?</td><td>はい</td>
+  <td>3 章を飛ばしてきた場合はここで入ります。別 PC の SQL Server を使うなら<b>いいえ</b></td></tr>
+<tr><td>データベースを作り直しますか? (既存のデータは消えます)</td><td><b>いいえ</b></td>
+  <td>新規構築では聞かれません。<b>再構築のときだけ</b>出ます。「はい」と答えると<b>既存データは戻せません</b></td></tr>
+<tr><td>デモデータも投入しますか?</td><td>はい</td>
+  <td>評価・研修なら<b>はい</b>。本番として使うなら<b>いいえ</b> (マスタだけが入ります)</td></tr>
+<tr><td>今すぐ起動しますか?</td><td>はい</td><td>どちらでも構いません</td></tr>
+</table>
+
+<div class="warn">
+<b>本番環境ではデモデータを入れない</b>
+デモデータには架空の申請・仕訳・請求・工事・ロットが入ります。
+後から消すには<b>データベースの作り直し</b>が要るため、本番として使う環境では最初から「いいえ」を選んでください。
+</div>
+
+<h3>4-3. 何も聞かずに構築する (サイレント実行)</h3>
+<p>
+複数台へ展開するときや、配布ツールから流すときは PowerShell から直接呼びます。
+</p>
+<pre>
+  <span class="c">デモデータなし・確認なしで構築</span>
+  powershell -NoProfile -ExecutionPolicy Bypass -File installer\install.ps1 -Silent -NoDemo
+
+  <span class="c">インストール先を変える</span>
+  powershell -NoProfile -ExecutionPolicy Bypass -File installer\install.ps1 -Silent -NoDemo -InstallDir "D:\Apps\WorkflowKikan"
+</pre>
+<table>
+<tr><th style="width:210px">オプション</th><th>内容</th></tr>
+<tr><td><code>-Silent</code></td><td>一切確認しない。データベースは既存があればそのまま使う</td></tr>
+<tr><td><code>-Demo</code> / <code>-NoDemo</code></td><td>デモデータを入れる / 入れない (指定しなければ聞かれる)</td></tr>
+<tr><td><code>-InstallDir &lt;パス&gt;</code></td><td>配置先。既定は <code>%LOCALAPPDATA%\Programs\WorkflowKikan</code></td></tr>
+<tr><td><code>-Reinitialize</code></td><td><b>既存のデータベースを作り直す</b>。既存データは消えます</td></tr>
+<tr><td><code>-SkipDatabase</code></td><td>データベースを作らない。接続先を変えてから後で作る場合に使う</td></tr>
+<tr><td><code>-NoShortcut</code></td><td>ショートカットを作らない</td></tr>
+<tr><td><code>-UseDist</code></td><td>発行し直さず、同梱の <code>dist\</code> をそのまま使う</td></tr>
+</table>
+<p>
+終了コードは <b>0 = 成功 / 1 = 中止または異常 / 2 = 一部の手順が未完了</b> です。
+配布ツールから流す場合はこの値で判定してください。
+</p>
+
+<!-- ============================================================ -->
+<h2 id="s5">5. 構築後の確認</h2>
+
+<h3>5-1. データベースができたかを確認する</h3>
+<p>
+インストール先のフォルダで次を実行します。
+<b>統制データベースと会社ごとのデータベースをまとめて確認</b>し、1 社でも欠けていれば終了コード 3 を返します。
+</p>
+<pre>
+  cd %LOCALAPPDATA%\Programs\WorkflowKikan
+  ExpenseAccounting.DbSetup.exe --status
+</pre>
+<p>正常なら次のように出ます。</p>
+<pre>
+  統制データベース : 初期化済み (ExpenseAccountingCtlDb / 会社 3 社)
+    C001  サンプル空調設備株式会社 : 初期化済み (仕訳 60 件)
+    C002  サンプル空調サービス株式会社 : 初期化済み (仕訳 58 件)
+    C003  サンプル設備工業株式会社 : 初期化済み (仕訳 58 件)
+</pre>
+<table>
+<tr><th style="width:110px">終了コード</th><th>意味</th><th>対処</th></tr>
+<tr><td>0</td><td>すべて揃っている</td><td>—</td></tr>
+<tr><td>3</td><td>未作成、またはどこかの会社が欠けている</td><td>画面に出た会社を、<b>[マスタ] → [グループ会社]</b> の <b>[データベースを作成]</b> で作る。まとめて作るなら <code>ExpenseAccounting.DbSetup.exe</code> を実行し直す</td></tr>
+<tr><td>2</td><td>SQL Server へ接続できない</td><td>9 章へ</td></tr>
+</table>
+
+<h3>5-2. ログインする</h3>
+<p>
+デスクトップの<b>「ワークフロー型基幹システム」</b>から起動します。ログイン画面で次の順に入力します。
+</p>
+<ol class="steps-plain">
+  <li><b>会社</b> — 操作する会社を選びます。連結決算・統合 BI・連結税務は<b>親会社を選んだときだけ</b>メニューに出ます</li>
+  <li><b>ログイン ID</b> と <b>パスワード</b></li>
+</ol>
+<table>
+<tr><th style="width:150px">ログイン ID</th><th style="width:170px">初期パスワード</th><th>ロール</th></tr>
+<tr><td><code>admin</code></td><td><code>Admin#2026</code></td><td>システム管理者</td></tr>
+<tr><td><code>keiri</code></td><td><code>Pass#2026</code></td><td>経理</td></tr>
+<tr><td><code>kbucho</code></td><td><code>Pass#2026</code></td><td>経理部長</td></tr>
+<tr><td><code>yakuin</code></td><td><code>Pass#2026</code></td><td>役員</td></tr>
+<tr><td><code>suzuki</code> / <code>ito</code></td><td><code>Pass#2026</code></td><td>部門長 (営業部 / 工事部)</td></tr>
+<tr><td><code>yamada</code> / <code>tanaka</code> / <code>kobayashi</code></td><td><code>Pass#2026</code></td><td>一般 (営業部 / 工事部 / 技術部)</td></tr>
+</table>
+<div class="warn">
+<b>初期パスワードは全アカウント共通です</b>
+<b>利用者は会社ごとに登録されている</b>ため、上の 9 アカウントは<b>どの会社にも同じ ID で存在します</b>。
+運用に入る前に、会社ごとに全アカウントのパスワードを変更してください。
+5 回連続で失敗すると 15 分間ロックされます (管理者が解除できます)。
+</div>
+
+<h3>5-3. 動いていることの確認</h3>
+<table>
+<tr><th style="width:230px">確認する画面</th><th>見るところ</th></tr>
+<tr><td>ダッシュボード</td><td>承認待ち件数・未払残高が表示される (デモデータありの場合)</td></tr>
+<tr><td>マスタ保守 → 利用者</td><td>9 名が並ぶ</td></tr>
+<tr><td>グループ会社</td><td>3 社すべての「接続」欄が<b>接続できます</b>になる。1 社でも失敗するなら 9 章へ</td></tr>
+<tr><td>合計残高試算表</td><td>借方合計と貸方合計が一致する</td></tr>
+<tr><td>経費申請 → 新規</td><td>費目を選ぶと勘定科目と税区分が自動で入る</td></tr>
+</table>
+
+<!-- ============================================================ -->
+<h2 id="s6">6. 任意の設定</h2>
+
+<p>
+設定は <b><code>appsettings.json</code></b> (インストール先の直下) に入っています。
+<b>変更したらアプリを再起動</b>してください。
+</p>
+
+<h3>6-1. 接続先を変える</h3>
+<p>2 通りあります。どちらでも同じ場所に書かれます。</p>
+<table>
+<tr><th style="width:190px">方法</th><th>手順</th></tr>
+<tr><td>画面から</td><td>ログイン画面の右下<b>「接続設定」</b>。サーバー名とデータベース名を入れて保存し、再起動する</td></tr>
+<tr><td>ファイルを直接</td><td><code>appsettings.json</code> の <code>connectionString</code> を書き換える</td></tr>
+</table>
+<pre>
+  <span class="c">別の PC の SQL Server を使う (Windows 認証)</span>
+  "connectionString": "Server=SRV01\\SQLEXPRESS;Database=ExpenseAccountingDb;Integrated Security=True;TrustServerCertificate=True;Encrypt=False;"
+
+  <span class="c">SQL Server 認証を使う</span>
+  "connectionString": "Server=SRV01,1433;Database=ExpenseAccountingDb;User ID=wfkikan;Password=****;TrustServerCertificate=True;Encrypt=False;"
+</pre>
+<table>
+<tr><th style="width:210px">設定キー</th><th>内容</th></tr>
+<tr><td><code>connectionString</code></td><td>親会社 (既定で開く会社) への接続。<b>サーバー名はここから他の会社にも引き継がれます</b></td></tr>
+<tr><td><code>controlDatabase</code></td><td>統制データベースの名前。既定 <code>ExpenseAccountingCtlDb</code></td></tr>
+<tr><td><code>defaultCompanyCode</code></td><td>ログイン画面で最初に選ばれる会社コード。空ならリストの先頭</td></tr>
+<tr><td><code>clusterMaxParallel</code></td><td>この PC が分散処理で同時に扱うシャード数。<b>0 なら論理コア数から自動</b></td></tr>
+<tr><td><code>receiptFolder</code></td><td>証憑の保管先。空なら実行フォルダ配下の <code>receipts</code></td></tr>
+<tr><td><code>exportFolder</code></td><td>CSV・全銀データの出力先。空なら実行フォルダ配下の <code>export</code></td></tr>
+</table>
+<div class="note">
+<b>会社ごとのサーバーは統制データベースが持ちます</b>
+<code>m_company.ServerName</code> が入っていればその会社だけ別のサーバーに置けます。
+空なら <code>connectionString</code> のサーバーを使います。
+つまり <b>1 台に全社を並べる構成でも、会社ごとにサーバーを分ける構成でも、アプリ側の変更は要りません</b>。
+</div>
+
+<h3>6-2. 会社を増やす</h3>
+<p>
+画面から 2 手で終わります。<b>[マスタ] → [グループ会社]</b> を開きます。
+</p>
+
+<table>
+<tr><th style="width:60px">順</th><th style="width:210px">すること</th><th>内容</th></tr>
+<tr><td>1</td><td><b>[会社を追加]</b></td>
+  <td>会社コード・会社名・親会社・持株比率・決算月を入れて保存する。
+      データベース名は会社コードから自動で入ります (会社ごとに別の名前にする)</td></tr>
+<tr><td>2</td><td><b>[データベースを作成]</b></td>
+  <td>その会社のデータベースを作り、初期マスタまで入れる。
+      ここまでやって、ログイン画面でその会社を選べるようになる</td></tr>
+</table>
+
+<div class="warn"><b>会社を足しただけでは使えません</b>
+会社の登録は統制データベースへの 1 行で、業務データの入れ物はまだありません。
+作るまで、一覧の「接続」欄は<b>データベースがまだありません</b>のままになります。
+</div>
+
+<p>
+コマンドからでも同じことができます。
+</p>
+
+<pre>
+ExpenseAccounting.DbSetup.exe --company C004
+</pre>
+
+<p>
+<code>--company</code> を付けずに実行すると<b>全社のデータベースが作り直されます</b>
+(業務データは消えます)。会社を追加するだけなら、必ず対象を絞ってください。
+</p>
+
+<div class="note">
+<b>あとから足した会社は、初期化ツールを流しても残ります</b>
+統制データベースのスクリプトは <code>m_company</code> を作り直しますが、
+初期化ツールは<b>流す前に登録内容を控え、流したあとに書き戻します</b>。
+画面から足した会社が初期化で消える、ということはありません。
+</div>
+
+<h3>6-3. Entra ID でサインインできるようにする (任意)</h3>
+<p>
+設定しない限り、ログイン画面に Microsoft のボタンは出ません。パスワード認証だけで動きます。
+</p>
+<ol class="steps-plain">
+  <li>Entra ID で<b>アプリの登録</b>を作る。プラットフォームは<b>パブリック クライアント (モバイルとデスクトップ)</b>、
+      リダイレクト URI は <code>http://localhost</code>。API のアクセス許可に <code>User.Read</code></li>
+  <li><code>appsettings.json</code> の <code>entraId</code> に <code>enabled: true</code> / <code>tenantId</code> / <code>clientId</code> を入れる</li>
+  <li>アプリを再起動し、Microsoft のボタンからサインインする</li>
+  <li>利用者と結び付いていない場合は<b>紐づけ画面</b>が出る。ログイン ID とパスワードを入れると、その利用者に紐づく</li>
+</ol>
+<table>
+<tr><th style="width:230px">設定キー</th><th>内容</th></tr>
+<tr><td><code>enabled</code></td><td><code>true</code> にするとボタンが出る</td></tr>
+<tr><td><code>allowPasswordLogin</code></td><td><code>false</code> にするとパスワード認証を隠す。<b>緊急時に備えて <code>true</code> のままを推奨</b></td></tr>
+<tr><td><code>autoLinkByEmail</code></td><td>サインインした UPN と <code>m_user.Email</code> が一致すれば自動で紐づける</td></tr>
+<tr><td><code>linkLoginId</code> / <code>linkUserPrincipalName</code> / <code>linkObjectId</code></td>
+  <td><b>データベースを作り直したときに紐づけを自動で復元する</b>ための値。初期化ツールがシード後に入れ直します</td></tr>
+</table>
+<div class="warn">
+<b>紐づけは会社ごとに持ちます</b>
+利用者マスタが会社ごとに分かれているため、紐づけも会社ごとです。
+また <b>データベースを作り直すと紐づけは消えます</b> (<code>m_user</code> が初期値に戻るため)。
+</div>
+<p>
+手作業を減らすため、<b>初期化ツールからの紐づけは全会社へまとめて入ります</b>。
+上の <code>link*</code> を設定しておけばデータベースを作り直すたびに復元され、
+次のコマンドでも後から入れ直せます。
+</p>
+<pre>
+  ExpenseAccounting.DbSetup.exe --link-entra &lt;ログインID&gt; &lt;UPN&gt; [オブジェクトID]
+
+  <span class="c">--- Entra ID の紐づけ (3 社) ---</span>
+  <span class="c">  C001  admin (管理 太郎) に紐づけました。</span>
+  <span class="c">  C002  admin (管理 太郎) に紐づけました。</span>
+  <span class="c">  C003  admin (管理 太郎) に紐づけました。</span>
+  <span class="c">  3 社すべてに紐づけました。</span>
+</pre>
+<p>
+画面から本人が紐づけた場合は、<b>その会社だけ</b>が対象です。
+ほかの会社でも使うなら、会社を切り替えて同じ操作を行うか、上のコマンドを使ってください。
+</p>
+
+<h3>6-4. メール通知 (任意)</h3>
+<p>
+EDI 連携が失敗したときの通知にだけ使います。<code>appsettings.json</code> の <code>smtp</code> に
+<code>enabled</code> / <code>host</code> / <code>port</code> / <code>fromAddress</code> / <code>defaultNotifyTo</code> を入れます。
+<b>設定しなくても取込は止まりません</b> (通知内容がデータベースに残り、後から再送できます)。
+</p>
+
+<h3>6-5. EDI をスケジュール実行する (任意)</h3>
+<p>
+アプリを開いていない時間帯にもファイルを取り込むには、
+<code>ExpenseAccounting.EdiRunner.exe</code> をタスク スケジューラに登録します。
+</p>
+<pre>
+  <span class="c">5 分ごとに実行 (実行予定が来ている連携だけが動きます)</span>
+  schtasks /Create /TN "WorkflowKikan_EdiRunner" ^
+    /TR "\"%LOCALAPPDATA%\Programs\WorkflowKikan\ExpenseAccounting.EdiRunner.exe\"" ^
+    /SC MINUTE /MO 5 /RL LIMITED /F
+
+  <span class="c">解除</span>
+  schtasks /Delete /TN "WorkflowKikan_EdiRunner" /F
+</pre>
+<div class="note">
+<b>ソースから動かしている場合は <code>edi-schedule.cmd</code> が使えます</b>
+配布フォルダの <code>edi-schedule.cmd</code> は、<b>開発フォルダのビルド出力</b>
+(<code>src\...\bin\Release\...</code>) を登録します。
+インストーラーで構築した環境では上の <code>schtasks</code> を直接使ってください。
+</div>
+
+<h3>6-6. 分散処理のノードを増やす (任意)</h3>
+<p>
+重い集計を複数の PC で手分けさせる場合、<b>2 台目以降にも同じ手順でアプリを構築</b>し、
+<code>appsettings.json</code> の <code>connectionString</code> を<b>1 台目と同じ SQL Server</b> に向けます。
+アプリを起動するとノードとして自動で登録され、<b>分散処理モニタ</b>の画面に現れます。
+</p>
+<ul>
+  <li>各ノードから、<b>統制データベースと全社のデータベースの両方に接続できる</b>必要があります</li>
+  <li>同時処理数は <code>clusterMaxParallel</code> で調整します (0 なら論理コア数)</li>
+  <li>アプリを終了するとノードの登録は外れます。常時動かすなら、その PC でアプリを開いたままにします</li>
+</ul>
+
+<!-- ============================================================ -->
+<h2 id="s7">7. 入れ替え (更新)</h2>
+
+<p>
+新しい配布物が出たときは、<b>アンインストールせずに <code>install.cmd</code> を実行し直します</b>。
+</p>
+<table>
+<tr><th style="width:250px">対象</th><th>入れ替え時の扱い</th></tr>
+<tr><td>実行ファイル</td><td>上書きされる</td></tr>
+<tr><td><code>appsettings.json</code></td><td><b>そのまま残る</b> (接続先・Entra・SMTP の設定を入れ直す必要はありません)</td></tr>
+<tr><td><code>receipts\</code> / <code>export\</code></td><td>そのまま残る</td></tr>
+<tr><td>データベース</td><td><b>触りません</b>。作り直すかどうかを聞かれ、既定は「いいえ」です</td></tr>
+<tr><td><code>db\</code> / <code>docs\</code></td><td>新しいものに置き換わる</td></tr>
+</table>
+
+<div class="warn">
+<b>テーブルが増えた版へ上げるときはデータベースの作り直しが要ります</b>
+このシステムには<b>差分適用 (マイグレーション) の仕組みがありません</b>。
+スクリプトは毎回すべてのテーブルを作り直します。
+運用中のデータを残したまま新しいテーブルだけを足したい場合は、
+追加ぶんの <code>CREATE TABLE</code> と <code>ALTER TABLE</code> を手で流してください。
+どの版でどのテーブルが増えたかは設計書 3 章の一覧で確認できます。
+</div>
+
+<p>入れ替えの前に、必ず 8-1 の手順で<b>全データベースをバックアップ</b>してください。</p>
+
+<!-- ============================================================ -->
+<h2 id="s8">8. アンインストール</h2>
+
+<h3>8-1. 先にバックアップを取る</h3>
+<div class="warn">
+<b>バックアップは統制データベースを含めた全部を、同じ時点で取ってください</b>
+会社ごとにデータベースが分かれているため、<b>1 つだけ古い時点に戻すと連結決算の結果が合わなくなります</b>。
+</div>
+<pre>
+  <span class="c">全部まとめてバックアップ (sqlcmd)</span>
+  sqlcmd -S .\SQLEXPRESS -d master -Q ^
+    "DECLARE @n SYSNAME, @p NVARCHAR(400); ^
+     DECLARE c CURSOR FOR SELECT name FROM sys.databases WHERE name LIKE 'ExpenseAccounting%%'; ^
+     OPEN c; FETCH NEXT FROM c INTO @n; ^
+     WHILE @@FETCH_STATUS=0 BEGIN ^
+       SET @p = N'D:\Backup\' + @n + N'.bak'; ^
+       BACKUP DATABASE @n TO DISK = @p WITH INIT, COMPRESSION; ^
+       FETCH NEXT FROM c INTO @n; END; ^
+     CLOSE c; DEALLOCATE c;"
+</pre>
+<p>
+証憑フォルダ (<code>receipts\</code>) も一緒に控えてください。
+<b>証憑の実体はデータベースではなくフォルダにあります。</b>
+</p>
+
+<h3>8-2. 削除する</h3>
+<p>
+インストール先の <b><code>uninstall.ps1</code></b> を実行します
+(スタートメニューの「アンインストール」からも呼べます)。
+</p>
+<pre>
+  powershell -NoProfile -ExecutionPolicy Bypass -File "%LOCALAPPDATA%\Programs\WorkflowKikan\uninstall.ps1"
+</pre>
+<table>
+<tr><th style="width:250px">質問</th><th style="width:110px">既定</th><th>内容</th></tr>
+<tr><td>削除してよろしいですか?</td><td>いいえ</td><td>—</td></tr>
+<tr><td>データベース (統制 + 会社ごと) も削除しますか?</td><td><b>いいえ</b></td>
+  <td>「はい」にすると、<b>統制データベースの <code>m_company</code> から名前を集めて全部削除</b>します。戻せません</td></tr>
+</table>
+<p>
+オプションは <code>-DropDatabase</code> (データベースも消す) と <code>-Silent</code> (確認しない) の 2 つです。
+アプリが起動していると止めるか聞かれます。
+</p>
+<p>
+SQL Server 本体は残ります。不要なら Windows の「アプリと機能」から個別に削除してください。
+</p>
+
+<!-- ============================================================ -->
+<h2 id="s9">9. うまくいかないとき</h2>
+
+<table>
+<tr><th style="width:250px">症状</th><th style="width:250px">考えられる原因</th><th>対処</th></tr>
+<tr><td><code>install.cmd</code> が一瞬で閉じる</td><td>ZIP の中身を直接実行している</td>
+  <td>フォルダごと展開してから実行する (1-2)</td></tr>
+<tr><td>「このスクリプトは実行できません」</td><td>PowerShell の実行ポリシー</td>
+  <td><code>install.cmd</code> は <code>-ExecutionPolicy Bypass</code> を付けて呼びます。<code>install.ps1</code> を直接呼ぶ場合も同じ指定を付ける</td></tr>
+<tr><td>SQL Server の導入が <code>RESULT=FAILED</code> で終わる</td><td>取得に失敗 / 空き容量不足 / 既に別の版が入っている</td>
+  <td><code>db\_setup\install.log</code> の末尾を見る。<b>ここに原因がそのまま書かれます</b></td></tr>
+<tr><td>SQL Server へ接続できない (終了コード 2)</td><td>サービスが止まっている</td>
+  <td><code>net start MSSQL$SQLEXPRESS</code>。自動起動は <code>sc config MSSQL$SQLEXPRESS start= auto</code></td></tr>
+<tr><td>同上 (別 PC の SQL Server)</td><td>TCP/IP 無効 / ファイアウォール / インスタンス名違い</td>
+  <td>3-2 の通信要件を確認する。<code>SRV01,1433</code> のようにポートまで書くと Browser 無しでつながる</td></tr>
+<tr><td><code>CREATE DATABASE</code> で止まる</td><td>権限不足</td>
+  <td>接続アカウントを <b>dbcreator</b> 以上にする</td></tr>
+<tr><td><code>--status</code> が 3 を返す (一部の会社だけ未作成)</td><td>作成の途中で止まった</td>
+  <td>グループ会社の画面でその会社を選び <b>[データベースを作成]</b>。コマンドなら <code>--company &lt;コード&gt;</code></td></tr>
+<tr><td>グループ会社の画面で<b>データベースがまだありません</b></td><td>会社を足しただけで、データベースを作っていない</td>
+  <td>その行を選んで <b>[データベースを作成]</b> を押す</td></tr>
+<tr><td>グループ会社の画面で特定の会社だけ「接続できません」</td><td>その会社の <code>DatabaseName</code> / <code>ServerName</code> が実体と合っていない</td>
+  <td><code>m_company</code> の値と、実際に存在するデータベース名を突き合わせる</td></tr>
+<tr><td>ログイン画面に<b>会社</b>の選択が出ない</td><td>古い版のアプリが起動している</td>
+  <td>デスクトップのショートカットの参照先を確認し、<code>install.cmd</code> を実行し直す</td></tr>
+<tr><td>連結決算・統合 BI・連結税務がメニューに出ない</td><td>子会社でログインしている</td>
+  <td>親会社 (既定では C001) を選んでログインし直す。仕様です</td></tr>
+<tr><td>ログインできない (5 回失敗した)</td><td>15 分間のロック</td>
+  <td>15 分待つか、管理者が<b>マスタ保守 → 利用者</b>で解除する</td></tr>
+<tr><td>証憑フォルダをロックできない</td><td>ネットワーク共有上にある / 所有者でない</td>
+  <td>ローカルのフォルダを使う。共有側の権限設定が Windows の ACL より優先されます</td></tr>
+<tr><td>画面の文字が欠ける・重なる</td><td>表示スケールの変更が反映されていない</td>
+  <td>アプリを再起動する。高 DPI には対応していますが、起動中のスケール変更は反映されません</td></tr>
+<tr><td>経営事項審査の画面に黄色い警告が出る</td><td>評点の換算表が仮置きのまま</td>
+  <td><b>不具合ではありません。</b>10-4 を参照してください</td></tr>
+</table>
+
+<!-- ============================================================ -->
+<h2 id="s10">10. 構築上の留意事項</h2>
+
+<p>
+構築と運用にあたって、<b>知らないと事故になる点</b>をここにまとめます。
+</p>
+
+<h3>10-1. 構成に関するもの</h3>
+<table>
+<tr><th style="width:250px">留意事項</th><th>内容</th></tr>
+<tr><td><b>データベースは会社ごとに分かれている</b></td>
+  <td>統制 1 つ + 会社ごとに 1 つです。バックアップ・復元・移行は<b>必ず全部をまとめて同じ時点で</b>行ってください。
+      1 つだけ別の時点に戻すと、連結決算の取込結果と各社の帳簿が食い違います。</td></tr>
+<tr><td><b>差分適用の仕組みがない</b></td>
+  <td>スクリプトは毎回すべてのテーブルを作り直します。運用中のデータを残したまま版を上げる手順は用意していません (7 章)。</td></tr>
+<tr><td><b>アプリは 1 台 1 インストール</b></td>
+  <td>デスクトップ アプリのため、利用者の PC ごとに構築します。
+      サーバー 1 台で集中運用したい場合は、リモート デスクトップや AVD の RemoteApp で配信する構成になります。</td></tr>
+<tr><td><b>インストール先を共有フォルダにしない</b></td>
+  <td><code>appsettings.json</code> を実行フォルダに書くため、複数の利用者が同じフォルダを共有すると設定を奪い合います。</td></tr>
+<tr><td><b>Program Files には入れられない</b></td>
+  <td>設定ファイルと <code>receipts</code> / <code>export</code> を書けることが条件です。
+      既定の <code>%LOCALAPPDATA%</code> 以外にするなら、書き込めるフォルダを選んでください。</td></tr>
+<tr><td><b>証憑の実体はフォルダにある</b></td>
+  <td>データベースには<b>パスとハッシュだけ</b>が入ります。バックアップにはフォルダも含めてください。</td></tr>
+<tr><td><b>分散処理のノードは常駐しない</b></td>
+  <td>アプリを起動しているプロセスがノードになります。終了すると登録が外れます。
+      サービスとしての自動起動は用意していません。</td></tr>
+</table>
+
+<h3>10-2. データに関するもの</h3>
+<table>
+<tr><th style="width:250px">留意事項</th><th>内容</th></tr>
+<tr><td><b>デモデータは後から消せない</b></td>
+  <td>消すにはデータベースの作り直しが要ります。本番として使う環境では最初から入れないでください。</td></tr>
+<tr><td><b>デモデータの日付は実行日に合わせて動く</b></td>
+  <td>いつ構築しても不自然な状態にならないよう、日付を下限・上限に寄せています
+      (発注書の送付日は発注日以降、受領日は当日以前、経費の発生日は申請期限の内側)。
+      <b>同じ日付のデータが並ぶことがありますが、異常ではありません。</b></td></tr>
+<tr><td><b>会計期間は 2 年度ぶんしか入っていない</b></td>
+  <td>決算を確定すると次年度が自動で作られます。それより先の期間に伝票は起票できません。</td></tr>
+<tr><td><b>全銀データの依頼人情報はサンプル値</b></td>
+  <td><b>マスタ保守 → システム設定</b>で自社の依頼人コード・仕向銀行に変更してください。
+      変更せずに作ったデータは銀行で受け付けられません。</td></tr>
+<tr><td><b>取引先の <code>GroupCompanyCode</code> を入れないと内部取引が見つからない</b></td>
+  <td>連結決算の内部取引の抽出は、この列にグループ会社の会社コードが入っている取引先だけを見ます。
+      会社と取引先を登録したら、合わせて設定してください。</td></tr>
+<tr><td><b>持株比率と親会社コードも連結の前提</b></td>
+  <td><code>m_company</code> に入っていないと、投資と資本の消去と非支配株主持分が計算できません。</td></tr>
+</table>
+
+<h3>10-3. 権限とセキュリティ</h3>
+<table>
+<tr><th style="width:250px">留意事項</th><th>内容</th></tr>
+<tr><td><b>初期パスワードは全アカウント共通・全社共通</b></td>
+  <td>利用者は会社ごとに登録されているため、<b>会社の数だけ変更作業があります</b>。運用前に必ず変更してください。</td></tr>
+<tr><td><b>SMTP のパスワードは平文で保存される</b></td>
+  <td><code>appsettings.json</code> に平文で入ります。可能なら認証なしの社内リレーを使ってください。</td></tr>
+<tr><td><b>Entra ID を使う場合もパスワード認証は残す</b></td>
+  <td>テナント側の障害や設定ミスで入れなくなったときに戻せなくなります。
+      <code>allowPasswordLogin: true</code> のままを推奨します。</td></tr>
+<tr><td><b>Entra ID の紐づけは会社ごと・作り直しで消える</b></td>
+  <td>利用者マスタが会社ごとにあるためです。
+      <code>appsettings.json</code> の <code>link*</code> を設定しておけば、
+      データベースを作り直すたびに<b>全会社へ</b>復元されます (6-3)。</td></tr>
+<tr><td><b>機能表示設定は権限ではない</b></td>
+  <td>メニューの出し分けです。操作の可否はロールで決まります。
+      権限を変えたいときは利用者のロールを変更してください。</td></tr>
+<tr><td><b>掲示板の宛先は配信範囲であって秘匿ではない</b></td>
+  <td>宛先を絞っても、機密情報の秘匿を保証するものではありません。</td></tr>
+<tr><td><b>バックアップ運用はこのシステムの範囲外</b></td>
+  <td>SQL Server 側で設定してください。Express Edition には SQL Server Agent が無いため、
+      タスク スケジューラ + <code>sqlcmd</code> で組むことになります。</td></tr>
+</table>
+
+<h3>10-4. 業務上の前提 (そのまま申告・提出に使わないもの)</h3>
+<div class="warn">
+<b>経営事項審査の評点は仮の値です</b>
+評点の換算表に入れてある係数は<b>すべて仮置き</b>で、国土交通省の告示の数値ではありません。
+そのため画面が出す総合評定値 P も仮の値です。
+アプリは仮置きのまま残っている行数を数え、<b>画面上部の警告と計算結果の注記</b>に出します。
+申請の前に「評点の換算表」タブで最新の告示の数値へ置き換えてください。
+</div>
+<div class="warn">
+<b>連結税務は試算です</b>
+所得と欠損の通算だけを計算します。通算前の欠損金の切捨て・投資簿価修正・特定欠損金の使用制限・
+地方税の申告は反映していません。申告に使う前に税理士または顧問先の確認を受けてください。
+</div>
+<div class="warn">
+<b>統合 BI は連結の数字ではありません</b>
+各社の単純合算で、内部取引を消していません。グループ間の売買があると売上高は連結財務諸表より大きく出ます。
+外部に示す数字には連結精算表の値を使ってください。
+</div>
+<div class="warn">
+<b>源泉所得税は概算です</b>
+税額表 (月額表・甲乙欄) は持たず、年税額を 12 で割る近似で計算します。
+年末調整で精算される前提のため、税額表とは 1 円単位では一致しません。
+</div>
+<p>
+そのほか実装していない範囲は、<b>設計書 59 章「制約事項」</b>に一覧でまとめています
+(固定資産の減価償却、電子帳簿保存法の要件、e-Tax / eLTAX への提出、多通貨など)。
+構築の前にこの章を通して読んでおくと、運用に入ってからの想定違いを避けられます。
+</p>
+
+<h3>10-5. 環境ごとの注意</h3>
+<table>
+<tr><th style="width:250px">環境</th><th>注意</th></tr>
+<tr><td>インターネットに出られない</td>
+  <td>SQL Server の導入スクリプトは Microsoft のサイトから取得します。
+      別の端末で取得して <code>db\_setup\</code> に置いてください (3-1)。
+      アプリ自体は外部通信しません (Entra ID と SMTP を設定した場合を除く)。</td></tr>
+<tr><td>ウイルス対策ソフトが厳しい</td>
+  <td>self-contained の実行ファイルは署名していないため、警告が出ることがあります。
+      配置先 (<code>%LOCALAPPDATA%\Programs\WorkflowKikan</code>) を除外登録してください。</td></tr>
+<tr><td>ネットワーク共有を使う</td>
+  <td>証憑フォルダを共有上に置くと、<b>共有側の権限設定が Windows の ACL より優先される</b>ことがあり、
+      ロックが効かない場合があります。EDI の取得元フォルダを共有にする場合は、
+      タスク スケジューラの実行アカウントからアクセスできることを確認してください。</td></tr>
+<tr><td>リモート デスクトップ / AVD</td>
+  <td>利用者ごとのプロファイルに配置されるため、利用者ごとに構築が要ります。
+      <code>%LOCALAPPDATA%</code> がローミングしない構成では、ログオンのたびに消える点に注意してください。</td></tr>
+<tr><td>複数バージョンの SQL Server が同居</td>
+  <td>インスタンス名で接続先が決まります。<code>sc query state= all | findstr /i "MSSQL"</code> で
+      実際に入っているインスタンスを確認してから接続先を設定してください。</td></tr>
+</table>
+
+<footer>
+ワークフロー型基幹システム 構築手順書 ／ C# (WinForms) + Microsoft SQL Server ／ 設計書・逐次解説書と併せてお読みください
+</footer>
+</main>
+</div>
+</body>
+</html>

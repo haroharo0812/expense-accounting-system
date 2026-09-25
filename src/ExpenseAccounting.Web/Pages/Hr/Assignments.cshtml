@@ -1,0 +1,62 @@
+@page
+@model ExpenseAccounting.Web.Pages.Hr.AssignmentsModel
+@{
+    ViewData["Title"] = "人員手配";
+    var back = Uri.EscapeDataString(Model.CurrentUrl);
+}
+@section Head {
+<style>
+    /* 稼働率の合計が上限を超える手配 (WinForms 版の薄い橙の背景) */
+    table.grid tbody tr.overbooked td { background: #fff4e8; }
+</style>
+}
+<div class="page-header">
+    <h1>人員手配</h1>
+    <p>工事・製造ロット・作業依頼へ人員を割り当てます。稼働率の合計が上限を超える手配には色が付きます。</p>
+</div>
+
+<form method="get" class="filter">
+    <label>対象
+        <select asp-for="TargetType" data-autosubmit>
+            @for (var i = 0; i < ExpenseAccounting.Web.Pages.Hr.AssignmentsModel.TypeNames.Length; i++)
+            {
+                <option value="@i">@ExpenseAccounting.Web.Pages.Hr.AssignmentsModel.TypeNames[i]</option>
+            }
+        </select>
+    </label>
+    <label>所属
+        <select asp-for="Dept" data-autosubmit>
+            <option value="">すべて</option>
+            @foreach (var d in Model.Departments)
+            {
+                <option value="@d.DeptCode">@d.ToString()</option>
+            }
+        </select>
+    </label>
+    <label>期間 <input asp-for="From" type="date" data-autosubmit /> 〜 <input asp-for="To" type="date" data-autosubmit /></label>
+    <label class="field-inline"><input type="checkbox" name="OverOnly" value="true" @(Model.OverOnly ? "checked" : "") data-autosubmit /> 重複だけ</label>
+    <button type="submit" class="btn">表示</button>
+</form>
+
+<div class="card">
+    <h2>手配</h2>
+    <partial name="_Grid" model="Model.Grid" />
+</div>
+
+<form method="post" class="toolbar">
+    <a class="btn primary" href="/Hr/AssignmentEdit?start=@(Model.From?.ToString("yyyy-MM-dd"))&returnUrl=@back">手配を登録</a>
+    <a class="btn" data-grid="grid" data-need-select="編集する手配を選んでください。" data-nav="/Hr/AssignmentEdit?id={id}&returnUrl=@back">編集</a>
+    <button class="btn" asp-page-handler="Confirm" data-grid="grid" data-need-select="対象の手配を選んでください。">確定</button>
+    <button class="btn" asp-page-handler="Complete" data-grid="grid" data-need-select="対象の手配を選んでください。">完了</button>
+    <button class="btn" asp-page-handler="Cancel" data-grid="grid" data-need-select="対象の手配を選んでください。">取消</button>
+    <button class="btn" asp-page-handler="Delete" data-grid="grid" data-need-select="削除する手配を選んでください。"
+            data-confirm="{label} を削除します。よろしいですか?">削除</button>
+    <a class="btn" href="@Model.HandlerUrl("Csv")">CSV出力</a>
+    <span class="spacer"></span>
+    <span class="summary">@Model.Summary</span>
+</form>
+
+<div class="card">
+    <h2>社員ごとの状況</h2>
+    <partial name="_Grid" model="Model.Workload" />
+</div>

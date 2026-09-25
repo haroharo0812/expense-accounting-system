@@ -1,0 +1,138 @@
+@page
+@model ExpenseAccounting.Web.Pages.Construction.AcceptanceModel
+@{
+    ViewData["Title"] = "発注書・請書";
+}
+<div class="page-header">
+    <h1>発注書・請書</h1>
+    <p>発注書を出した記録と、注文請書が返ってきたかを管理します。EDI に対応できない外注先向けの機能です。</p>
+</div>
+
+<form method="get" class="filter">
+    <label>請書
+        <select asp-for="Status" data-autosubmit>
+            @for (var i = 0; i < ExpenseAccounting.Web.Pages.Construction.AcceptanceModel.StatusItems.Length; i++)
+            {
+                <option value="@i">@ExpenseAccounting.Web.Pages.Construction.AcceptanceModel.StatusItems[i]</option>
+            }
+        </select>
+    </label>
+    <label class="field-inline"><input type="checkbox" name="OverdueOnly" value="true" @(Model.OverdueOnly ? "checked" : "") data-autosubmit /> 期限切れだけ</label>
+</form>
+
+@if (Model.IssueOrder is { } o)
+{
+    @* 発注書の発行 (WinForms 版 AcceptanceIssueForm) *@
+    <form method="post" class="card" style="max-width:560px">
+        <h2>発注書の発行</h2>
+        <input type="hidden" name="orderId" value="@o.OrderId" />
+        <p class="bold">@o.OrderNo　@o.PartnerName　@o.Amount.ToString("N0") 円</p>
+        <div class="form-grid">
+            <label asp-for="SendMethod">送付方法</label>
+            <select asp-for="SendMethod" class="w-m">
+                @foreach (var m in ExpenseAccounting.Web.Pages.Construction.AcceptanceModel.SendMethods)
+                {
+                    <option value="@m">@Codes.SendMethodName(m)</option>
+                }
+            </select>
+            <label asp-for="SentDate">送付日</label>
+            <input asp-for="SentDate" type="date" class="w-m" />
+            <label asp-for="DueDate">返送期限</label>
+            <input asp-for="DueDate" type="date" class="w-m" />
+        </div>
+        <div class="dialog-buttons">
+            <button type="submit" class="btn primary" asp-page-handler="Issue">発行</button>
+            <a class="btn" href="@Model.FilterUrl">キャンセル</a>
+        </div>
+    </form>
+}
+
+@if (Model.ReceiveRow is { } a)
+{
+    @* 請書の受領 (WinForms 版 AcceptanceReceiveForm) *@
+    <form method="post" class="card" style="max-width:600px">
+        <h2>請書の受領</h2>
+        <input type="hidden" name="id" value="@a.AcceptanceId" />
+        <p class="bold">@a.OrderNo　@a.PartnerName　発注額 @a.OrderAmount.ToString("N0") 円</p>
+        <div class="form-grid">
+            <label asp-for="ReceivedDate">受領日</label>
+            <input asp-for="ReceivedDate" type="date" class="w-m" />
+            <label asp-for="ReceiveMethod">受領方法</label>
+            <select asp-for="ReceiveMethod" class="w-m">
+                @foreach (var m in ExpenseAccounting.Web.Pages.Construction.AcceptanceModel.ReceiveMethods)
+                {
+                    <option value="@m">@Codes.ReceiveMethodName(m)</option>
+                }
+            </select>
+            <label asp-for="AcceptedAmount">請書の金額</label>
+            <input asp-for="AcceptedAmount" class="money w-m" id="accepted" />
+            <label></label>
+            <span id="diff"></span>
+            <label asp-for="Remarks">備考</label>
+            <input asp-for="Remarks" class="w-l" maxlength="500" />
+        </div>
+        <div class="dialog-buttons">
+            <button type="submit" class="btn primary" asp-page-handler="Receive">受領</button>
+            <a class="btn" href="@Model.FilterUrl">キャンセル</a>
+        </div>
+    </form>
+}
+
+<div class="card">
+    <h2>請書の受領状況</h2>
+    <partial name="_Grid" model="Model.Grid" />
+</div>
+
+<form method="post" class="toolbar">
+    <a class="btn primary" data-grid="pending" data-need-select="下の「発注書をまだ出していない発注」から 1 件選んでください。" data-nav="@Model.FilterUrl&Issue={id}">発注書を発行</a>
+    <button type="button" class="btn" id="print-order">発注書を印刷</button>
+    <a class="btn primary" data-grid="grid" data-need-select="請書を選んでください。" data-nav="@Model.FilterUrl&Receive={id}">請書を受領</a>
+    <button class="btn" asp-page-handler="Reject" data-grid="grid" data-need-select="請書を選んでください。"
+            data-prompt="差戻しの理由を入力してください。" data-prompt-title="請書の差戻し" data-prompt-required>差戻し</button>
+    <button class="btn" asp-page-handler="Waive" data-grid="grid" data-need-select="請書を選んでください。"
+            data-prompt="省略する理由を入力してください (少額・継続取引など)。" data-prompt-title="請書の省略" data-prompt-required>省略</button>
+    <button class="btn" asp-page-handler="Remind" data-grid="grid" data-need-select="請書を選んでください。"
+            data-confirm="{label} の請書を督促した記録を残します。">督促</button>
+    <span class="spacer"></span>
+    <span class="summary">@Model.SummaryText</span>
+</form>
+<p class="hint">
+    上の一覧はダブルクリックで「請書を受領」、下の一覧はダブルクリックで「発注書を発行」を開きます。
+    「発注書を印刷」は新しいタブで開きます。ブラウザーの印刷から、紙または PDF で出力してください (下段が注文請書になっています)。
+</p>
+
+<div class="card">
+    <h2>発注書をまだ出していない発注</h2>
+    <partial name="_Grid" model="Model.PendingGrid" />
+</div>
+
+@section Scripts {
+<script>
+(function () {
+    /* 発注書を印刷 : 上の一覧で選んだ請書の発注、無ければ下の一覧で選んだ発注 */
+    document.getElementById('print-order').addEventListener('click', function () {
+        var base = '/Construction/Acceptance?handler=PrintOrder';
+        var a = kikan.selectedRow('grid');
+        var o = kikan.selectedRow('pending');
+        var url = a ? base + '&acceptanceId=' + encodeURIComponent(a.dataset.key)
+                : o ? base + '&orderId=' + encodeURIComponent(o.dataset.key) : null;
+        if (!url) { alert('発注を 1 件選んでください。'); return; }
+        window.open(url, '_blank', 'noopener');
+    });
+
+    /* 請書の金額と発注額の差 (WinForms 版 UpdateDiff) */
+    var accepted = document.getElementById('accepted');
+    if (accepted) {
+        var order = @(Model.ReceiveRow?.OrderAmount.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "0");
+        var diff = document.getElementById('diff');
+        var update = function () {
+            var d = kikan.num(accepted.value) - order;
+            diff.textContent = d === 0 ? '発注額と一致しています。' : '発注額との差 : ' + Math.round(d).toLocaleString('ja-JP') + ' 円';
+            diff.className = d === 0 ? 'text-accent' : 'text-danger';
+        };
+        accepted.addEventListener('input', update);
+        update();
+    }
+})();
+</script>
+}

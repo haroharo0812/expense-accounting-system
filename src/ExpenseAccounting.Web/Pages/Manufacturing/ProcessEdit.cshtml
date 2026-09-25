@@ -1,0 +1,87 @@
+@page
+@model ExpenseAccounting.Web.Pages.Manufacturing.ProcessEditModel
+@using ExpenseAccounting.Web.Pages.Manufacturing
+@{
+    ViewData["Title"] = Model.PageTitle;
+    ViewData["Feature"] = Codes.Features.MfgProcess;
+}
+<div class="page-header">
+    <h1>@(Model.IsNew ? "工程の登録" : "工程の編集")</h1>
+    <p>工程マスタの入力。1 時間あたりの賃率と製造経費率、工程を終えた時点の状態を登録します。</p>
+</div>
+
+<form method="post" class="card" style="max-width:720px">
+    <input type="hidden" asp-for="ReturnUrl" />
+    <input type="hidden" asp-for="IsNew" />
+    <div class="form-grid">
+        <label class="req">工程コード</label>
+        <div>
+            @if (Model.IsNew)
+            {
+                <input asp-for="Code" class="w-m" maxlength="20" />
+            }
+            else
+            {
+                <input asp-for="Code" class="w-m" readonly />
+            }
+            <label class="field-inline" style="margin-left:24px"><input type="checkbox" asp-for="Active" /> 有効</label>
+        </div>
+
+        <label class="req">工程名</label>
+        <input asp-for="ProcessName" class="w-l" maxlength="100" />
+
+        <label>担当部門</label>
+        <select asp-for="DeptCode" class="w-m">
+            <option value="">(未指定)</option>
+            @foreach (var d in Model.Departments)
+            {
+                <option value="@d.DeptCode">@d.ToString()</option>
+            }
+        </select>
+
+        <label>賃率</label>
+        <div>
+            <input asp-for="Rate" id="rate" class="money w-s" /> 円/時
+            <span class="text-sub" style="margin-left:24px">製造経費率</span>
+            <input asp-for="Overhead" id="overhead" class="money w-s" /> 円/時
+        </div>
+        <label></label>
+        <div class="text-sub" id="rate-info"></div>
+
+        <label>完了時の状態</label>
+        <div>
+            <select asp-for="OutputState" class="w-s">
+                @foreach (var s in ProcessEditModel.OutputStates)
+                {
+                    <option value="@s">@Codes.StockStateName(s)</option>
+                }
+            </select>
+            <span class="text-sub" style="margin-left:24px">表示順</span>
+            <input asp-for="DisplayOrder" class="number w-xs" />
+        </div>
+
+        <label>説明</label>
+        <input asp-for="Description" class="w-xl" maxlength="400" />
+    </div>
+    <div class="toolbar">
+        <span class="spacer"></span>
+        <button type="submit" class="btn primary">保存</button>
+        <a class="btn" href="@Model.Back">キャンセル</a>
+    </div>
+</form>
+
+@section Scripts {
+<script>
+(function () {
+    /* 1 時間あたりの加工費 = 賃率 + 製造経費率 */
+    var rate = document.getElementById('rate'), overhead = document.getElementById('overhead');
+    function update() {
+        var v = kikan.num(rate.value) + kikan.num(overhead.value);
+        document.getElementById('rate-info').textContent = '1 時間あたりの加工費 ' + Math.round(v).toLocaleString('ja-JP') + ' 円 (賃率 + 製造経費率)';
+    }
+    rate.addEventListener('input', update);
+    overhead.addEventListener('input', update);
+    update();
+})();
+</script>
+}

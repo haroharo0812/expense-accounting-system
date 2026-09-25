@@ -1,0 +1,148 @@
+@page
+@model ExpenseAccounting.Web.Pages.Group.CompanyEditModel
+@{
+    var title = Model.IsNew ? "グループ会社の追加" : $"グループ会社の編集 - {Model.CompanyName}";
+    ViewData["Title"] = title;
+    ViewData["Feature"] = Codes.Features.GroupCompany;
+}
+<div class="page-header">
+    <h1>@title</h1>
+    <p>業務データは会社ごとに別のデータベースに分かれています。会社とデータベースの対応を登録します。</p>
+</div>
+
+@if (Model.Provision && Model.Target is { } t)
+{
+    <div class="card" style="border-left:4px solid @(Model.Ready ? "#b22828" : "#174e80")">
+        <h2>データベースの作成</h2>
+        <div class="flash @(Model.Ready ? "warn" : "info") pre" style="margin-bottom:8px">@Model.ProvisionMessage</div>
+        <p class="hint">スクリプトの場所 : @Model.ScriptsDirectory</p>
+        <form method="post" class="toolbar">
+            <input type="hidden" asp-for="Code" />
+            <input type="hidden" asp-for="ReturnUrl" />
+            <input type="hidden" name="Recreate" value="@(Model.Ready ? "true" : "false")" />
+            <button type="submit" class="btn @(Model.Ready ? "danger" : "primary")" asp-page-handler="Provision"
+                    data-confirm="@Model.ProvisionMessage">データベースを作成</button>
+            <a class="btn" href="@Model.Back">やめる</a>
+        </form>
+    </div>
+}
+
+<form method="post" id="company-form">
+    <input type="hidden" asp-for="Code" />
+    <input type="hidden" asp-for="ReturnUrl" />
+    <input type="hidden" asp-for="IsNew" />
+    <input type="hidden" asp-for="Provision" />
+
+    <div class="card">
+        <div class="form-grid">
+            <label asp-for="CompanyCode" class="req">会社コード</label>
+            <div>
+                @if (Model.IsNew)
+                {
+                    <input asp-for="CompanyCode" id="company-code" class="w-s" maxlength="20" />
+                }
+                else
+                {
+                    <input asp-for="CompanyCode" class="w-s" disabled />
+                }
+                <div class="hint">登録後は変えないでください。連結や分散処理がこのコードで会社を指します。</div>
+            </div>
+
+            <label asp-for="CompanyName" class="req">会社名</label>
+            <input asp-for="CompanyName" class="w-xl" maxlength="100" />
+
+            <label asp-for="ShortName">略称</label>
+            <input asp-for="ShortName" class="w-m" maxlength="50" />
+
+            <label asp-for="DatabaseName" class="req">データベース</label>
+            <div>
+                <input asp-for="DatabaseName" id="db-name" class="w-xl" maxlength="128" />
+                <div class="hint">この会社の業務データが入るデータベース。会社ごとに別の名前にします。 保存したあと、一覧の [データベースを作成] で中身を作ります。</div>
+            </div>
+
+            <label asp-for="ServerName">サーバー</label>
+            <div>
+                <input asp-for="ServerName" class="w-l" maxlength="128" />
+                <div class="hint">空欄なら、いまの接続と同じインスタンスを使います。</div>
+            </div>
+
+            <label asp-for="ParentCompanyCode">親会社</label>
+            <select asp-for="ParentCompanyCode" class="w-l">
+                <option value="">(なし)</option>
+                @foreach (var c in Model.Others)
+                {
+                    <option value="@c.CompanyCode">@c.CompanyCode @c.CompanyName</option>
+                }
+            </select>
+
+            <span></span>
+            <label class="inline"><input asp-for="IsParent" /> この会社を連結の頂点 (親会社) にする</label>
+
+            <label asp-for="OwnershipRatio">持株比率 (%)</label>
+            <div>
+                <input asp-for="OwnershipRatio" type="number" min="0.01" max="100" step="0.01" class="w-s" />
+                <div class="hint">親会社から見た議決権の比率。100 未満だと非支配株主持分が計上されます。</div>
+            </div>
+
+            <label asp-for="Scope">連結の範囲</label>
+            <select asp-for="Scope" class="w-m">
+                @for (var i = 0; i < ExpenseAccounting.Web.Pages.Group.CompanyEditModel.Scopes.Length; i++)
+                {
+                    <option value="@i">@ExpenseAccounting.Web.Pages.Group.CompanyEditModel.Scopes[i]</option>
+                }
+            </select>
+
+            <label asp-for="FiscalMonth">決算月</label>
+            <input asp-for="FiscalMonth" type="number" min="1" max="12" class="w-xs" />
+
+            <label asp-for="CorporateNumber">法人番号</label>
+            <input asp-for="CorporateNumber" class="w-m" maxlength="13" />
+
+            <label asp-for="InvoiceRegNo">登録番号</label>
+            <input asp-for="InvoiceRegNo" class="w-m" maxlength="14" />
+
+            <label asp-for="DisplayOrder">表示順</label>
+            <input asp-for="DisplayOrder" type="number" min="0" max="9999" class="w-xs" />
+
+            <span></span>
+            <label class="inline"><input asp-for="IsActive" /> 使用する</label>
+        </div>
+    </div>
+
+    <div class="toolbar">
+        <button type="submit" class="btn" asp-page-handler="Test">接続を確認</button>
+        @if (Model.StateText is not null)
+        {
+            <span class="@(Model.StateOk ? "text-accent" : "text-danger")">@Model.StateText</span>
+        }
+        <span class="spacer"></span>
+        <button type="submit" class="btn primary" asp-page-handler="Save">保存</button>
+        <a class="btn" href="@Model.Back">キャンセル</a>
+    </div>
+</form>
+
+@section Scripts {
+@if (Model.IsNew)
+{
+    <script>
+    (function () {
+        /* 新規のときは、会社コードからデータベース名を組み立てて入れておく。
+           空のままだと命名がばらけ、規則から外れた名前になりやすい。
+           利用者が自分で直したら、以降は上書きしない (WinForms 版と同じ)。 */
+        var code = document.getElementById('company-code');
+        var db = document.getElementById('db-name');
+        var prefix = '@Model.DefaultDatabaseName';
+        var edited = db.value.trim().length > 0 && db.value.trim() !== prefix + '_' + code.value.trim();
+        code.addEventListener('input', function () {
+            if (edited) return;
+            var c = code.value.trim();
+            db.value = c.length === 0 ? '' : prefix + '_' + c;
+        });
+        db.addEventListener('input', function () {
+            var expected = prefix + '_' + code.value.trim();
+            if (db.value.trim() !== expected && db.value.trim().length > 0) edited = true;
+        });
+    })();
+    </script>
+}
+}

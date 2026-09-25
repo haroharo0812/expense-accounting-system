@@ -1,0 +1,348 @@
+@page
+@model ExpenseAccounting.Web.Pages.Sales.ProductEditModel
+@{
+    var isNew = Model.IsNew;
+    ViewData["Title"] = isNew ? "商品の登録" : $"商品の編集 - {Model.Code} {Model.ProductName}";
+    ViewData["Feature"] = Codes.Features.SalesProduct;
+    var info = ViewData["Info"] as string;
+    var warnNow = ViewData["Warn"] as string;
+    var margin = Model.Margin;
+}
+@functions {
+    private static string Qty(decimal v) => v.ToString("0.###");
+}
+@{
+    async Task SupplierRow(string k, ExpenseAccounting.Web.Pages.Sales.ProductEditModel.SupplierInput s)
+    {
+        string N(string f) => $"Suppliers[{k}].{f}";
+        <tr>
+            <td>
+                <input type="hidden" name="Suppliers.Index" value="@k" />
+                <select name="@N("PartnerCode")">
+                    <option value=""></option>
+                    @foreach (var p in Model.Partners)
+                    {
+                        <option value="@p.PartnerCode" selected="@(p.PartnerCode == s.PartnerCode)">@p.PartnerCode @p.PartnerName</option>
+                    }
+                </select>
+            </td>
+            <td><input name="@N("SupplierItemNo")" value="@s.SupplierItemNo" /></td>
+            <td><input name="@N("PurchasePrice")" value="@s.PurchasePrice.ToString("0.##")" class="money" /></td>
+            <td><input name="@N("MinOrderQty")" value="@Qty(s.MinOrderQty)" class="number" /></td>
+            <td><input name="@N("LeadTimeDays")" value="@s.LeadTimeDays" class="number" /></td>
+            <td><input name="@N("Priority")" value="@s.Priority" class="number" /></td>
+            <td style="text-align:center"><input type="checkbox" name="@N("IsPrimary")" value="true" class="primary-check" @(s.IsPrimary ? "checked" : "") /></td>
+            <td style="text-align:center"><input type="checkbox" name="@N("IsActive")" value="true" @(s.IsActive ? "checked" : "") /></td>
+            <td><input name="@N("Remarks")" value="@s.Remarks" /></td>
+            <td class="nowrap"><button type="button" class="btn small row-remove">削除</button></td>
+        </tr>
+    }
+
+    async Task ComponentRow(string k, ExpenseAccounting.Web.Pages.Sales.ProductEditModel.ComponentInput c, bool enabled)
+    {
+        string N(string f) => $"Components[{k}].{f}";
+        <tr>
+            <td>
+                <input type="hidden" name="Components.Index" value="@k" disabled="@(!enabled)" />
+                <select name="@N("ChildProductCode")" class="child" disabled="@(!enabled)">
+                    <option value=""></option>
+                    @foreach (var p in Model.AllProducts)
+                    {
+                        Model.UnitCosts.TryGetValue(p.ProductCode, out var uc);
+                        <option value="@p.ProductCode" data-cost="@uc.ToString("0.####", System.Globalization.CultureInfo.InvariantCulture)" data-unit="@p.UnitName"
+                                selected="@(p.ProductCode == c.ChildProductCode)">@p.ProductCode @p.ProductName</option>
+                    }
+                </select>
+            </td>
+            <td><input name="@N("Quantity")" value="@Qty(c.Quantity)" class="number qty" disabled="@(!enabled)" /></td>
+            <td class="unit">@c.UnitName</td>
+            <td class="num unit-cost">@(c.UnitName is null ? "" : GridModel.Yen(c.UnitCost))</td>
+            <td class="num amount">@(c.UnitName is null ? "" : GridModel.Yen(c.Amount))</td>
+            <td><input name="@N("Remarks")" value="@c.Remarks" disabled="@(!enabled)" /></td>
+            <td class="nowrap"><button type="button" class="btn small row-remove" disabled="@(!enabled)">削除</button></td>
+        </tr>
+    }
+}
+<div class="page-header">
+    <h1>@(isNew ? "商品の登録" : "商品の編集")</h1>
+    <p>セット品・加工品は「構成品」で中身を登録すると、原価を積み上げて計算できます。</p>
+</div>
+@if (!string.IsNullOrEmpty(info))
+{
+    <div class="flash info pre">@info</div>
+}
+@if (!string.IsNullOrEmpty(warnNow))
+{
+    <div class="flash warn pre">@warnNow</div>
+}
+
+<form method="post" id="product-form">
+    <input type="hidden" asp-for="Code" />
+    <input type="hidden" asp-for="ReturnUrl" />
+    <input type="hidden" asp-for="CostUnlocked" value="@(Model.CostUnlocked ? "true" : "false")" />
+
+    <div class="card">
+        <h2>基本情報</h2>
+        <div class="form-grid two">
+            <label asp-for="ProductCode" class="req">商品コード</label>
+            <div>
+                @if (isNew)
+                {
+                    <input asp-for="ProductCode" class="w-m" maxlength="30" />
+                }
+                else
+                {
+                    <input value="@Model.Code" class="w-m" disabled />
+                }
+            </div>
+            <label asp-for="ProductType">種別</label>
+            <div>
+                <select asp-for="ProductType" id="product-type" class="w-s">
+                    <option value="@Codes.ProductSingle">@Codes.ProductTypeName(Codes.ProductSingle)</option>
+                    <option value="@Codes.ProductSet">@Codes.ProductTypeName(Codes.ProductSet)</option>
+                    <option value="@Codes.ProductProcessed">@Codes.ProductTypeName(Codes.ProductProcessed)</option>
+                </select>
+                <label class="field-inline" style="margin-left:16px"><input asp-for="IsActive" type="checkbox" /> 有効</label>
+            </div>
+
+            <label asp-for="ProductName" class="req">商品名</label>
+            <input asp-for="ProductName" class="w-xl" maxlength="200" style="grid-column: 2 / -1" />
+
+            <label asp-for="ProductKana">カナ</label>
+            <input asp-for="ProductKana" class="w-l" />
+            <label asp-for="CategoryName">分類</label>
+            <input asp-for="CategoryName" class="w-m" />
+
+            <label asp-for="Spec">規格・型番</label>
+            <input asp-for="Spec" class="w-xl" />
+            <label asp-for="UnitName">単位</label>
+            <input asp-for="UnitName" class="w-xs" />
+        </div>
+        <hr />
+        <div class="form-grid two">
+            <label asp-for="StandardPrice">標準売価 (税込)</label>
+            <input asp-for="StandardPrice" type="text" class="money w-s calc" value="@Model.StandardPrice.ToString("0")" />
+            <label asp-for="StandardCost">標準原価 (税込)</label>
+            <input asp-for="StandardCost" type="text" id="std-cost" class="money w-s calc" value="@Model.StandardCost.ToString("0")" readonly="@Model.CostReadOnly" />
+
+            <label asp-for="ProcessingCost">加工費 (税込)</label>
+            <input asp-for="ProcessingCost" type="text" id="processing" class="money w-s calc" value="@Model.ProcessingCost.ToString("0")" disabled="@(!Model.IsComposite)" />
+            <span></span><span></span>
+
+            <span></span>
+            <div style="grid-column: 2 / -1">
+                <div id="margin-info" class="bold @(margin.Negative ? "text-danger" : "text-primary")">@margin.Text</div>
+                <div id="cost-info" class="text-sub">@margin.CostText</div>
+            </div>
+        </div>
+        <hr />
+        <div class="form-grid two">
+            <label asp-for="TaxCode">売上の税区分</label>
+            <select asp-for="TaxCode" class="w-m">
+                @foreach (var t in Model.Taxes)
+                {
+                    <option value="@t.TaxCode">@t.TaxCode @t.TaxName</option>
+                }
+            </select>
+            <label asp-for="PurchaseTaxCode">仕入の税区分</label>
+            <select asp-for="PurchaseTaxCode" class="w-m">
+                @foreach (var t in Model.Taxes)
+                {
+                    <option value="@t.TaxCode">@t.TaxCode @t.TaxName</option>
+                }
+            </select>
+
+            <label asp-for="SalesAccountCode">売上科目</label>
+            <select asp-for="SalesAccountCode" class="w-l">
+                @foreach (var a in Model.Accounts)
+                {
+                    <option value="@a.AccountCode">@a.AccountCode @a.AccountName</option>
+                }
+            </select>
+            <label asp-for="PurchaseAccountCode">仕入科目</label>
+            <select asp-for="PurchaseAccountCode" class="w-l">
+                @foreach (var a in Model.Accounts)
+                {
+                    <option value="@a.AccountCode">@a.AccountCode @a.AccountName</option>
+                }
+            </select>
+
+            <label asp-for="DisplayOrder">表示順</label>
+            <input asp-for="DisplayOrder" class="number w-xs" />
+            <span></span><span></span>
+
+            <label asp-for="Remarks">備考</label>
+            <input asp-for="Remarks" class="w-full" style="grid-column: 2 / -1" />
+        </div>
+    </div>
+
+    <div class="card">
+        <h2>仕入先 — この商品を仕入れられる取引先 (複数登録できます)</h2>
+        <div class="grid-wrap">
+            <table class="edit">
+                <thead>
+                    <tr>
+                        <th style="width:220px">仕入先</th>
+                        <th style="width:130px">先方品番</th>
+                        <th style="width:124px">仕入単価 (税込)</th>
+                        <th style="width:80px">最低数量</th>
+                        <th style="width:76px">納期(日)</th>
+                        <th style="width:88px">優先順位</th>
+                        <th style="width:54px">既定</th>
+                        <th style="width:54px">有効</th>
+                        <th>備考</th>
+                        <th style="width:60px"></th>
+                    </tr>
+                </thead>
+                <tbody id="suppliers">
+                    @for (var i = 0; i < Model.Suppliers.Count; i++)
+                    {
+                        await SupplierRow("s" + i, Model.Suppliers[i]);
+                    }
+                </tbody>
+            </table>
+        </div>
+        <template id="supplier-template">
+            @{ await SupplierRow("__i__", new ExpenseAccounting.Web.Pages.Sales.ProductEditModel.SupplierInput()); }
+        </template>
+        <div class="toolbar">
+            <button type="button" class="btn" data-add-row="supplier-template" data-target="suppliers">仕入先を追加</button>
+            <span class="hint">優先順位は小さいほど先に使います。「既定」の仕入先は販売見積で自動的に選ばれます。</span>
+        </div>
+    </div>
+
+    <div class="card" id="component-card">
+        <h2 id="component-title">@(Model.IsComposite ? "構成品" : "構成品 (単品では使いません)") — セット品・加工品の中身 (子商品と数量)</h2>
+        <div class="grid-wrap">
+            <table class="edit">
+                <thead>
+                    <tr>
+                        <th style="width:300px">構成品</th>
+                        <th style="width:90px">数量</th>
+                        <th style="width:60px">単位</th>
+                        <th style="width:124px">単位原価 (税込)</th>
+                        <th style="width:120px">金額</th>
+                        <th>備考</th>
+                        <th style="width:60px"></th>
+                    </tr>
+                </thead>
+                <tbody id="components">
+                    @for (var i = 0; i < Model.Components.Count; i++)
+                    {
+                        await ComponentRow("c" + i, Model.Components[i], Model.IsComposite);
+                    }
+                </tbody>
+            </table>
+        </div>
+        <template id="component-template">
+            @{ await ComponentRow("__i__", new ExpenseAccounting.Web.Pages.Sales.ProductEditModel.ComponentInput(), true); }
+        </template>
+        <div class="toolbar">
+            <button type="button" class="btn" id="add-component" data-add-row="component-template" data-target="components" disabled="@(!Model.IsComposite)">構成品を追加</button>
+            <span class="hint">構成品の原価を積み上げ、加工費を足したものがこの商品の原価になります (基本情報に反映)。</span>
+        </div>
+    </div>
+
+    @if (Model.PendingWarnings is { Count: > 0 } warns)
+    {
+        <div class="flash warn pre">@string.Join("\n", warns.Select(i => $"[{i.Target}] {i.Message}"))
+
+このまま保存しますか?</div>
+    }
+
+    <div class="toolbar">
+        <span class="spacer"></span>
+        <button type="submit" class="btn" asp-page-handler="Recalc">再計算</button>
+        <button type="submit" class="btn" asp-page-handler="ApplyCost">構成から原価を反映</button>
+        @if (Model.PendingWarnings is { Count: > 0 })
+        {
+            <input type="hidden" name="WarningsConfirmed" value="true" />
+            <button type="submit" class="btn primary" asp-page-handler="Save">警告を確認して保存する</button>
+        }
+        else
+        {
+            <button type="submit" class="btn primary" asp-page-handler="Save">保存</button>
+        }
+        <a class="btn" href="@Model.Back">閉じる</a>
+    </div>
+</form>
+
+@section Scripts {
+<script>
+(function () {
+    var form = document.getElementById('product-form');
+    var type = document.getElementById('product-type');
+    var processing = document.getElementById('processing');
+    var stdCost = document.getElementById('std-cost');
+    var comps = document.getElementById('components');
+    var addComp = document.getElementById('add-component');
+    var costUnlocked = @(Model.CostUnlocked ? "true" : "false");
+    var num = window.kikan.num, yen = window.kikan.yen;
+
+    function isComposite() { return type.value === '@Codes.ProductSet' || type.value === '@Codes.ProductProcessed'; }
+
+    /* 構成品の単位原価・金額 (WinForms 版 RecalculateComponents) */
+    function recalcComponents() {
+        var total = 0;
+        comps.querySelectorAll('tr').forEach(function (tr) {
+            var sel = tr.querySelector('select.child');
+            var opt = sel && sel.selectedOptions[0];
+            var unit = tr.querySelector('.unit'), uc = tr.querySelector('.unit-cost'), am = tr.querySelector('.amount');
+            if (!opt || !opt.value) { unit.textContent = ''; uc.textContent = ''; am.textContent = ''; return; }
+            var qty = num(tr.querySelector('.qty').value);
+            if (qty <= 0) qty = 1;
+            var cost = Number(opt.dataset.cost || 0);
+            unit.textContent = opt.dataset.unit || '';
+            uc.textContent = yen(cost);
+            am.textContent = yen(qty * cost);
+            total += qty * cost;
+        });
+        return total;
+    }
+
+    /* 粗利の表示 (WinForms 版 UpdateMargin) */
+    function updateMargin() {
+        var comp = isComposite();
+        var components = recalcComponents();
+        var price = num(form.querySelector('[name=StandardPrice]').value);
+        var proc = comp ? num(processing.value) : 0;
+        var cost = comp ? components + proc : num(stdCost.value);
+        var margin = price - cost;
+        var rate = price === 0 ? 0 : Math.round(margin * 1000 / price) / 10;
+        var info = document.getElementById('margin-info');
+        info.textContent = '粗利 ' + yen(margin).replace('△', '-') + ' 円 (粗利率 ' + rate + '%)   ※ 税込どうしの目安';
+        info.className = 'bold ' + (margin < 0 ? 'text-danger' : 'text-primary');
+        document.getElementById('cost-info').textContent = comp
+            ? '原価 ' + yen(cost) + ' 円 = 構成品 ' + yen(components) + ' 円 + 加工費 ' + yen(proc) + ' 円' : '';
+    }
+
+    /* 種別を変えたときの有効・無効 (WinForms 版 UpdateTypeState) */
+    function updateType() {
+        var comp = isComposite();
+        document.getElementById('component-title').firstChild.textContent =
+            (comp ? '構成品' : '構成品 (単品では使いません)') + ' — セット品・加工品の中身 (子商品と数量)';
+        comps.querySelectorAll('input, select, button').forEach(function (el) { el.disabled = !comp; });
+        addComp.disabled = !comp;
+        processing.disabled = !comp;
+        stdCost.readOnly = comp && comps.querySelectorAll('tr').length > 0 && !costUnlocked;
+        updateMargin();
+    }
+
+    type.addEventListener('change', updateType);
+    form.addEventListener('input', function (e) { if (e.target.matches('.calc, .qty')) updateMargin(); });
+    form.addEventListener('change', function (e) {
+        if (e.target.matches('select.child, .qty')) updateType();
+        /* 既定の仕入先は 1 件だけ */
+        if (e.target.matches('.primary-check') && e.target.checked) {
+            document.querySelectorAll('#suppliers .primary-check').forEach(function (c) { if (c !== e.target) c.checked = false; });
+        }
+    });
+    comps.addEventListener('row-added', updateType);
+    comps.addEventListener('row-removed', updateType);
+    document.getElementById('suppliers').addEventListener('row-added', function (e) {
+        var active = e.target.querySelector('input[name$=".IsActive"]');
+        if (active) active.checked = true;
+    });
+})();
+</script>
+}

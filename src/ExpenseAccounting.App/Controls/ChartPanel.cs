@@ -1,4 +1,4 @@
-using System.ComponentModel;
+﻿using System.ComponentModel;
 using System.Drawing.Drawing2D;
 
 namespace ExpenseAccounting.App.Controls;
@@ -82,6 +82,14 @@ public sealed class ChartPanel : Panel
     [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
     public string EmptyText { get; set; } = "表示するデータがありません。";
 
+    /// <summary>凡例を出すか。BI 画面の表示設定から切り替える。</summary>
+    [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+    public bool ShowLegend { get; set; } = true;
+
+    /// <summary>棒のそばに数字を書くか。BI 画面の表示設定から切り替える。</summary>
+    [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+    public bool ShowValues { get; set; }
+
     public void SetData(IEnumerable<string> labels, params ChartSeries[] series)
     {
         _labels = labels.ToList();
@@ -122,8 +130,8 @@ public sealed class ChartPanel : Panel
             return;
         }
 
-        // 凡例は系列が 2 つ以上あるときだけ出す
-        if (_series.Count > 1 || Kind == ChartKind.Pie)
+        // 凡例は系列が 2 つ以上あるときだけ出す (設定で消すこともできる)
+        if (ShowLegend && (_series.Count > 1 || Kind == ChartKind.Pie))
         {
             var legendHeight = DrawLegend(g, area);
             area = new Rectangle(area.Left, area.Top, area.Width, area.Height - legendHeight);
@@ -181,6 +189,18 @@ public sealed class ChartPanel : Panel
                 var height = Math.Max(1f, Math.Abs(y1 - y0));
 
                 g.FillRectangle(brush, x, top, barWidth, height);
+
+                // 数字を書く。棒が細いと重なって読めないので、幅があるときだけ
+                if (ShowValues && barWidth >= 22f)
+                {
+                    var own = UnitOf(Math.Abs(s.Values[i]));
+                    var text = $"{s.Values[i] / own.Divisor:#,0.#}{own.Name}";
+                    var size = g.MeasureString(text, Ui.FontSub);
+                    using var valueBrush = new SolidBrush(Ui.TextSub);
+                    g.DrawString(text, Ui.FontSub, valueBrush,
+                        x + (barWidth - size.Width) / 2,
+                        (value >= 0 ? top - size.Height : top + height) + 1);
+                }
             }
             barIndex++;
         }
@@ -298,10 +318,13 @@ public sealed class ChartPanel : Panel
             }
 
             // 棒ごとに桁が大きく違うことがあるので、値は 1 本ずつ桁に合った単位で書く
-            var own = UnitOf(Math.Abs(s.Values[i]));
-            var valueText = $"{s.Values[i] / own.Divisor:#,0.#} {own.Name}{ValueSuffix}";
-            g.DrawString(valueText, Ui.FontSub, valueBrush,
-                Math.Max(zeroX, x1) + 6, y + (barHeight - 14) / 2);
+            if (ShowValues)
+            {
+                var own = UnitOf(Math.Abs(s.Values[i]));
+                var valueText = $"{s.Values[i] / own.Divisor:#,0.#} {own.Name}{ValueSuffix}";
+                g.DrawString(valueText, Ui.FontSub, valueBrush,
+                    Math.Max(zeroX, x1) + 6, y + (barHeight - 14) / 2);
+            }
         }
     }
 

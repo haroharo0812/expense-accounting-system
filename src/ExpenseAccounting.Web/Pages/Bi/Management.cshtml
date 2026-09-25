@@ -1,0 +1,67 @@
+@page
+@model ExpenseAccounting.Web.Pages.Bi.ManagementModel
+@{
+    ViewData["Title"] = "管理会計";
+    var q = $"Year={Model.Year}&From={Model.From}&To={Model.To}";
+}
+<div class="page-header">
+    <h1>管理会計</h1>
+    <p>費用を変動費と固定費に分け、限界利益・営業利益・損益分岐点売上高を部門ごとに出します。</p>
+</div>
+
+<form method="get" class="filter">
+    @if (Model.Behavior) { <input type="hidden" name="Behavior" value="true" /> }
+    <label>年度
+        <select name="Year" data-autosubmit class="w-s">
+            @foreach (var y in Model.Years)
+            {
+                <option value="@y" selected="@(y == Model.Year)">@y</option>
+            }
+        </select>
+    </label>
+    <label>期間
+        <select name="From" data-autosubmit>
+            @for (var i = 1; i <= 12; i++)
+            {
+                <option value="@i" selected="@(i == Model.From)">第@(i)期間</option>
+            }
+        </select>
+        〜
+        <select name="To" data-autosubmit>
+            @for (var i = 1; i <= 12; i++)
+            {
+                <option value="@i" selected="@(i == Model.To)">第@(i)期間</option>
+            }
+        </select>
+    </label>
+    <span class="text-warning">@Model.WarningText</span>
+</form>
+
+<div class="card">
+    <h2>部門別の採算</h2>
+    <partial name="_Grid" model="Model.Grid" />
+</div>
+
+<div class="toolbar" style="align-items:flex-start">
+    <div>
+        <div class="bold" style="font-size:24px;color:@(Model.TotalProfitable ? "var(--primary)" : "var(--danger)")">@Model.TotalText</div>
+        <div class="text-sub">@Model.DetailText</div>
+    </div>
+    <span class="spacer"></span>
+    <a class="btn" href="?@q&Behavior=true#behavior-card">費用の区分を確認</a>
+    <a class="btn" href="@Model.HandlerUrl("Csv")">CSV出力</a>
+</div>
+
+<div class="card">
+    <h2>部門別の営業利益</h2>
+    @Model.Chart.Render()
+</div>
+
+@if (Model.Behavior)
+{
+    <div class="card" id="behavior-card" style="max-width:560px">
+        <h2>費用の性質 (勘定科目マスタで変更できます)</h2>
+        <partial name="_Grid" model="Model.BehaviorGrid" />
+        <div class="toolbar"><span class="spacer"></span><a class="btn" href="?@q">閉じる</a></div>
+    </div>
+}

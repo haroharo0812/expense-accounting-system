@@ -1,0 +1,145 @@
+@page
+@model ExpenseAccounting.Web.Pages.Bi.BudgetEditModel
+@{
+    var b = Model.Budget;
+    ViewData["Title"] = Model.IsNew ? "予算の作成" : $"予算の編集 - {b.Title}";
+    ViewData["Feature"] = Codes.Features.BiBudget;
+}
+<div class="page-header">
+    <h1>予算</h1>
+    <p>勘定科目ごとに 12 か月分を入力します。年額を入れて均等割りもできます。</p>
+</div>
+
+<form method="post" id="budget-form">
+    <div class="card">
+        <div class="form-grid two">
+            <label>年度</label>
+            <select name="FiscalYear" id="fy" class="w-s">
+                @foreach (var y in Model.Years)
+                {
+                    <option value="@y" selected="@(y == Model.FiscalYear)">@y</option>
+                }
+            </select>
+            <label>部門</label>
+            <select name="DeptCode" id="dept" class="w-l">
+                @foreach (var d in Model.Departments)
+                {
+                    <option value="@d.DeptCode" data-name="@d.DeptName" selected="@(d.DeptCode == Model.DeptCode)">@d.DeptCode @d.DeptName</option>
+                }
+            </select>
+            <label>名称</label>
+            <input name="Title" id="title" value="@Model.Title" class="w-xl" />
+            <label>備考</label>
+            <input name="Remarks" value="@Model.Remarks" class="w-xl" />
+        </div>
+        @if (!Model.IsNew)
+        {
+            <p class="hint" style="margin:8px 0 0">状態 : @b.StatusName</p>
+        }
+    </div>
+
+    <div class="card">
+        <h2>明細</h2>
+        <div class="grid-wrap">
+            <table class="edit" id="lines" style="min-width:1700px">
+                <thead>
+                    <tr>
+                        <th style="width:200px">勘定科目</th>
+                        @for (var i = 1; i <= 12; i++)
+                        {
+                            <th style="width:92px" class="num">@(i)月目</th>
+                        }
+                        <th style="width:110px" class="num">年間合計</th>
+                        <th style="width:200px">備考</th>
+                        <th style="width:130px"></th>
+                    </tr>
+                </thead>
+                <tbody id="line-body">
+                    @for (var i = 0; i < Model.Lines.Count; i++)
+                    {
+                        var line = Model.Lines[i];
+                        @await Html.PartialAsync("_BudgetLine", new ExpenseAccounting.Web.Pages.Bi.BudgetLineRow(Model, line.Key ?? "k" + i, line))
+                    }
+                </tbody>
+            </table>
+        </div>
+        <template id="line-template">
+            @await Html.PartialAsync("_BudgetLine", new ExpenseAccounting.Web.Pages.Bi.BudgetLineRow(Model, "__i__", new ExpenseAccounting.Web.Pages.Bi.BudgetEditModel.LineInput()))
+        </template>
+        <div class="toolbar">
+            <button type="button" class="btn" data-add-row="line-template" data-target="line-body">行を追加</button>
+            <button type="submit" class="btn" asp-page-handler="Recalc">再計算</button>
+            <span class="hint">行の「年間合計」に年額を入れてから [均等割り] を押すと、各月へ配分します。</span>
+        </div>
+    </div>
+
+    @if (Model.PendingWarnings is { Count: > 0 } warns)
+    {
+        <div class="flash warn pre">@string.Join("\n", warns.Select(i => $"[{i.Target}] {i.Message}"))
+
+このまま保存しますか?</div>
+    }
+
+    <div class="toolbar">
+        <span class="summary" id="summary">@Model.SummaryText</span>
+        <span class="spacer"></span>
+        @if (Model.PendingWarnings is { Count: > 0 })
+        {
+            <input type="hidden" name="WarningsConfirmed" value="true" />
+            <button type="submit" class="btn primary" asp-page-handler="Save">警告を確認して保存する</button>
+        }
+        else
+        {
+            <button type="submit" class="btn primary" asp-page-handler="Save">保存</button>
+        }
+        <a class="btn" href="@Model.Back">閉じる</a>
+    </div>
+</form>
+
+@section Scripts {
+<script>
+(function () {
+    var body = document.getElementById('line-body');
+    var isNew = @(Model.IsNew ? "true" : "false");
+
+    /* 月を入れたら行の年間合計を出し直す (WinForms 版 UpdateRowTotal) */
+    function rowTotal(tr) {
+        var sum = 0;
+        tr.querySelectorAll('input.month').forEach(function (i) { sum += kikan.num(i.value); });
+        tr.querySelector('input.total').value = kikan.withComma(String(sum));
+    }
+
+    /* 収益 − 費用 = 予算利益 (WinForms 版 UpdateSummary) */
+    function summary() {
+        var revenue = 0, expense = 0;
+        body.querySelectorAll('tr').forEach(function (tr) {
+            var opt = tr.querySelector('select.account').selectedOptions[0];
+            if (!opt || !opt.value) return;
+            var total = kikan.num(tr.querySelector('input.total').value);
+            if (opt.dataset.type === '@Codes.TypeRevenue') revenue += total; else expense += total;
+        });
+        document.getElementById('summary').textContent =
+            '収益 ' + revenue.toLocaleString('ja-JP') + ' 円 − 費用 ' + expense.toLocaleString('ja-JP') +
+            ' 円 = 予算利益 ' + (revenue - expense).toLocaleString('ja-JP') + ' 円';
+    }
+
+    body.addEventListener('change', function (e) {
+        var tr = e.target.closest('tr');
+        if (tr && e.target.matches('input.month')) rowTotal(tr);
+        summary();
+    });
+    body.addEventListener('row-removed', summary);
+    document.addEventListener('row-removed', summary);
+
+    /* 新規のときは、年度と部門から名称を作る (既存の名称は勝手に書き換えない) */
+    function updateTitle() {
+        if (!isNew) return;
+        var fy = document.getElementById('fy').value;
+        var d = document.getElementById('dept').selectedOptions[0];
+        document.getElementById('title').value = fy + '年度 ' + (d ? d.dataset.name : '') + '予算';
+    }
+    document.getElementById('fy').addEventListener('change', updateTitle);
+    document.getElementById('dept').addEventListener('change', updateTitle);
+})();
+</script>
+}

@@ -1,0 +1,121 @@
+@page
+@model ExpenseAccounting.Web.Pages.Accounting.JournalsModel
+@{
+    ViewData["Title"] = "仕訳一覧・入力";
+    var back = Uri.EscapeDataString(Model.CurrentUrl);
+    var statuses = Model.Rows.ToDictionary(r => r.JournalId.ToString(), r => r.Status);
+    var drafts = Model.Rows.Where(r => r.Status == Codes.JnlDraft).ToList();
+}
+<div class="page-header">
+    <h1>仕訳一覧・入力</h1>
+    <p>仕訳の登録・修正・転記・取消を行います。転記済みの仕訳は取消 (赤伝) でのみ訂正できます。</p>
+</div>
+
+<form method="get" class="filter">
+    <label>計上日 <input asp-for="From" type="date" /> 〜 <input asp-for="To" type="date" /></label>
+    <label>状態
+        <select asp-for="Status">
+            @for (var i = 0; i < ExpenseAccounting.Web.Pages.Accounting.JournalsModel.Statuses.Length; i++)
+            {
+                <option value="@i">@ExpenseAccounting.Web.Pages.Accounting.JournalsModel.Statuses[i]</option>
+            }
+        </select>
+    </label>
+    <label>種別
+        <select asp-for="Type">
+            @for (var i = 0; i < ExpenseAccounting.Web.Pages.Accounting.JournalsModel.Types.Length; i++)
+            {
+                <option value="@i">@ExpenseAccounting.Web.Pages.Accounting.JournalsModel.Types[i]</option>
+            }
+        </select>
+    </label>
+    <label>キーワード <input asp-for="Keyword" placeholder="摘要・仕訳番号" class="w-m" /></label>
+    <button type="submit" class="btn primary">検索</button>
+</form>
+
+<form method="post" id="actions">
+    <div class="card">
+        <h2>仕訳</h2>
+        <partial name="_CheckGrid" model="Model.Grid" />
+    </div>
+
+    <div class="card">
+        <h2>仕訳明細 <span class="hint" id="lines-head"></span></h2>
+        <div id="lines-box">
+            <div class="grid-wrap"><table class="grid"><tbody><tr class="empty"><td>仕訳を選ぶと明細が出ます。</td></tr></tbody></table></div>
+        </div>
+    </div>
+
+    <div class="toolbar">
+        <a class="btn primary" href="/Accounting/JournalEdit?returnUrl=@back">新規仕訳</a>
+        <a class="btn primary" href="/Accounting/Voucher?returnUrl=@back">新規 振替伝票</a>
+        <a class="btn" data-grid="grid" data-need-select="対象の仕訳を選択してください。" data-nav="/Accounting/JournalEdit?id={id}&returnUrl=@back">開く</a>
+        <a class="btn" data-grid="grid" data-need-select="対象の仕訳を選択してください。" data-nav="/Accounting/Voucher?id={id}&returnUrl=@back">伝票形式で開く</a>
+        <button type="submit" class="btn" asp-page-handler="Post" id="btn-post">転記</button>
+        @if (drafts.Count == 0)
+        {
+            <button type="button" class="btn" onclick="alert('未転記の仕訳はありません。')">未転記を一括転記</button>
+        }
+        else
+        {
+            <button type="submit" class="btn" asp-page-handler="PostAll"
+                    data-confirm="検索結果に含まれる未転記の仕訳 @drafts.Count 件 (借方計 @(drafts.Sum(d => d.TotalDebit).ToString("N0")) 円) を転記します。&#10;よろしいですか?">未転記を一括転記</button>
+        }
+        <button type="submit" class="btn" asp-page-handler="Reverse" id="btn-reverse" data-grid="grid" data-need-select="対象の仕訳を選択してください。"
+                data-prompt="{label}&#10;&#10;貸借を反転した取消仕訳を作成して転記します。理由を入力してください。" data-prompt-title="仕訳の取消 (赤伝)" data-prompt-required>取消 (赤伝)</button>
+        <button type="submit" class="btn" asp-page-handler="Delete" data-grid="grid" data-need-select="対象の仕訳を選択してください。"
+                data-confirm="{label}&#10;&#10;この仕訳を削除しますか? 元に戻せません。">削除</button>
+        <a class="btn" href="@Model.HandlerUrl("Csv")">CSV出力</a>
+        <partial name="_ReportButtons" model='new ReportButtons(ReportCatalog.JournalList)' />
+        <span class="spacer"></span>
+        <span class="summary">@Model.Summary</span>
+    </div>
+</form>
+<p class="hint">行をダブルクリックすると仕訳を開きます。Ctrl キー・Shift キーを押しながらクリックすると複数の仕訳を選べます ([転記] は選んだ仕訳すべてが対象)。</p>
+
+@section Scripts {
+<script>
+(function () {
+    var statuses = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(statuses));
+    var grid = document.getElementById('grid');
+    var box = document.getElementById('lines-box');
+    var head = document.getElementById('lines-head');
+
+    /* 行を選ぶと、その仕訳の明細を下に出す */
+    function showLines(key, label) {
+        if (!key) return;
+        head.textContent = label || '';
+        fetch('@Url.Content("~/Accounting/Journals")?handler=Lines&id=' + encodeURIComponent(key), { credentials: 'same-origin' })
+            .then(function (r) { return r.text(); })
+            .then(function (html) { box.innerHTML = html; });
+    }
+    grid.addEventListener('grid-select', function (e) { showLines(e.detail.key, e.detail.label); });
+    var first = grid.querySelector('tbody tr.selected');
+    if (first) showLines(first.dataset.key, first.dataset.label);
+
+    /* 取消 (赤伝) は転記済みの仕訳だけ (理由を聞く前に確かめる) */
+    window.addEventListener('click', function (e) {
+        if (!e.target.closest || !e.target.closest('#btn-reverse')) return;
+        var row = window.kikan.selectedRow('grid');
+        if (row && statuses[row.dataset.key] !== '@Codes.JnlPosted') {
+            e.preventDefault();
+            e.stopPropagation();   /* 共通の理由入力 (document で受ける) まで届かせない */
+            alert('転記済みの仕訳のみ取消できます。未転記の場合は修正または削除してください。');
+        }
+    }, true);
+
+    /* 転記 : 選んだ仕訳のうち未転記のものを数えて確かめる */
+    document.getElementById('btn-post').addEventListener('click', function (e) {
+        var ids = Array.prototype.slice.call(document.querySelectorAll('#grid input.row-check:checked')).map(function (c) { return c.value; });
+        if (ids.length === 0) {
+            var cur = window.kikan.selectedRow('grid');
+            if (cur) { cur.querySelector('input.row-check').checked = true; ids = [cur.dataset.key]; }
+        }
+        if (ids.length === 0) { e.preventDefault(); alert('転記する仕訳を選択してください。'); return; }
+        var n = ids.filter(function (k) { return statuses[k] === '@Codes.JnlDraft'; }).length;
+        if (n === 0) { e.preventDefault(); alert('選択された仕訳に未転記のものがありません。'); return; }
+        if (!confirm(n + ' 件の仕訳を転記します。\n転記後は修正できません。よろしいですか?')) e.preventDefault();
+    });
+})();
+</script>
+}

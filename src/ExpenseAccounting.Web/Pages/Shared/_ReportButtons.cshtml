@@ -1,0 +1,14 @@
+@model ReportButtons
+@*
+    「Excel出力」「印刷」「レイアウト」の 3 つ。WinForms 版の ReportOutput.Buttons と同じ。
+    いまの検索条件 (URL の問い合わせ文字列) をそのまま付けて、画面と同じ表を出す。
+*@
+@{
+    /* 同じ名前の値が複数ある条件 (Src=A&Src=B) も 1 つにまとめず引き継ぐ */
+    string Url(string handler) =>
+        Context.Request.Path + KikanPageModel.BuildQuery(Context.Request.Query, new { which = Model.Which ?? "" }, handler, dropEmpty: false);
+    var back = Context.Request.Path + Context.Request.QueryString.ToUriComponent();
+}
+<a class="btn" href="@Url("Excel")">Excel出力</a>
+<a class="btn" href="@Url("Print")" target="_blank" rel="noopener">印刷</a>
+<a class="btn" href="/Reports/LayoutEdit?key=@Uri.EscapeDataString(Model.ReportKey)&returnUrl=@Uri.EscapeDataString(back)">レイアウト</a>

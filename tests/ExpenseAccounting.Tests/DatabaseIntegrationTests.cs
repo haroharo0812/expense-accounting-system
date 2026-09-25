@@ -1,4 +1,4 @@
-using ExpenseAccounting.Core.Data;
+﻿using ExpenseAccounting.Core.Data;
 using ExpenseAccounting.Core.Models;
 using ExpenseAccounting.Core.Services;
 
@@ -719,12 +719,31 @@ HAVING SUM(CASE WHEN l.DrCr = N'D' THEN l.Amount ELSE 0 END) <> i.Amount;", r =>
     }
 
     [SkippableFact]
-    public void 請求の入金済額が確定した入金の充当額と一致する()
+    public void 請求の入金済額が確定した入金と証書の充当額と一致する()
     {
         Skip.IfNot(Available, "SQL Server に接続できないためスキップします。");
         var (db, _, _) = Services();
 
-        var mismatched = db.Query(@"
+        // 請求書は 2 通りで消し込まれる。
+        //   ・入金 (t_receipt)         … 振込などで回収した
+        //   ・証書 (t_note_application) … 手形・でんさいで回収した
+        // 片方だけを数えると、手形で回収した請求書が食い違って見える。
+        var hasNotes = Convert.ToInt32(db.Scalar(
+            "SELECT COUNT(*) FROM sys.tables WHERE name = N't_note_application';")) > 0;
+
+        var noteApplied = hasNotes
+            ? @"
+OUTER APPLY (
+    SELECT SUM(a.AppliedAmount) AS Applied
+    FROM dbo.t_note_application a
+    INNER JOIN dbo.t_note n ON n.NoteId = a.NoteId
+    WHERE a.TargetType = N'INVOICE' AND a.TargetId = i.InvoiceId
+      AND n.Status <> N'CANCELED'
+) y"
+            : @"
+OUTER APPLY (SELECT CAST(NULL AS DECIMAL(18,2)) AS Applied) y";
+
+        var mismatched = db.Query($@"
 SELECT i.InvoiceNo
 FROM dbo.t_invoice i
 OUTER APPLY (
@@ -732,8 +751,9 @@ OUTER APPLY (
     FROM dbo.t_receipt_detail d
     INNER JOIN dbo.t_receipt r ON r.ReceiptId = d.ReceiptId
     WHERE d.InvoiceId = i.InvoiceId AND r.Status = N'CONFIRMED'
-) x
-WHERE i.ReceivedAmount <> ISNULL(x.Applied, 0);", r => r.GetString(0));
+) x{noteApplied}
+WHERE i.ReceivedAmount <> ISNULL(x.Applied, 0) + ISNULL(y.Applied, 0);",
+            r => r.GetString(0));
 
         Assert.Empty(mismatched);
     }
@@ -2652,7 +2672,7 @@ WHERE s.Status = N'SUCCESS'
     }
 
     [SkippableFact]
-    public void 成功したコピーは業務用と同じ行数を持つ()
+    public void 成功したコピーは記録した行数どおりに写っている()
     {
         Skip.IfNot(Available, "SQL Server に接続できないためスキップします。");
 
@@ -2667,13 +2687,20 @@ WHERE s.Status = N'SUCCESS'
         var full = export.GetSnapshot(snapshot.SnapshotId)!;
         Assert.NotEmpty(full.Tables);
 
+        // 業務用の「いまの」行数とは突き合わせない。
+        // コピーは撮った時点の写しなので、あとから 1 行でも足せば必ず食い違う。
+        // 見るべきなのは「記録した行数どおりにコピー先へ入っているか」。
+        var target = new Database(export.LoadTarget().ConnectionString());
+
         foreach (var t in full.Tables.Where(t => t.IsSuccess))
         {
             // 対象名は英数字とアンダースコアだけなので、そのまま埋め込んでよい
             Assert.Matches("^[A-Za-z0-9_]+$", t.TableName);
 
-            var source = Convert.ToInt64(db.Scalar($"SELECT COUNT_BIG(*) FROM dbo.[{t.TableName}];"));
-            Assert.Equal(source, t.RowCountCopied);
+            var copied = Convert.ToInt64(
+                target.Scalar($"SELECT COUNT_BIG(*) FROM dbo.[{t.TableName}];"));
+
+            Assert.Equal(t.RowCountCopied, copied);
         }
     }
 

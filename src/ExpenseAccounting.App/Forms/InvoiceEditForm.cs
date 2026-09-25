@@ -1,4 +1,4 @@
-using ExpenseAccounting.Core.Models;
+﻿using ExpenseAccounting.Core.Models;
 using ExpenseAccounting.App.Controls;
 
 namespace ExpenseAccounting.App.Forms;
@@ -293,7 +293,10 @@ public sealed class InvoiceEditForm : Form
             line?.TaxCode ?? defaultTax,
             line?.Remarks ?? "");
 
-        _lines.Rows[i].Tag = line?.InvoiceLineId ?? 0;
+        /* 元の明細を行に持たせておく。画面に出していない商品コードと仕入単価 (原価) を、
+           保存のときに引き継ぐため。持たせないと、見積から作った請求書を直しただけで原価が消え、
+           粗利管理から外れてしまう。 */
+        _lines.Rows[i].Tag = line;
     }
 
     private void DeleteLine()
@@ -353,7 +356,8 @@ public sealed class InvoiceEditForm : Form
         for (var i = 0; i < _lines.Rows.Count && i < inv.Lines.Count; i++)
             _lines.Rows[i].Cells["Amount"].Value = inv.Lines[i].Amount;
 
-        _totals.Text = $"請求金額 (税込) {inv.Amount:N0} 円   (税抜 {inv.NetAmount:N0} 円 / 消費税 {inv.TaxAmount:N0} 円)";
+        _totals.Text = $"請求金額 (税込) {inv.Amount:N0} 円   (税抜 {inv.NetAmount:N0} 円 / 消費税 {inv.TaxAmount:N0} 円)"
+            + (inv.HasCost ? $"   原価 (税抜) {inv.CostNetAmount:N0} 円 / 粗利 {inv.GrossProfit:N0} 円" : "");
     }
 
     private Invoice Collect()
@@ -376,6 +380,9 @@ public sealed class InvoiceEditForm : Form
             PeriodFrom = _hasPeriod.Checked ? _periodFrom.Value.Date : null,
             PeriodTo = _hasPeriod.Checked ? _periodTo.Value.Date : null,
             Remarks = Blank(_remarks.Text),
+
+            /* 販売見積から作った請求書は、その見積とのつながりを保つ (粗利管理の突き合わせに使う) */
+            SalesQuotationId = _invoice.SalesQuotationId,
         };
 
         foreach (DataGridViewRow row in _lines.Rows)
@@ -386,9 +393,17 @@ public sealed class InvoiceEditForm : Form
 
             if (string.IsNullOrEmpty(name) && price == 0m) continue;
 
+            var source = row.Tag as InvoiceLine;
+
             inv.Lines.Add(new InvoiceLine
             {
-                InvoiceLineId = row.Tag is int id ? id : 0,
+                InvoiceLineId = source?.InvoiceLineId ?? 0,
+
+                /* 画面に出していない原価の情報は元の明細から引き継ぐ。
+                   原価の金額は数量 × 仕入単価で計算し直す (数量を直しても原価が合う) */
+                ProductCode = source?.ProductCode,
+                CostUnitPrice = source?.CostUnitPrice ?? 0m,
+
                 ItemName = name,
                 Spec = Blank(row.Cells["Spec"].Value?.ToString()),
                 Quantity = qty <= 0 ? 1m : qty,

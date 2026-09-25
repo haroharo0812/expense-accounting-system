@@ -1,0 +1,33 @@
+@model ExpenseAccounting.Web.Pages.Bi.BudgetLineRow
+@*
+    予算明細 1 行 (勘定科目 + 1〜12 月目 + 年間合計 + 備考)。WinForms 版 BudgetEditForm の表の 1 行に当たる。
+    年間合計は、月を入れると画面で足し直す。年額を入れて [均等割り] を押すと 12 か月へ配分する。
+*@
+@{
+    var k = Model.Key;
+    var l = Model.Line;
+    var n = $"Lines[{k}]";
+}
+<tr data-key="@k">
+    <td>
+        <input type="hidden" name="Lines.Index" value="@k" />
+        <input type="hidden" name="@(n).Key" value="@k" />
+        <select name="@(n).AccountCode" class="account">
+            <option value=""></option>
+            @foreach (var a in Model.Page.Accounts)
+            {
+                <option value="@a.AccountCode" data-type="@a.AccountType" selected="@(a.AccountCode == l.AccountCode)">@ExpenseAccounting.Web.Pages.Bi.BudgetEditModel.Display(a)</option>
+            }
+        </select>
+    </td>
+    @for (var i = 0; i < 12; i++)
+    {
+        <td><input name="@(n).Months[@i]" value="@(l.Months.Length > i && l.Months[i] is { } m ? m.ToString("0") : "")" class="money month" /></td>
+    }
+    <td><input name="@(n).Total" value="@(l.Total is { } t ? t.ToString("0") : "")" class="money total" title="年額を入れて [均等割り] を押すと、各月へ配分します。" /></td>
+    <td><input name="@(n).Remarks" value="@l.Remarks" /></td>
+    <td class="nowrap">
+        <button type="submit" class="btn small" name="row" value="@k" formaction="?handler=Spread" title="年額を12か月へ均等割り">均等割り</button>
+        <button type="button" class="btn small row-remove">削除</button>
+    </td>
+</tr>

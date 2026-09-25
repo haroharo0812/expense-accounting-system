@@ -1,0 +1,50 @@
+@model ExpenseAccounting.Web.Pages.Board.TargetRow
+@*
+    掲示の宛先 1 行 (WinForms 版 BulletinEditForm の宛先の表の 1 行)。
+    種別 (全社・部門・ロール・個人) と宛先を選ぶ。説明は画面で自動で出す。
+*@
+@{
+    var k = Model.Key;
+    var t = Model.Input;
+}
+<tr>
+    <td>
+        <input type="hidden" name="Targets.Index" value="@k" />
+        <select name="Targets[@k].Type" class="target-type">
+            <option value=""></option>
+            @foreach (var ty in ExpenseAccounting.Web.Pages.Board.EditModel.TypeChoices)
+            {
+                if (ty == t.Type)
+                {
+                    <option value="@ty" selected>@ty</option>
+                }
+                else
+                {
+                    <option value="@ty">@ty</option>
+                }
+            }
+        </select>
+    </td>
+    <td>
+        <select name="Targets[@k].Key" class="target-key" style="width:100%">
+            @if (!string.IsNullOrEmpty(t.Key) && !Model.Choices.Contains(t.Key))
+            {
+                @* 候補から外れた宛先 (退職した利用者など) も、登録済みの値は残して見せる *@
+                <option value="@t.Key" selected>@t.Key</option>
+            }
+            @foreach (var c in Model.Choices)
+            {
+                if (c == (t.Key ?? ""))
+                {
+                    <option value="@c" selected>@c</option>
+                }
+                else
+                {
+                    <option value="@c">@c</option>
+                }
+            }
+        </select>
+    </td>
+    <td class="target-note text-sub">@ExpenseAccounting.Web.Pages.Board.EditModel.Note(t.Type, t.Key)</td>
+    <td><button type="button" class="btn small row-remove">削除</button></td>
+</tr>

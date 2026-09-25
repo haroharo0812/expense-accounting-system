@@ -1,0 +1,23 @@
+@{
+    /* リダイレクト後の画面に 1 回だけ出すお知らせ。WinForms 版の MessageBox に当たる。 */
+    var info = TempData["FlashInfo"] as string;
+    var warn = TempData["FlashWarn"] as string;
+    var error = TempData["FlashError"] as string;
+    var errorNow = ViewData["Error"] as string;
+}
+@if (!string.IsNullOrEmpty(info))
+{
+    <div class="flash info pre" role="status">@info<button type="button" class="flash-close" aria-label="閉じる">×</button></div>
+}
+@if (!string.IsNullOrEmpty(warn))
+{
+    <div class="flash warn pre" role="alert">@warn<button type="button" class="flash-close" aria-label="閉じる">×</button></div>
+}
+@if (!string.IsNullOrEmpty(error))
+{
+    <div class="flash error pre" role="alert">@error<button type="button" class="flash-close" aria-label="閉じる">×</button></div>
+}
+@if (!string.IsNullOrEmpty(errorNow))
+{
+    <div class="flash error pre" role="alert">@errorNow<button type="button" class="flash-close" aria-label="閉じる">×</button></div>
+}

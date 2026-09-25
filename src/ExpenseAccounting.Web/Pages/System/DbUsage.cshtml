@@ -1,0 +1,75 @@
+@page
+@model ExpenseAccounting.Web.Pages.SystemPages.DbUsageModel
+@{
+    ViewData["Title"] = "データベース使用状況";
+    string TabUrl(string tab) => $"/System/DbUsage?from={Model.From}&to={Model.To}&tab={tab}";
+}
+<div class="page-header">
+    <h1>データベース使用状況</h1>
+    <p>使用状況を記録して残します。2 つの記録を選ぶと、その間にどれだけ増えたかが分かります。</p>
+</div>
+
+<div class="filter">
+    <form method="post" class="inline" style="display:flex;gap:8px;align-items:center">
+        <label>メモ <input asp-for="Note" class="w-l" maxlength="200" /></label>
+        <button type="submit" class="btn primary" asp-page-handler="Take">いま記録する</button>
+    </form>
+    <form method="get" id="compare-form" style="display:flex;gap:8px;align-items:center">
+        <input type="hidden" asp-for="Tab" />
+        <label>比べる
+            <select asp-for="From" class="w-l">
+                @foreach (var s in Model.Rows)
+                {
+                    <option value="@s.SnapshotId">@s.TakenAt.ToString("yyyy/MM/dd HH:mm")  @s.SnapshotNo</option>
+                }
+            </select>
+        </label>
+        →
+        <select asp-for="To" class="w-l">
+            @foreach (var s in Model.Rows)
+            {
+                <option value="@s.SnapshotId">@s.TakenAt.ToString("yyyy/MM/dd HH:mm")  @s.SnapshotNo</option>
+            }
+        </select>
+        <button type="submit" class="btn">比べる</button>
+    </form>
+    <form method="post" style="display:inline">
+        <button type="submit" class="btn" asp-page-handler="Delete" data-grid="snapshots"
+                data-need-select="消す記録を選んでください。"
+                data-confirm="{label} の記録を消します。&#10;よろしいですか?">記録を消す</button>
+    </form>
+    <a class="btn" href="@Model.HandlerUrl("Csv")">CSV 出力</a>
+    <span class="spacer"></span>
+    <span class="text-sub" style="font-size:12px;line-height:1.5">@Model.Summary<br />@Model.Forecast</span>
+</div>
+
+@if (Model.CompareInfo is { } info)
+{
+    <div class="flash info pre">@info</div>
+}
+
+<div class="split" style="grid-template-columns: minmax(0, 1fr) 460px">
+    <div class="card">
+        <h2>記録の一覧 (新しい順)</h2>
+        <partial name="_Grid" model="Model.Snapshots" />
+    </div>
+    <div class="card">
+        <h2>推移</h2>
+        @Model.Chart.Render()
+    </div>
+</div>
+
+<div class="card">
+    <div class="tabs">
+        <a class="@(Model.ActiveTab == "growth" ? "active" : "")" href="@TabUrl("growth")">2 つの記録の差</a>
+        <a class="@(Model.ActiveTab == "files" ? "active" : "")" href="@TabUrl("files")">いまのファイル</a>
+    </div>
+    @if (Model.ActiveTab == "files")
+    {
+        <partial name="_Grid" model="Model.Files" />
+    }
+    else
+    {
+        <partial name="_Grid" model="Model.Growth" />
+    }
+</div>

@@ -1,0 +1,58 @@
+@page
+@model ExpenseAccounting.Web.Pages.Manufacturing.PlanModel
+@{
+    ViewData["Title"] = "生産計画";
+    var back = Uri.EscapeDataString(Model.CurrentUrl);
+}
+<div class="page-header">
+    <h1>生産計画</h1>
+    <p>いつまでに何をいくつ作るかを決めます。確定すると所要量計算と設備負荷の計算にかけられます。</p>
+</div>
+
+<form method="get" class="filter">
+    <label>状態
+        <select name="StatusIndex" data-autosubmit>
+            @for (var i = 0; i < ExpenseAccounting.Web.Pages.Manufacturing.PlanModel.StatusNames.Length; i++)
+            {
+                <option value="@i" selected="@(i == Model.StatusIndex)">@ExpenseAccounting.Web.Pages.Manufacturing.PlanModel.StatusNames[i]</option>
+            }
+        </select>
+    </label>
+</form>
+
+<div class="split" style="grid-template-columns: minmax(0, 920fr) minmax(0, 700fr)">
+    <div class="card">
+        <h2>生産計画</h2>
+        <partial name="_Grid" model="Model.List" />
+    </div>
+    <div class="card">
+        <h2>明細</h2>
+        <partial name="_Grid" model="Model.Lines" />
+    </div>
+</div>
+
+<form method="post" class="toolbar">
+    <a class="btn primary" href="/Manufacturing/PlanEdit?returnUrl=@back">新規作成</a>
+    <a class="btn" data-grid="plans" data-need-select="生産計画を選んでください。" data-nav="/Manufacturing/PlanEdit?id={id}&returnUrl=@back">編集</a>
+    <button class="btn" asp-page-handler="Fix" data-grid="plans" data-need-select="生産計画を選んでください。"
+            data-confirm="{label} を確定します。確定すると所要量計算にかけられます。">確定</button>
+    <button class="btn" asp-page-handler="CalcLoad" data-grid="plans" data-need-select="生産計画を選んでください。">設備負荷を計算</button>
+    <button class="btn danger" asp-page-handler="Delete" data-grid="plans" data-need-select="生産計画を選んでください。"
+            data-confirm="{label} を削除します。">削除</button>
+    <span class="summary">@Model.Summary</span>
+</form>
+<p class="hint">行をダブルクリックすると編集画面を開きます。</p>
+
+@section Scripts {
+<script>
+(function () {
+    /* 計画を選ぶと、その明細を出す (WinForms 版の SelectionChanged) */
+    var url = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.SelectUrlTemplate()));
+    var t = document.getElementById('plans');
+    if (t) t.addEventListener('grid-select', function (e) {
+        if (e.detail.key === '@Model.Current?.PlanId') return;
+        location.href = url.replace('__K__', encodeURIComponent(e.detail.key));
+    });
+})();
+</script>
+}

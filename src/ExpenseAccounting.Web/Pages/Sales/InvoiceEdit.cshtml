@@ -1,0 +1,248 @@
+@page
+@model ExpenseAccounting.Web.Pages.Sales.InvoiceEditModel
+@{
+    var inv = Model.Current;
+    ViewData["Title"] = inv.InvoiceId == 0 ? "請求書の作成" : $"請求書の編集 - {inv.InvoiceNo}";
+    ViewData["Feature"] = Codes.Features.ArInvoice;
+    var warnNow = ViewData["Warn"] as string;
+}
+@{
+    async Task LineRow(ExpenseAccounting.Web.Pages.Sales.InvoiceEditModel.LineInput l, string k)
+    {
+        string N(string f) => $"Lines[{k}].{f}";
+        <tr>
+            <td>
+                <input type="hidden" name="Lines.Index" value="@k" />
+                <input type="hidden" name="@N("InvoiceLineId")" value="@l.InvoiceLineId" />
+                <input type="hidden" name="@N("ProductCode")" value="@l.ProductCode" />
+                <input type="hidden" name="@N("CostUnitPrice")" value="@l.CostUnitPrice" />
+                <input name="@N("ItemName")" value="@l.ItemName" class="item" />
+            </td>
+            <td><input name="@N("Spec")" value="@l.Spec" /></td>
+            <td><input name="@N("Quantity")" value="@l.Quantity" class="number qty" /></td>
+            <td><input name="@N("UnitName")" value="@l.UnitName" /></td>
+            <td><input name="@N("UnitPrice")" value="@l.UnitPrice" class="money price" /></td>
+            <td class="num amount" style="background:var(--surface)">@l.Amount.ToString("#,##0")</td>
+            <td>
+                <select name="@N("AccountCode")" class="account">
+                    @foreach (var a in Model.Accounts)
+                    {
+                        <option value="@a.AccountCode" selected="@(a.AccountCode == l.AccountCode)">@a.AccountName</option>
+                    }
+                </select>
+            </td>
+            <td>
+                <select name="@N("TaxCode")">
+                    @foreach (var t in Model.Taxes)
+                    {
+                        <option value="@t.TaxCode" selected="@(t.TaxCode == l.TaxCode)">@t.TaxName</option>
+                    }
+                </select>
+            </td>
+            <td><input name="@N("Remarks")" value="@l.Remarks" /></td>
+            <td class="nowrap"><button type="button" class="btn small line-delete">削除</button></td>
+        </tr>
+    }
+}
+<div class="page-header">
+    <h1>@(inv.InvoiceId == 0 ? "請求書の作成" : $"請求書の編集 - {inv.InvoiceNo}")</h1>
+    <p>得意先への請求書を入力します。明細は数量 × 税込単価で計算し、発行すると売上と売掛金を計上します。</p>
+</div>
+@if (!string.IsNullOrEmpty(warnNow))
+{
+    <div class="flash warn pre">@warnNow</div>
+}
+
+<form method="post" enctype="multipart/form-data" id="invoice-form">
+    <input type="hidden" asp-for="Id" />
+    <input type="hidden" asp-for="ReturnUrl" />
+    <input type="hidden" name="ApplyDue" id="apply-due" value="false" />
+    <button type="submit" id="recalc-hidden" asp-page-handler="Recalc" hidden></button>
+
+    <div class="card">
+        <h2>請求の内容</h2>
+        <div class="form-grid two">
+            <label asp-for="PartnerCode" class="req">得意先</label>
+            <select asp-for="PartnerCode" class="w-l" id="partner">
+                <option value=""></option>
+                @foreach (var p in Model.Partners)
+                {
+                    <option value="@p.PartnerCode">@p.PartnerCode @p.PartnerName</option>
+                }
+            </select>
+            <label asp-for="DeptCode" class="req">計上部門</label>
+            <select asp-for="DeptCode" class="w-m">
+                @foreach (var d in Model.Departments)
+                {
+                    <option value="@d.DeptCode">@d.DeptCode @d.DeptName</option>
+                }
+            </select>
+
+            <label asp-for="Title" class="req">件名</label>
+            <input asp-for="Title" class="w-xl" />
+            <label asp-for="InvoiceDate" class="req">請求日</label>
+            <input asp-for="InvoiceDate" type="date" class="w-m" id="invoice-date" />
+
+            <label asp-for="HasPeriod" class="field-inline"><input asp-for="HasPeriod" type="checkbox" id="has-period" /> 請求対象期間</label>
+            <div>
+                <input asp-for="PeriodFrom" type="date" class="period" /> 〜 <input asp-for="PeriodTo" type="date" class="period" />
+            </div>
+            <label asp-for="DueDate" class="req">入金期日</label>
+            <input asp-for="DueDate" type="date" class="w-m" />
+
+            <label asp-for="Remarks">備考</label>
+            <input asp-for="Remarks" class="w-full" style="grid-column: 2 / -1" />
+
+            <span></span>
+            <div class="hint" style="grid-column: 2 / -1">@Model.PartnerNote</div>
+        </div>
+    </div>
+
+    <div class="card">
+        <h2>明細 (単価・金額は税込。売上科目は発行時の貸方科目)</h2>
+        <div class="grid-wrap">
+            <table class="edit" id="lines">
+                <thead>
+                    <tr>
+                        <th style="min-width:200px">品名 *</th>
+                        <th style="min-width:160px">仕様・摘要</th>
+                        <th style="width:72px">数量</th>
+                        <th style="width:52px">単位</th>
+                        <th style="width:104px">単価 (税込)</th>
+                        <th style="width:104px" class="num">金額 (税込)</th>
+                        <th style="min-width:170px">売上科目 *</th>
+                        <th style="min-width:126px">税区分</th>
+                        <th style="min-width:130px">備考</th>
+                        <th style="width:56px"></th>
+                    </tr>
+                </thead>
+                <tbody id="line-body">
+                    @for (var i = 0; i < Model.Lines.Count; i++)
+                    {
+                        await LineRow(Model.Lines[i], "k" + i);
+                    }
+                </tbody>
+            </table>
+        </div>
+        <template id="line-template">
+            @{ await LineRow(Model.NewLine(), "__i__"); }
+        </template>
+        <div class="toolbar">
+            <button type="button" class="btn" id="add-line">行追加 (F2)</button>
+            <button type="button" class="btn" id="apply-account">科目を全行に反映</button>
+            <button type="submit" class="btn" asp-page-handler="Recalc">再計算</button>
+            <span class="bold text-primary" style="margin-left:24px" id="totals">@Model.TotalsText</span>
+        </div>
+    </div>
+
+    @if (inv.InvoiceId == 0)
+    {
+        <div class="card">
+            <h2>証憑 (請求書控え・検収書など)</h2>
+            <p class="hint">選んだファイルは、請求書を保存すると証憑保管フォルダへ取り込まれて登録されます。</p>
+            <input type="file" name="EvidenceFiles" multiple accept=".pdf,.jpg,.jpeg,.png,.tif,.tiff,.xlsx,.docx" />
+        </div>
+    }
+
+    @if (Model.PendingWarnings is { Count: > 0 } warns)
+    {
+        <div class="flash warn pre">@string.Join("\n", warns.Select(w => $"[{w.Target}] {w.Message}"))
+
+この内容で保存しますか?</div>
+    }
+
+    <div class="toolbar">
+        <span class="spacer"></span>
+        @if (Model.PendingWarnings is { Count: > 0 })
+        {
+            <input type="hidden" name="WarningsConfirmed" value="true" />
+            <button type="submit" class="btn primary" asp-page-handler="Save">警告を確認して保存する</button>
+        }
+        else
+        {
+            <button type="submit" class="btn primary" asp-page-handler="Save">保存</button>
+        }
+        <a class="btn" href="@Model.Back">閉じる</a>
+    </div>
+</form>
+
+@if (inv.InvoiceId > 0)
+{
+    <div class="card">
+        <h2>証憑 (請求書控え・検収書など)</h2>
+        <partial name="_Evidence" model='new EvidenceBox(EvidenceSource.Invoice, inv.InvoiceId, false, Model.CurrentUrl)' />
+    </div>
+}
+
+@section Scripts {
+<script>
+(function () {
+    var body = document.getElementById('line-body');
+    var num = window.kikan.num;
+    var lastRow = null;
+
+    /* 請求対象期間のチェックで日付の入力を切り替える */
+    var hasPeriod = document.getElementById('has-period');
+    function updatePeriod() { document.querySelectorAll('.period').forEach(function (p) { p.readOnly = !hasPeriod.checked; p.style.opacity = hasPeriod.checked ? '' : '.5'; }); }
+    hasPeriod.addEventListener('change', updatePeriod);
+    updatePeriod();
+
+    /* 得意先・請求日を変えたら、支払条件から入金期日を計算し直す (WinForms 版 ApplyDueDate) */
+    function applyDue() {
+        document.getElementById('apply-due').value = 'true';
+        document.getElementById('recalc-hidden').click();
+    }
+    document.getElementById('partner').addEventListener('change', applyDue);
+    document.getElementById('invoice-date').addEventListener('change', function (e) { if (e.target.value) applyDue(); });
+
+    /* 金額 = 数量 × 単価 (四捨五入)。合計・消費税は [再計算] でサーバーが出す */
+    function recalcRow(tr) {
+        var qty = num(tr.querySelector('.qty').value);
+        var price = num(tr.querySelector('.price').value);
+        if (qty <= 0) qty = 1;
+        var a = qty * price;
+        a = a < 0 ? -Math.round(-a) : Math.round(a);
+        tr.querySelector('.amount').textContent = a.toLocaleString('ja-JP');
+    }
+    body.addEventListener('input', function (e) { if (e.target.matches('.qty, .price')) recalcRow(e.target.closest('tr')); });
+    body.addEventListener('focusin', function (e) { lastRow = e.target.closest('tr'); });
+
+    /* 行追加 : 直前の行の売上科目を引き継ぐ */
+    function addLine() {
+        var tpl = document.getElementById('line-template');
+        var key = 'n' + Date.now().toString(36) + Math.floor(Math.random() * 1000);
+        body.insertAdjacentHTML('beforeend', tpl.innerHTML.split('__i__').join(key));
+        var tr = body.lastElementChild;
+        var prev = tr.previousElementSibling;
+        if (prev) tr.querySelector('.account').value = prev.querySelector('.account').value;
+        tr.querySelector('.item').focus();
+    }
+    document.getElementById('add-line').addEventListener('click', addLine);
+    document.addEventListener('keydown', function (e) {
+        if (e.key === 'F2') { e.preventDefault(); addLine(); }
+    });
+
+    /* 行削除 : 1 行しか無いときは品名と単価を消す */
+    body.addEventListener('click', function (e) {
+        var b = e.target.closest('.line-delete');
+        if (!b) return;
+        var tr = b.closest('tr');
+        if (body.querySelectorAll('tr').length <= 1) {
+            tr.querySelector('.item').value = '';
+            tr.querySelector('.price').value = '0';
+            recalcRow(tr);
+            return;
+        }
+        if (lastRow === tr) lastRow = null;
+        tr.remove();
+    });
+
+    /* 科目を全行に反映 : 最後に触った行の売上科目を全行へ */
+    document.getElementById('apply-account').addEventListener('click', function () {
+        var src = lastRow && lastRow.isConnected ? lastRow.querySelector('.account') : null;
+        if (!src || !src.value) { alert('反映元にする行の売上科目を選択してください。'); return; }
+        body.querySelectorAll('.account').forEach(function (s) { s.value = src.value; });
+    });
+})();
+</script>
+}

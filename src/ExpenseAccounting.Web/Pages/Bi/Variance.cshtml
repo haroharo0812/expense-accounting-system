@@ -1,0 +1,75 @@
+@page
+@model ExpenseAccounting.Web.Pages.Bi.VarianceModel
+@{
+    ViewData["Title"] = "予実対比";
+}
+@section Head {
+<style>
+    /* 望ましくない方向に 10% 以上ずれた行 (WinForms 版 : 背景 255,244,232 ・文字 Warning) */
+    table.grid tbody tr.attention td { background: #fff4e8; color: var(--warning); }
+</style>
+}
+<div class="page-header">
+    <h1>予実対比</h1>
+    <p>予算と実績を並べます。望ましくない方向に 10% 以上ずれた行には色が付きます。</p>
+</div>
+
+<form method="get" class="filter">
+    <label>年度
+        <select name="Year" data-autosubmit class="w-s">
+            @foreach (var y in Model.Years)
+            {
+                <option value="@y" selected="@(y == Model.Year)">@y</option>
+            }
+        </select>
+    </label>
+    <label>期間
+        <select name="From" data-autosubmit>
+            @for (var i = 1; i <= 12; i++)
+            {
+                <option value="@i" selected="@(i == Model.From)">第@(i)期間</option>
+            }
+        </select>
+        〜
+        <select name="To" data-autosubmit>
+            @for (var i = 1; i <= 12; i++)
+            {
+                <option value="@i" selected="@(i == Model.To)">第@(i)期間</option>
+            }
+        </select>
+    </label>
+    <label>部門
+        <select name="Dept" data-autosubmit class="w-m">
+            <option value="">すべて</option>
+            @foreach (var d in Model.Departments)
+            {
+                <option value="@d.DeptCode" selected="@(d.DeptCode == Model.Dept)">@d.DeptCode @d.DeptName</option>
+            }
+        </select>
+    </label>
+    <label><input type="checkbox" name="ByDept" value="true" checked="@Model.ByDept" data-autosubmit /> 部門でまとめる</label>
+    <label><input type="checkbox" name="AttentionOnly" value="true" checked="@Model.AttentionOnly" data-autosubmit /> 要注意だけ</label>
+</form>
+
+<div class="card">
+    <h2>予算と実績</h2>
+    <partial name="_Grid" model="Model.Grid" />
+</div>
+
+<form method="get" class="toolbar">
+    <input type="hidden" name="Year" value="@Model.Year" />
+    <input type="hidden" name="From" value="@Model.From" />
+    <input type="hidden" name="To" value="@Model.To" />
+    <input type="hidden" name="Dept" value="@Model.Dept" />
+    @if (Model.ByDept) { <input type="hidden" name="ByDept" value="true" /> }
+    @if (Model.AttentionOnly) { <input type="hidden" name="AttentionOnly" value="true" /> }
+    <button type="submit" class="btn primary">再集計</button>
+    <a class="btn" href="@Model.HandlerUrl("Csv")">CSV出力</a>
+    <span class="spacer"></span>
+    <span class="summary">@Model.Summary</span>
+</form>
+
+<div class="card">
+    <h2>月次の推移 (予算 vs 実績)</h2>
+    @Model.Chart.Render()
+</div>

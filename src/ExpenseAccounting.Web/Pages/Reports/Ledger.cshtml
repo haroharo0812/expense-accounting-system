@@ -1,0 +1,77 @@
+@page
+@model ExpenseAccounting.Web.Pages.Reports.LedgerModel
+@{
+    ViewData["Title"] = "総勘定元帳";
+    var back = Uri.EscapeDataString(Model.CurrentUrl);
+}
+<div class="page-header">
+    <h1>総勘定元帳</h1>
+    <p>勘定科目ごとの明細と累計残高を表示します。相手勘定も併せて確認できます。</p>
+</div>
+
+<form method="get" class="filter">
+    <label>会計年度
+        <select name="Year" data-reset-on-change="From,To">
+            @foreach (var y in Model.Years)
+            {
+                <option value="@y.Year" selected="@(y.Year == Model.Year)">@y.Year</option>
+            }
+        </select>
+    </label>
+    <label>勘定科目
+        <select name="Account" class="w-l">
+            @foreach (var a in Model.Accounts)
+            {
+                <option value="@a.AccountCode" selected="@(a.AccountCode == Model.Account)">@a</option>
+            }
+        </select>
+    </label>
+    <label>期間
+        <select name="From" class="w-m">
+            @foreach (var p in Model.Periods)
+            {
+                <option value="@p.PeriodNo" selected="@(p.PeriodNo == Model.From)">@p.DisplayName</option>
+            }
+        </select>
+        〜
+        <select name="To" class="w-m">
+            @foreach (var p in Model.Periods)
+            {
+                <option value="@p.PeriodNo" selected="@(p.PeriodNo == Model.To)">@p.DisplayName</option>
+            }
+        </select>
+    </label>
+    <label>部門
+        <select name="Dept" class="w-m">
+            <option value="">(全社)</option>
+            @foreach (var d in Model.Departments)
+            {
+                <option value="@d.DeptCode" selected="@(d.DeptCode == Model.Dept)">@d</option>
+            }
+        </select>
+    </label>
+    <button type="submit" class="btn primary">表示</button>
+</form>
+
+<partial name="_Grid" model="Model.Grid" />
+
+<form method="post" class="toolbar">
+    <a class="btn" data-grid="grid" data-need-select="仕訳の行を選択してください。" data-nav="/Accounting/Voucher?id={id}&returnUrl=@back">仕訳を開く</a>
+    <a class="btn" href="@Model.HandlerUrl("Csv")">CSV出力</a>
+    <partial name="_ReportButtons" model='new ReportButtons(ReportCatalog.Ledger)' />
+    <span class="spacer"></span>
+    <span class="bold" style="color:var(--primary-dark)">@Model.Summary</span>
+</form>
+<p class="hint">行をダブルクリックすると仕訳を開きます。</p>
+
+@section Scripts {
+<script>
+/* 会計年度を変えたら、期間は新しい年度の既定に戻す (WinForms 版と同じ) */
+document.querySelectorAll('[data-reset-on-change]').forEach(function (el) {
+    el.addEventListener('change', function () {
+        el.dataset.resetOnChange.split(',').forEach(function (n) { var x = el.form.elements[n]; if (x) x.disabled = true; });
+        el.form.submit();
+    });
+});
+</script>
+}

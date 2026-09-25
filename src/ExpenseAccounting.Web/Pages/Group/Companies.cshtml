@@ -1,0 +1,24 @@
+@page
+@model ExpenseAccounting.Web.Pages.Group.CompaniesModel
+@{
+    ViewData["Title"] = "グループ会社";
+    var back = Uri.EscapeDataString(Model.CurrentUrl);
+}
+<div class="page-header">
+    <h1>グループ会社</h1>
+    <p>業務データは会社ごとに別のデータベースに分かれています。ここではその対応と、接続できるかどうかを確認します。</p>
+</div>
+
+<div class="card">
+    <h2>会社一覧</h2>
+    <partial name="_Grid" model="Model.Grid" />
+</div>
+
+<div class="toolbar">
+    <a class="btn primary" href="/Group/CompanyEdit?returnUrl=@back">会社を追加</a>
+    <a class="btn" data-grid="grid" data-need-select="会社を選んでください。" data-nav="/Group/CompanyEdit?code={id}&returnUrl=@back">編集</a>
+    <a class="btn" href="/Group/Companies">接続を確認</a>
+    <a class="btn" data-grid="grid" data-need-select="会社を選んでください。" data-nav="/Group/CompanyEdit?code={id}&provision=true&returnUrl=@back">データベースを作成</a>
+    <span class="summary" style="margin-left:12px">@Model.Summary</span>
+</div>
+<p class="hint">行をダブルクリックすると編集を開きます。[データベースを作成] は、作る前に確認の画面を出します。</p>

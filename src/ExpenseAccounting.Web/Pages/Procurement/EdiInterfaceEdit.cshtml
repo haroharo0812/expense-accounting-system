@@ -1,0 +1,322 @@
+@page
+@model ExpenseAccounting.Web.Pages.Procurement.EdiInterfaceEditModel
+@using ExpenseAccounting.Web.Pages.Procurement
+@{
+    ViewData["Title"] = Model.PageTitle;
+    ViewData["Feature"] = Codes.Features.ProcEdi;
+    var info = ViewData["Info"] as string;
+}
+@section Head {
+<style>
+    .section-title { font-weight: bold; color: var(--primary); margin: 14px 0 6px; }
+    .edi-grid { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 8px 12px; align-items: center; }
+    .edi-grid > label { color: var(--text-sub); }
+    .edi-grid .row-inline { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; }
+    .edi-grid .row-inline > span { color: var(--text-sub); }
+    #fields td.col-fixed, #fields th.col-fixed { display: none; }
+    #fields.fixed td.col-fixed, #fields.fixed th.col-fixed { display: table-cell; }
+    #fields.fixed td.col-csv, #fields.fixed th.col-csv { display: none; }
+</style>
+}
+<div class="page-header">
+    <h1>@Model.PageTitle</h1>
+    <p>EDI 連携インターフェースの設定。ファイル形式・取得方法・スケジュール・通知先と、ファイルレイアウトを 1 画面で編集します。</p>
+</div>
+
+@if (!string.IsNullOrEmpty(info))
+{
+    <div class="flash info pre">@info</div>
+}
+@if (Model.CheckResult is not null)
+{
+    <div class="flash @(Model.CheckHasError ? "warn" : "info") pre">@Model.CheckResult</div>
+}
+
+<form method="post" id="edi-form">
+    <input type="hidden" asp-for="ReturnUrl" />
+    <input type="hidden" asp-for="IsNew" />
+    <input type="hidden" asp-for="DisplayOrder" />
+
+    <div class="card">
+        <h2>連携の設定</h2>
+        <div class="edi-grid">
+            <label class="req">連携コード</label>
+            <div class="row-inline">
+                @if (Model.IsNew)
+                {
+                    <input asp-for="Code" class="w-m" maxlength="30" />
+                }
+                else
+                {
+                    <input asp-for="Code" class="w-m" readonly />
+                }
+                <span class="req">連携名</span>
+                <input asp-for="InterfaceName" class="w-xl" maxlength="100" />
+                <label class="field-inline"><input type="checkbox" asp-for="Active" /> 有効</label>
+            </div>
+
+            <label class="req">データ種別</label>
+            <div class="row-inline">
+                <select asp-for="DataType" id="data-type" class="w-l">
+                    @foreach (var t in EdiInterfaceEditModel.DataTypes)
+                    {
+                        <option value="@t">@EdiCodes.DataTypeName(t)</option>
+                    }
+                </select>
+                <span>取引先</span>
+                <select asp-for="PartnerCode" class="w-l">
+                    <option value="">(すべての取引先)</option>
+                    @foreach (var p in Model.Partners)
+                    {
+                        <option value="@p.PartnerCode">@p.ToString()</option>
+                    }
+                </select>
+            </div>
+
+            <label>説明</label>
+            <input asp-for="Description" class="w-full" maxlength="400" />
+        </div>
+
+        <div class="section-title">ファイル形式</div>
+        <div class="edi-grid">
+            <label class="req">形式</label>
+            <div class="row-inline">
+                <select asp-for="FileFormat" id="file-format" class="w-s">
+                    @foreach (var f in EdiInterfaceEditModel.Formats)
+                    {
+                        <option value="@f">@f</option>
+                    }
+                </select>
+                <span class="req">文字コード</span>
+                <select asp-for="FileEncoding" class="w-s">
+                    @foreach (var e in EdiInterfaceEditModel.Encodings)
+                    {
+                        <option value="@e">@e</option>
+                    }
+                </select>
+                <span>区切り</span>
+                <input asp-for="Delimiter" id="delimiter" class="w-xs" maxlength="1" />
+                <span>囲み</span>
+                <input asp-for="QuoteChar" id="quote" class="w-xs" maxlength="1" />
+            </div>
+
+            <label></label>
+            <div class="row-inline">
+                <label class="field-inline"><input type="checkbox" asp-for="HasHeader" id="has-header" /> 1行目は項目名</label>
+                <span>先頭の読み飛ばし</span>
+                <input asp-for="SkipTop" type="number" min="0" max="100" class="number w-xs" /> <span>行</span>
+                <span>末尾の読み飛ばし</span>
+                <input asp-for="SkipBottom" type="number" min="0" max="100" class="number w-xs" /> <span>行</span>
+            </div>
+        </div>
+
+        <div class="section-title">取得方法</div>
+        <div class="edi-grid">
+            <label class="req">取得方法</label>
+            <div class="row-inline">
+                <select asp-for="SourceType" class="w-l">
+                    @foreach (var s in EdiInterfaceEditModel.SourceTypes)
+                    {
+                        <option value="@s">@EdiCodes.SourceTypeName(s)</option>
+                    }
+                </select>
+                <span class="req">ファイル名</span>
+                <input asp-for="FilePattern" class="w-m" maxlength="100" />
+            </div>
+
+            <label class="req">取得元</label>
+            <input asp-for="SourcePath" class="w-xl" maxlength="400" placeholder="サーバー上のフォルダ (例 D:\EDI\inbox または \\fileserver\edi\inbox)" />
+
+            <label class="req">取得後</label>
+            <div class="row-inline">
+                <select asp-for="AfterAction" id="after-action" class="w-l">
+                    @foreach (var a in EdiInterfaceEditModel.AfterActions)
+                    {
+                        <option value="@a">@EdiCodes.AfterActionName(a)</option>
+                    }
+                </select>
+                <span>移動先</span>
+                <input asp-for="ArchivePath" id="archive-path" class="w-xl" maxlength="400" placeholder="サーバー上のフォルダ" />
+            </div>
+        </div>
+        <p class="hint" style="margin:4px 0 0 132px">取得元・移動先は、EDI を実行するサーバーから見えるフォルダのパスを入力します。</p>
+
+        <div class="section-title">スケジュールと通知</div>
+        <div class="edi-grid">
+            <label class="req">実行</label>
+            <div class="row-inline">
+                <select asp-for="ScheduleType" id="schedule-type" class="w-m">
+                    @foreach (var s in EdiInterfaceEditModel.ScheduleTypes)
+                    {
+                        <option value="@s">@EdiCodes.ScheduleTypeName(s)</option>
+                    }
+                </select>
+                <span>間隔</span>
+                <input asp-for="Interval" id="interval" type="number" min="1" max="10080" class="number w-xs" /> <span>分</span>
+                <span>時刻</span>
+                <input asp-for="DailyTime" id="daily-time" type="time" class="w-s" />
+                <span class="req">実行者</span>
+                <select asp-for="RunAs" class="w-l">
+                    @foreach (var u in Model.RunAsUsers)
+                    {
+                        <option value="@u.UserId">@u.ToString()</option>
+                    }
+                </select>
+            </div>
+
+            <label></label>
+            <div class="row-inline">
+                <label class="field-inline"><input type="checkbox" asp-for="AutoPlace" id="auto-place" /> 取込後に発注確定まで行う</label>
+                <label class="field-inline"><input type="checkbox" asp-for="AutoPost" id="auto-post" /> 起票した仕訳を転記まで行う</label>
+            </div>
+
+            <label>失敗通知先</label>
+            <div class="row-inline">
+                <input asp-for="NotifyEmail" class="w-xl" maxlength="400" />
+                <label class="field-inline"><input type="checkbox" asp-for="NotifyOnSuccess" /> 成功時も通知する</label>
+            </div>
+            <label></label>
+            <div class="hint @(Model.MailConfigured ? "" : "text-warning")">@Model.MailNote</div>
+        </div>
+    </div>
+
+    <div class="card">
+        <h2>ファイルレイアウト</h2>
+        <div class="grid-wrap">
+            <table class="edit @(Model.FileFormat == EdiCodes.FormatFixed ? "fixed" : "")" id="fields">
+                <thead>
+                    <tr>
+                        <th style="width:170px">項目名 *</th>
+                        <th style="width:220px">取り込み先 *</th>
+                        <th style="width:84px" class="col-csv">列 (1起点)</th>
+                        <th style="width:84px" class="col-fixed">開始位置</th>
+                        <th style="width:76px" class="col-fixed">文字数</th>
+                        <th style="width:96px">型</th>
+                        <th style="width:110px">書式 (日付)</th>
+                        <th style="width:52px">必須</th>
+                        <th style="width:110px">既定値</th>
+                        <th style="width:190px"></th>
+                    </tr>
+                </thead>
+                <tbody id="field-body">
+                    @for (var i = 0; i < Model.Fields.Count; i++)
+                    {
+                        @await Html.PartialAsync("_EdiField", new EdiFieldRow(Model, "k" + i, Model.Fields[i]))
+                    }
+                </tbody>
+            </table>
+        </div>
+        <template id="field-template">
+            @await Html.PartialAsync("_EdiField", new EdiFieldRow(Model, "__i__", Model.NewField()))
+        </template>
+        <div class="toolbar">
+            <button type="button" class="btn" id="add-field" data-add-row="field-template" data-target="field-body">項目を追加</button>
+            <button type="submit" class="btn" asp-page-handler="Preset">必須項目を自動で追加</button>
+            <span class="hint" id="layout-note" style="margin-left:20px">@EdiInterfaceEditModel.LayoutNote(Model.DataType)</span>
+        </div>
+    </div>
+
+    @if (Model.PendingWarnings is { Count: > 0 } warns)
+    {
+        <div class="flash warn pre">@string.Join("\n", warns.Select(w => $"[{w.Target}] {w.Message}"))
+
+この内容で保存しますか?</div>
+    }
+
+    <div class="toolbar">
+        <span class="spacer"></span>
+        <button type="submit" class="btn" asp-page-handler="Test">設定を検証</button>
+        @if (Model.PendingWarnings is { Count: > 0 })
+        {
+            <input type="hidden" name="WarningsConfirmed" value="true" />
+            <button type="submit" class="btn primary" asp-page-handler="Save">警告を確認して保存する</button>
+        }
+        else
+        {
+            <button type="submit" class="btn primary" asp-page-handler="Save">保存</button>
+        }
+        <a class="btn" href="@Model.Back">閉じる</a>
+    </div>
+</form>
+
+<script type="application/json" id="target-catalog">@Html.Raw(System.Text.Json.JsonSerializer.Serialize(EdiInterfaceEditModel.TargetCatalog()))</script>
+@section Scripts {
+<script>
+(function () {
+    var form = document.getElementById('edi-form');
+    var catalog = JSON.parse(document.getElementById('target-catalog').textContent || '{}');
+    var dataType = document.getElementById('data-type');
+    var format = document.getElementById('file-format');
+    var schedule = document.getElementById('schedule-type');
+    var after = document.getElementById('after-action');
+    var fields = document.getElementById('fields');
+    var body = document.getElementById('field-body');
+
+    function el(id) { return document.getElementById(id); }
+
+    /* 形式・スケジュール・取得後の処理・データ種別に応じて入力欄を切り替える (WinForms 版 UpdateEnabled) */
+    function updateEnabled() {
+        var fixedLength = format.value === '@EdiCodes.FormatFixed';
+        el('delimiter').disabled = !(!fixedLength && format.value === '@EdiCodes.FormatCsv');
+        el('quote').disabled = fixedLength;
+        el('has-header').disabled = fixedLength;
+        fields.classList.toggle('fixed', fixedLength);
+
+        el('interval').disabled = schedule.value !== '@EdiCodes.ScheduleInterval';
+        el('daily-time').disabled = schedule.value !== '@EdiCodes.ScheduleDaily';
+        el('archive-path').disabled = after.value !== '@EdiCodes.AfterMove';
+
+        el('auto-post').disabled = dataType.value !== '@EdiCodes.DataOrderReceipt';
+        el('auto-place').disabled = dataType.value !== '@EdiCodes.DataPurchaseOrder';
+    }
+
+    /* データ種別に合わせて、取り込み先の選択肢を組み直す (WinForms 版 RebuildTargets) */
+    function rebuildTargets(scope) {
+        var c = catalog[dataType.value] || { items: [], note: '' };
+        (scope || body).querySelectorAll('select.target').forEach(function (s) {
+            var cur = s.value;
+            s.innerHTML = '';
+            s.appendChild(new Option('', ''));
+            c.items.forEach(function (t) {
+                var o = new Option(t.field, t.field);
+                o.title = t.name;
+                s.appendChild(o);
+            });
+            // 選択肢から外れた値は空にする
+            s.value = c.items.some(function (t) { return t.field === cur; }) ? cur : '';
+        });
+        el('layout-note').textContent = c.note;
+    }
+
+    [format, schedule, after].forEach(function (s) { s.addEventListener('change', updateEnabled); });
+    dataType.addEventListener('change', function () { rebuildTargets(); updateEnabled(); });
+    updateEnabled();
+
+    /* 送るときは無効にした欄も送る (WinForms 版は無効な欄の値も読み取る) */
+    form.addEventListener('submit', function () {
+        form.querySelectorAll('input:disabled, select:disabled').forEach(function (i) { i.disabled = false; });
+    });
+
+    /* 新しい行は、直前の行の次の列位置を初期値にする (WinForms 版 AddField) */
+    body.addEventListener('row-added', function () {
+        var rows = body.querySelectorAll('tr');
+        var last = rows[rows.length - 1];
+        rebuildTargets(last);
+        var prev = rows.length >= 2 ? parseInt(rows[rows.length - 2].querySelector('.col').value, 10) : NaN;
+        last.querySelector('.col').value = isNaN(prev) ? String(rows.length) : String(prev + 1);
+    });
+
+    body.addEventListener('click', function (e) {
+        var b = e.target.closest('button[data-field]');
+        if (!b) return;
+        e.preventDefault();
+        var tr = b.closest('tr');
+        switch (b.dataset.field) {
+            case 'up': if (tr.previousElementSibling) body.insertBefore(tr, tr.previousElementSibling); break;
+            case 'down': if (tr.nextElementSibling) body.insertBefore(tr.nextElementSibling, tr); break;
+            case 'delete': tr.remove(); break;
+        }
+    });
+})();
+</script>
+}

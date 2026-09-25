@@ -1,0 +1,40 @@
+@page "/EntraLink/{handler?}"
+@model EntraLinkModel
+@{
+    ViewData["Title"] = "Entra ID の紐づけ";
+}
+<div class="login-page">
+    <div class="login-box">
+        <div class="login-brand">
+            <div class="rule"></div>
+            <h1>Microsoft アカウント<br />の紐づけ</h1>
+            <p>サインインしたアカウントに対応する利用者が見つかりません。<br />本システムのログイン ID とパスワードで本人確認すると、次回から Microsoft アカウントだけでログインできます。</p>
+        </div>
+        <div class="login-form">
+            <h2>本人確認</h2>
+            <dl class="props">
+                <dt>アカウント</dt><dd>@Model.Account?.UserPrincipalName</dd>
+                <dt>表示名</dt><dd>@Model.Account?.DisplayName</dd>
+                @if (Model.CompanyName is not null)
+                {
+                    <dt>会社</dt><dd>@Model.CompanyName</dd>
+                }
+            </dl>
+            @if (!string.IsNullOrEmpty(Model.Message))
+            {
+                <p class="hint pre">@Model.Message</p>
+            }
+            <form method="post" asp-antiforgery="true" action="/EntraLink">
+                <label for="LoginId">ログインID</label>
+                <input asp-for="LoginId" autofocus />
+                <label for="Password">パスワード</label>
+                <input asp-for="Password" type="password" />
+                <div class="login-error">@Model.Error</div>
+                <button type="submit" class="btn primary">紐づけてログイン</button>
+            </form>
+            <form method="post" asp-antiforgery="true" action="/EntraLink/Cancel">
+                <button type="submit" class="btn">キャンセル</button>
+            </form>
+        </div>
+    </div>
+</div>

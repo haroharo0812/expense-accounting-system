@@ -1,0 +1,214 @@
+@page
+@model ExpenseAccounting.Web.Pages.Manufacturing.LotEditModel
+@{
+    var l = Model.L;
+    ViewData["Title"] = Model.Id == 0 ? "製造ロットの発行" : $"製造ロット - {l?.LotNo}";
+    ViewData["Feature"] = Codes.Features.MfgLot;
+    var editable = Model.Editable;
+    var saved = Model.Id != 0;
+}
+<div class="page-header">
+    <h1>製造ロット</h1>
+    <p>材料の払出と工程の完了で原価が積み上がります。すべての工程が終わったら完成入庫を行ってください。</p>
+</div>
+
+@if (!string.IsNullOrEmpty(Model.WarnNow))
+{
+    <div class="flash warn pre" role="alert">@Model.WarnNow<button type="button" class="flash-close" aria-label="閉じる">×</button></div>
+}
+
+@if (Model.Completing is { } cp)
+{
+    /* 工程の完了 (WinForms 版 ProcessCompleteForm) */
+    var master = Model.CompletingMaster;
+    <form method="post" class="card" id="complete-form" style="border-color:var(--primary)">
+        <h2>工程の完了 - @cp.LineNo. @cp.ProcessName</h2>
+        <input type="hidden" name="lotProcessId" value="@cp.LotProcessId" />
+        <div class="form-grid">
+            <label>実績時間</label>
+            <div>
+                <input name="hours" id="cp-hours" value="@cp.PlanHours.ToString("0.##")" class="number w-s" />
+                時間&nbsp;&nbsp;(標準 @cp.PlanHours.ToString("0.##") 時間)
+            </div>
+            <label>作業者</label>
+            <select name="worker" class="w-l">
+                <option value="">(未指定)</option>
+                @foreach (var u in Model.Users)
+                {
+                    <option value="@u.UserId" selected="@(u.UserId == Model.Me.UserId)">@u.ToString()</option>
+                }
+            </select>
+            <label></label>
+            <div id="cp-info" class="text-sub"
+                 data-rate="@(master?.HourlyRate ?? 0)" data-overhead="@(master?.OverheadRate ?? 0)"
+                 data-plan="@cp.PlanHours" data-has-master="@(master is null ? "" : "1")"></div>
+            <label>備考</label>
+            <input name="processRemarks" class="w-xl" maxlength="200" />
+        </div>
+        <div class="toolbar">
+            <span class="spacer"></span>
+            <button type="submit" class="btn primary" asp-page-handler="CompleteProcess">完了</button>
+            <a class="btn" href="@Model.SelfUrl">キャンセル</a>
+        </div>
+    </form>
+}
+
+@if (Model.ShowFinish && l is not null)
+{
+    /* 完成入庫 (WinForms 版の「完成数量を入力してください」+ 確認) */
+    <form method="post" class="card" id="finish-form" style="border-color:var(--primary)"
+          data-planned="@l.PlannedQty" data-total="@l.TotalCost">
+        <h2>完成入庫</h2>
+        <div class="form-grid">
+            <label>完成数量を入力してください</label>
+            <input name="completedQty" id="finish-qty" value="@l.PlannedQty.ToString("0.##")" class="number w-s" />
+        </div>
+        <div class="toolbar">
+            <span class="spacer"></span>
+            <button type="submit" class="btn primary" asp-page-handler="CompleteLot">OK</button>
+            <a class="btn" href="@Model.SelfUrl">キャンセル</a>
+        </div>
+    </form>
+}
+
+<form method="post" id="lot-form">
+    <input type="hidden" asp-for="Id" />
+    <input type="hidden" asp-for="ReturnUrl" />
+
+    <div class="card">
+        <div class="form-grid two">
+            <label>ロット番号</label>
+            <div class="bold">@(saved ? l?.LotNo : "(保存時に採番)")</div>
+            <label>状態</label>
+            <div class="bold @Model.StatusCss">@Model.StatusText</div>
+
+            <label>製品</label>
+            <select asp-for="ProductCode" class="w-l" id="product" data-lock>
+                @foreach (var p in Model.Products)
+                {
+                    <option value="@p.ProductCode">@p.ToString()</option>
+                }
+            </select>
+            <label>製造予定日</label>
+            <input asp-for="PlanDate" type="date" class="w-m" data-lock />
+
+            <label>計画数量</label>
+            <input asp-for="Qty" class="number w-s" id="qty" data-lock />
+            <label>部門</label>
+            <select asp-for="DeptCode" class="w-m" data-lock>
+                @foreach (var d in Model.Departments)
+                {
+                    <option value="@d.DeptCode">@d.ToString()</option>
+                }
+            </select>
+
+            <label>備考</label>
+            <input asp-for="Remarks" class="w-full" style="grid-column: 2 / -1" maxlength="400" />
+        </div>
+    </div>
+
+    <div class="split" style="grid-template-columns: minmax(0, 52fr) minmax(0, 48fr)">
+        <div class="card">
+            <h2>工程</h2>
+            <partial name="_Grid" model="Model.ProcessGrid" />
+            @if (saved)
+            {
+                <p class="hint">工程をダブルクリックすると完了を入力します。</p>
+            }
+        </div>
+        <div class="card">
+            <h2>材料</h2>
+            <partial name="_Grid" model="Model.MaterialGrid" />
+        </div>
+    </div>
+
+    <div class="toolbar">
+        <button type="submit" class="btn primary" asp-page-handler="Save">保存</button>
+        @if (!saved)
+        {
+            <button type="submit" class="btn" asp-page-handler="NotSaved">製造指示</button>
+            <button type="submit" class="btn" asp-page-handler="NotSaved">材料を払い出す</button>
+            <button type="submit" class="btn" asp-page-handler="NotSaved">工程を完了</button>
+            <button type="submit" class="btn" asp-page-handler="NotSaved">完成入庫</button>
+        }
+        else
+        {
+            <button type="submit" class="btn" asp-page-handler="Release" data-confirm="製造指示を出します。よろしいですか?">製造指示</button>
+            @if (Model.HasPendingMaterials)
+            {
+                <button type="submit" class="btn" asp-page-handler="Issue" data-confirm="@Model.IssueConfirm">材料を払い出す</button>
+            }
+            else
+            {
+                <button type="submit" class="btn" asp-page-handler="Issue">材料を払い出す</button>
+            }
+            <a class="btn" data-grid="processes" data-need-select="完了する工程を選択してください。"
+               data-nav="/Manufacturing/LotEdit?id=@Model.Id&complete={id}&returnUrl=@Uri.EscapeDataString(Model.Back)">工程を完了</a>
+            <a class="btn" href="@Model.SelfUrl&finish=true">完成入庫</a>
+        }
+        <a class="btn" href="@Model.Back">閉じる</a>
+        <span class="spacer"></span>
+        <span class="bold text-primary">@Model.CostText</span>
+    </div>
+</form>
+
+@section Scripts {
+<script>
+(function () {
+    /* 新規のとき、製品・数量を変えたら標準工順と構成品を組み直す */
+    var saved = @(saved ? "true" : "false");
+
+    /* 編集できない状態のロットは、製品・数量・部門・予定日を変えられない */
+    if (!@(editable ? "true" : "false")) {
+        document.querySelectorAll('#lot-form [data-lock]').forEach(function (el) {
+            if (el.tagName === 'INPUT' && el.type !== 'date') el.readOnly = true; else el.disabled = true;
+        });
+    }
+    var form = document.getElementById('lot-form');
+    function rebuild() {
+        if (saved) return;
+        var b = document.createElement('button');
+        b.type = 'submit';
+        b.formAction = '?handler=Rebuild';
+        b.hidden = true;
+        form.appendChild(b);
+        form.requestSubmit ? form.requestSubmit(b) : b.click();
+    }
+    var product = document.getElementById('product');
+    var qty = document.getElementById('qty');
+    if (product) product.addEventListener('change', rebuild);
+    if (qty) qty.addEventListener('change', rebuild);
+
+    /* 工程の完了 : 実績時間から労務費・製造経費を出す (WinForms 版 ProcessCompleteForm.UpdateInfo) */
+    var info = document.getElementById('cp-info');
+    var hours = document.getElementById('cp-hours');
+    function round0(v) { return Math.sign(v) * Math.round(Math.abs(v)); }
+    function updateInfo() {
+        if (!info || !info.dataset.hasMaster) { if (info) info.textContent = ''; return; }
+        var h = kikan.num(hours.value);
+        var rate = Number(info.dataset.rate), over = Number(info.dataset.overhead);
+        var labor = round0(h * rate), overhead = round0(h * over);
+        info.textContent = '労務費 ' + labor.toLocaleString('ja-JP') + ' 円 (賃率 ' + Math.round(rate).toLocaleString('ja-JP') + '/時) + '
+            + '製造経費 ' + overhead.toLocaleString('ja-JP') + ' 円 = ' + (labor + overhead).toLocaleString('ja-JP') + ' 円';
+        info.className = h > Number(info.dataset.plan) ? 'text-warning' : 'text-sub';
+    }
+    if (hours) { hours.addEventListener('input', updateInfo); updateInfo(); }
+
+    /* 完成入庫 : 数量から不良数と完成単価を出して確認する */
+    var finish = document.getElementById('finish-form');
+    if (finish) {
+        finish.addEventListener('submit', function (e) {
+            var completed = kikan.num(document.getElementById('finish-qty').value);
+            if (completed <= 0) { e.preventDefault(); alert('完成数量は 0 より大きい値にしてください。'); return; }
+            var planned = Number(finish.dataset.planned), total = Number(finish.dataset.total);
+            var defect = Math.max(planned - completed, 0);
+            var f2 = function (v) { return v.toLocaleString('ja-JP', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
+            var msg = '完成数量 ' + f2(completed) + ' / 不良 ' + f2(defect) + '\n'
+                + '原価 ' + Math.round(total).toLocaleString('ja-JP') + ' 円 → 完成単価 ' + f2(completed > 0 ? total / completed : 0) + ' 円'
+                + '\n\n製品在庫へ受け入れ、仕掛品から製品への振替仕訳を起票します。よろしいですか?';
+            if (!confirm(msg)) e.preventDefault();
+        });
+    }
+})();
+</script>
+}

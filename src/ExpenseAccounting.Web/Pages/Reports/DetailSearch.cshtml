@@ -1,0 +1,138 @@
+@page
+@model ExpenseAccounting.Web.Pages.Reports.DetailSearchModel
+@{
+    ViewData["Title"] = "明細検索";
+}
+@section Head {
+<style>
+    .detail-filter { display: grid; grid-template-columns: minmax(0, 1fr) 190px; gap: 12px; align-items: start; }
+    .detail-filter .rows { display: flex; flex-direction: column; gap: 8px; }
+    .detail-filter .rows > div { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; }
+    .detail-filter .sources { border: 1px solid var(--border); padding: 6px 10px; background: #fff; }
+    .detail-filter .sources label { display: block; color: var(--text-main, inherit); margin: 2px 0; }
+</style>
+}
+<div class="page-header">
+    <h1>明細検索</h1>
+    <p>仕訳・経費・請求・発注・入金・支払の明細を、種類をまたいで探します。</p>
+</div>
+
+<form method="get" class="filter detail-filter" id="search">
+    <div class="rows">
+        <div>
+            <label>日付 <input asp-for="From" type="date" /> 〜 <input asp-for="To" type="date" /></label>
+            <label>勘定科目
+                <select name="Account" class="w-l">
+                    <option value="">すべて</option>
+                    @foreach (var a in Model.Accounts)
+                    {
+                        <option value="@a.AccountCode" selected="@(a.AccountCode == Model.Account)">@a.AccountCode @a.AccountName</option>
+                    }
+                </select>
+            </label>
+            <label>部門
+                <select name="Dept" class="w-m">
+                    <option value="">すべて</option>
+                    @foreach (var d in Model.Departments)
+                    {
+                        <option value="@d.DeptCode" selected="@(d.DeptCode == Model.Dept)">@d.DeptCode @d.DeptName</option>
+                    }
+                </select>
+            </label>
+        </div>
+        <div>
+            <label>取引先
+                <select name="Partner" class="w-l">
+                    <option value="">すべて</option>
+                    @foreach (var p in Model.Partners)
+                    {
+                        <option value="@p.PartnerCode" selected="@(p.PartnerCode == Model.Partner)">@p.PartnerCode @p.PartnerName</option>
+                    }
+                </select>
+            </label>
+            <label>金額
+                <input name="MinAmount" class="money w-s" type="text" value="@(Model.MinAmount > 0 ? Model.MinAmount.Value.ToString("0") : "0")" />
+                〜
+                <input name="MaxAmount" class="money w-s" type="text" value="@(Model.MaxAmount > 0 ? Model.MaxAmount.Value.ToString("0") : "0")" />
+            </label>
+            <label>最大件数
+                <select name="Limit" class="w-xs">
+                    @foreach (var n in ExpenseAccounting.Web.Pages.Reports.DetailSearchModel.Limits)
+                    {
+                        <option value="@n" selected="@(n == Model.Limit)">@n</option>
+                    }
+                </select>
+            </label>
+        </div>
+        <div>
+            <label>摘要・伝票番号 <input name="Keyword" value="@Model.Keyword" placeholder="含まれる文字" class="w-l" /></label>
+            <button type="submit" class="btn primary">検索</button>
+            <button type="button" class="btn" id="clear-filter">条件をクリア</button>
+        </div>
+    </div>
+    <div>
+        <label>探す明細</label>
+        <div class="sources">
+            @foreach (var (value, label) in Codes.DetailSources)
+            {
+                <label><input type="checkbox" name="Src" value="@value" checked="@Model.IsChecked(value)" /> @label</label>
+            }
+        </div>
+    </div>
+</form>
+
+<div class="toolbar" style="margin-top:0">
+    <span class="bold" style="color:var(--primary-dark)">@Model.Counts</span>
+</div>
+
+@if (Model.AskMessage is { } ask)
+{
+    <div class="flash warn pre"><b>件数が多すぎます</b>
+@ask
+        <div class="toolbar" style="margin:8px 0 0">
+            <a class="btn primary" href="@Model.UrlWith("Go", "1")">続ける</a>
+            <a class="btn" href="@Model.UrlWith("Go", "0")">やめる</a>
+        </div>
+    </div>
+}
+
+<div class="split" style="grid-template-columns: minmax(0, 1fr) 420px">
+    <div class="card">
+        <partial name="_Grid" model="Model.Grid" />
+    </div>
+    <div class="card">
+        <h2>種類ごとの内訳</h2>
+        <partial name="_Grid" model="Model.Breakdown" />
+        <p class="hint">行を選ぶと、その種類だけに絞り込みます。</p>
+    </div>
+</div>
+
+<div class="toolbar">
+    <partial name="_ReportButtons" model='new ReportButtons(ReportCatalog.DetailSearch)' />
+</div>
+<p class="hint">明細の行をダブルクリックすると、元の伝票を開きます。</p>
+
+@section Scripts {
+<script>
+(function () {
+    /* 内訳の行を選ぶと、その種類だけに絞り込む (WinForms 版の NarrowBySource) */
+    var url = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.UrlWith("Narrow", "__T__", "Go")));
+    var t = document.getElementById('breakdown');
+    if (t) t.addEventListener('grid-select', function (e) {
+        location.href = url.replace('__T__', encodeURIComponent(e.detail.key));
+    });
+
+    /* 条件をクリア : 入力欄を最初の状態に戻す (検索はしない。WinForms 版と同じ) */
+    document.getElementById('clear-filter').addEventListener('click', function () {
+        var f = document.getElementById('search');
+        f.elements['From'].value = '@DateTime.Today.AddMonths(-3).ToString("yyyy-MM-dd")';
+        f.elements['To'].value = '@DateTime.Today.ToString("yyyy-MM-dd")';
+        ['Account', 'Dept', 'Partner'].forEach(function (n) { f.elements[n].value = ''; });
+        f.elements['MinAmount'].value = '0';
+        f.elements['MaxAmount'].value = '0';
+        f.elements['Keyword'].value = '';
+        f.querySelectorAll('input[name=Src]').forEach(function (c) { c.checked = true; });
+    });
+})();
+</script>
+}

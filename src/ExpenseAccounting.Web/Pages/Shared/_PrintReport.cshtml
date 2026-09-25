@@ -1,0 +1,121 @@
+@model PrintModel
+@*
+    印刷用の文書。画面をそのまま刷るとメニューまで出るため、帳票だけを組み直す。
+    用紙・余白・列の幅・文字の大きさは m_report_layout の設定をそのまま使う
+    (WinForms 版の ReportPrinter と同じ規則)。
+    列の幅が用紙に収まらないときは、全体を同じ割合で縮めて脚注で断る。
+*@
+@{
+    Layout = null;
+    var t = Model.Table;
+    var l = Model.Layout;
+    var paper = ExpenseAccounting.Core.Models.PaperSize.Find(l.PaperSize);
+    var scale = Model.Scale;
+    var total = l.ShowTotalRow ? t.BuildTotalRow() : null;
+    var font = (double)l.FontSize;
+    string Mm(double v) => v.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture) + "mm";
+    string Align(string a) => a switch { ColumnAligns.Right => "right", ColumnAligns.Center => "center", _ => "left" };
+
+    var notes = new List<string>();
+    if (!string.IsNullOrWhiteSpace(t.Subtitle)) notes.Add(t.Subtitle!);
+    if (!string.IsNullOrWhiteSpace(l.HeaderText)) notes.Add(l.HeaderText!);
+    if (l.ShowPrintedAt) notes.Add($"出力 {DateTime.Now:yyyy/MM/dd HH:mm}");
+}
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="utf-8" />
+    <title>@t.Title</title>
+    <style>
+        @@page {
+            size: @Mm(paper.WidthMm) @Mm(paper.HeightMm) @(l.IsLandscape ? "landscape" : "portrait");
+            margin: @(l.MarginTopMm)mm @(l.MarginRightMm)mm @(l.MarginBottomMm)mm @(l.MarginLeftMm)mm;
+        }
+        body { font-family: "Meiryo UI", "Yu Gothic UI", sans-serif; font-size: @(font.ToString(System.Globalization.CultureInfo.InvariantCulture))pt; color: #000; margin: 0; }
+        .head { display: flex; justify-content: space-between; align-items: baseline; }
+        h1 { font-size: @((font + 5).ToString(System.Globalization.CultureInfo.InvariantCulture))pt; margin: 0 0 4px; }
+        .company { color: #5a5a5a; }
+        .notes { color: #5a5a5a; font-size: 0.85em; margin-bottom: 8px; }
+        table { border-collapse: collapse; table-layout: fixed; }
+        th, td { padding: 2px 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        th { background: #e8eef5; text-align: center; }
+        @if (l.GridLines)
+        {
+            <text>th, td { border: 0.6pt solid #969696; }</text>
+        }
+        @if (l.ZebraStripe)
+        {
+            <text>tbody tr:nth-child(even) td { background: #f4f7fa; }</text>
+        }
+        thead { display: @(l.RepeatHeader ? "table-header-group" : "table-row-group"); }
+        tfoot td { background: #e8eef5; font-weight: bold; }
+        .foot { display: flex; justify-content: space-between; color: #5a5a5a; font-size: 0.85em; margin-top: 6px; }
+        .screen-only { margin: 8px 0; font-family: "Yu Gothic UI", sans-serif; font-size: 10pt; }
+        @@media print { .screen-only { display: none; } }
+    </style>
+</head>
+<body>
+    <div class="screen-only">
+        <button onclick="window.print()">印刷する</button>
+        <button onclick="window.close()">閉じる</button>
+        <span>用紙 @paper.Name @(l.IsLandscape ? "横" : "縦") / ページ番号はブラウザの印刷設定の「ヘッダーとフッター」で付けてください。</span>
+    </div>
+    <div class="head">
+        <h1>@t.Title</h1>
+        @if (l.ShowCompanyName && !string.IsNullOrWhiteSpace(Model.CompanyName))
+        {
+            <span class="company">@Model.CompanyName</span>
+        }
+    </div>
+    @if (notes.Count > 0)
+    {
+        <div class="notes">@string.Join("　", notes)</div>
+    }
+    <table>
+        <colgroup>
+            @foreach (var c in t.Columns)
+            {
+                <col style="width:@Mm((double)c.WidthMm * scale)" />
+            }
+        </colgroup>
+        <thead>
+            <tr>
+                @foreach (var c in t.Columns)
+                {
+                    <th>@c.EffectiveCaption</th>
+                }
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var row in t.Rows)
+            {
+                <tr>
+                    @for (var i = 0; i < t.Columns.Count; i++)
+                    {
+                        var c = t.Columns[i];
+                        <td style="text-align:@Align(c.Align)">@ReportFormatter.Text(i < row.Length ? row[i] : null, c.ValueFormat)</td>
+                    }
+                </tr>
+            }
+        </tbody>
+        @if (total is not null)
+        {
+            <tfoot>
+                <tr>
+                    @for (var i = 0; i < t.Columns.Count; i++)
+                    {
+                        var c = t.Columns[i];
+                        var label = i == 0 && total[i] is null;
+                        <td style="text-align:@(label ? "left" : Align(c.Align))">@(label ? "合計" : ReportFormatter.Text(total[i], c.ValueFormat))</td>
+                    }
+                </tr>
+            </tfoot>
+        }
+    </table>
+    <div class="foot">
+        <span>@l.FooterText</span>
+        <span>@(Model.Shrunk ? "列の幅を縮めて収めています" : "")</span>
+    </div>
+    <script>window.addEventListener('load', function () { setTimeout(function () { window.print(); }, 300); });</script>
+</body>
+</html>

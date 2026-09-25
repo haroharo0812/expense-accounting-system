@@ -1,0 +1,84 @@
+@page
+@model LoginModel
+@{
+    ViewData["Title"] = "ログイン";
+}
+<div class="login-page">
+    <div class="login-box">
+        <div class="login-brand">
+            <div class="rule"></div>
+            <h1>ワークフロー型<br />基幹システム</h1>
+            <p>Workflow-driven Core Business System<br />申請 → 承認 → 購買・販売 → 会計</p>
+        </div>
+        <div class="login-form">
+            <h2>ログイン</h2>
+            <form method="post">
+                <label for="Company">会社</label>
+                @if (Model.Companies.Count == 0)
+                {
+                    <select id="Company" disabled><option>(既定のデータベース)</option></select>
+                }
+                else
+                {
+                    <select asp-for="Company" disabled="@(Model.Companies.Count <= 1 ? "disabled" : null)">
+                        @foreach (var c in Model.Companies)
+                        {
+                            <option value="@c.CompanyCode">@c.CompanyName@(c.IsParent ? "  (親会社)" : "")</option>
+                        }
+                    </select>
+                    @if (Model.Companies.Count <= 1)
+                    {
+                        <input type="hidden" name="Company" value="@Model.Company" />
+                    }
+                }
+
+                <label for="LoginId">ログインID</label>
+                <input asp-for="LoginId" autocomplete="username" autofocus disabled="@(Model.AllowPassword ? null : "disabled")" />
+
+                <label for="Password">パスワード</label>
+                <input asp-for="Password" type="password" autocomplete="current-password" disabled="@(Model.AllowPassword ? null : "disabled")" />
+                <input type="hidden" asp-for="ReturnUrl" />
+
+                <div class="login-error">@Model.Error</div>
+                @if (!string.IsNullOrEmpty(Model.Warning))
+                {
+                    <div class="login-error text-warning">@Model.Warning</div>
+                }
+
+                <button type="submit" class="btn primary" disabled="@(Model.AllowPassword ? null : "disabled")">ログイン</button>
+
+                @if (Model.EntraAvailable)
+                {
+                    <button type="button" class="btn" id="entra-btn">Microsoft アカウントでサインイン</button>
+                    @if (!Model.AllowPassword)
+                    {
+                        <div class="hint">このシステムは Microsoft アカウントでのサインインのみ有効です。</div>
+                    }
+                }
+                else if (Model.EntraProblem is not null)
+                {
+                    <div class="hint text-warning pre">Entra ID サインインは設定が未完了です。
+@Model.EntraProblem</div>
+                }
+            </form>
+            <div class="login-links">
+                ブラウザを閉じると終了します。接続先は appsettings.json の kikan セクションで設定します。
+            </div>
+        </div>
+    </div>
+</div>
+@section Scripts {
+    <script>
+        (function () {
+            var b = document.getElementById('entra-btn');
+            if (!b) return;
+            b.addEventListener('click', function () {
+                var sel = document.getElementById('Company');
+                var code = sel && sel.value ? sel.value : '';
+                b.disabled = true;
+                b.textContent = 'サインインしています...';
+                location.href = '/Login/Entra?company=' + encodeURIComponent(code);
+            });
+        })();
+    </script>
+}

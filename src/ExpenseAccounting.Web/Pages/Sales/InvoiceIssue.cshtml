@@ -1,0 +1,38 @@
+@page
+@model ExpenseAccounting.Web.Pages.Sales.InvoiceIssueModel
+@{
+    var inv = Model.Invoice;
+    ViewData["Title"] = $"請求書の発行 - {inv.InvoiceNo}";
+    ViewData["Feature"] = Codes.Features.ArInvoice;
+}
+<div class="page-header">
+    <h1>請求書の発行 - @inv.InvoiceNo</h1>
+    <p>起票される売上・売掛金の仕訳を確認してから発行します。</p>
+</div>
+
+<form method="post">
+    <input type="hidden" asp-for="Id" />
+    <input type="hidden" asp-for="ReturnUrl" />
+
+    <div class="card">
+        <h2>発行する請求書</h2>
+        <div class="bold">@inv.InvoiceNo   @inv.Title</div>
+        <div class="text-sub">得意先 @inv.PartnerName   請求日 @inv.InvoiceDate.ToString("yyyy/MM/dd")   入金期日 @inv.DueDate.ToString("yyyy/MM/dd")</div>
+        <div class="text-sub">請求金額 (税込) @inv.Amount.ToString("N0") 円   税抜 @inv.NetAmount.ToString("N0") 円   消費税 @inv.TaxAmount.ToString("N0") 円</div>
+        <p class="hint">発行すると売上と売掛金が計上され、入金業務の消込対象になります。</p>
+    </div>
+
+    <div class="card">
+        <h2>起票される仕訳</h2>
+        <partial name="_Grid" model="Model.Preview" />
+        <div class="bold @(Model.Balanced ? "text-primary" : "text-danger")" style="margin-top:8px">@Model.Balance</div>
+    </div>
+
+    <div class="toolbar">
+        <label class="field-inline"><input asp-for="PostJournal" type="checkbox" /> 発行と同時に仕訳を転記する</label>
+        <span class="spacer"></span>
+        <button type="submit" class="btn primary"
+                data-confirm="@inv.InvoiceNo を発行します。&#10;&#10;売上と売掛金が計上されます。よろしいですか?">発行する</button>
+        <a class="btn" href="@Model.Back">キャンセル</a>
+    </div>
+</form>

@@ -1,0 +1,133 @@
+@page
+@model ExpenseAccounting.Web.Pages.Hr.PayrollModel
+@{
+    ViewData["Title"] = "給与計算";
+    var cur = Model.Current;
+    var self = Uri.EscapeDataString(Model.SelfUrl(cur?.PayrollId));
+}
+<div class="page-header">
+    <h1>給与計算</h1>
+    <p>月ごとに給与を計算します。勤務日数と時間外時間を入れて再計算し、確定すると給与仕訳が起票されます。</p>
+</div>
+
+@if (Model.Create)
+{
+    <div class="card">
+        <h2>対象年月の作成</h2>
+        <p class="hint">対象年月ごとに 1 件だけ作れます。</p>
+        <form method="post" asp-page-handler="Create">
+            <div class="form-grid">
+                <label>対象年月</label>
+                <div>
+                    <select asp-for="NewYear" id="new-year" class="w-s">
+                        @for (var y = DateTime.Today.Year - 2; y <= DateTime.Today.Year + 1; y++) { <option value="@y">@y</option> }
+                    </select> 年
+                    <select asp-for="NewMonth" id="new-month" class="w-xs">
+                        @for (var m = 1; m <= 12; m++) { <option value="@m">@m</option> }
+                    </select> 月
+                </div>
+                <label asp-for="NewPayDate">支給日</label>
+                <input asp-for="NewPayDate" type="date" id="new-paydate" class="w-m" />
+                <label asp-for="NewTitle">名称</label>
+                <input asp-for="NewTitle" class="w-l" />
+            </div>
+            <div class="toolbar">
+                <span class="spacer"></span>
+                <button type="submit" class="btn primary">作成</button>
+                <a class="btn" href="@Model.SelfUrl(cur?.PayrollId)">閉じる</a>
+            </div>
+        </form>
+    </div>
+}
+
+<div class="split" style="grid-template-columns: 420px minmax(0, 1fr)">
+    <div class="card">
+        <h2>対象年月</h2>
+        <partial name="_Grid" model="Model.PayrollGrid" />
+    </div>
+    <div class="card">
+        <h2>社員ごとの計算結果</h2>
+        <form method="post" id="detail-form">
+            <partial name="_Grid" model="Model.DetailGrid" />
+        </form>
+    </div>
+</div>
+
+<form method="post" id="actions">
+    <input type="hidden" name="payrollId" value="@(cur?.PayrollId ?? 0)" />
+    <div class="toolbar">
+        <a class="btn primary" href="/Hr/Payroll?create=true@(cur is null ? "" : $"&sel={cur.PayrollId}")">対象年月を作成</a>
+        <button type="submit" class="btn" asp-page-handler="Calculate" id="btn-calc">計算</button>
+        <a class="btn" id="btn-input" data-grid="details" data-need-select="勤怠を入力する社員を選んでください。"
+           data-nav="/Hr/PayrollInput?payrollId=@(cur?.PayrollId)&detailId={id}&returnUrl=@self">勤怠を入力</a>
+        <a class="btn" data-grid="details" data-need-select="給与明細を見る社員を選んでください。"
+           data-nav="/Hr/PaySlip?payrollId=@(cur?.PayrollId)&detailId={id}&returnUrl=@self">給与明細</a>
+        @if (cur is not null && !cur.IsFixed && cur.Details.Count > 0)
+        {
+            <button type="submit" class="btn" asp-page-handler="Fix"
+                    data-confirm="@cur.PeriodText を確定します。&#10;&#10;支給計 @cur.TotalEarning.ToString("N0") 円 / 控除計 @cur.TotalDeduction.ToString("N0") 円 / 差引支給額 @cur.TotalNet.ToString("N0") 円&#10;&#10;確定すると金額は変更できなくなり、給与仕訳が起票されます。よろしいですか?">確定して仕訳</button>
+        }
+        else
+        {
+            <button type="button" class="btn" onclick="alert('@(cur is null ? "対象年月を選んでください。" : cur.IsFixed ? "この給与は既に確定しています。" : "先に計算を実行してください。")')">確定して仕訳</button>
+        }
+        @if (cur is not null)
+        {
+            <button type="submit" class="btn" asp-page-handler="Delete" data-confirm="@cur.PeriodText を削除します。よろしいですか?">削除</button>
+        }
+        else
+        {
+            <button type="button" class="btn" onclick="alert('削除する対象年月を選んでください。')">削除</button>
+        }
+        <a class="btn" href="@Model.HandlerUrl("Csv")">CSV出力</a>
+        <span class="spacer"></span>
+        <div style="text-align:right">
+            <div class="bold @(cur?.IsFixed == true ? "text-accent" : "")">@Model.StatusText</div>
+            <div class="summary">@Model.Summary</div>
+        </div>
+    </div>
+</form>
+<p class="hint">社員の行をダブルクリックすると給与明細を開きます。</p>
+
+@section Scripts {
+<script>
+(function () {
+    var fixedPayroll = @(cur?.IsFixed == true ? "true" : "false");
+    var hasCurrent = @(cur is null ? "false" : "true");
+
+    /* 対象年月を選ぶと、その計算結果を出す */
+    var payrolls = document.getElementById('payrolls');
+    payrolls.addEventListener('grid-select', function (e) {
+        if (e.detail.key && e.detail.key !== '@(cur?.PayrollId)') location.href = '/Hr/Payroll?sel=' + encodeURIComponent(e.detail.key);
+    });
+
+    /* 計算 : 対象年月が無い・確定済みなら止める */
+    document.getElementById('btn-calc').addEventListener('click', function (e) {
+        if (!hasCurrent) { e.preventDefault(); alert('対象年月を選んでください。'); return; }
+        if (fixedPayroll) { e.preventDefault(); alert('確定済みの給与は再計算できません。'); }
+    });
+
+    /* 勤怠を入力 : 確定済みなら止める (社員を選んでいるかの確認より先に) */
+    window.addEventListener('click', function (e) {
+        if (!e.target.closest || !e.target.closest('#btn-input')) return;
+        if (!hasCurrent || !window.kikan.selectedRow('details')) return;
+        if (fixedPayroll) {
+            e.preventDefault();
+            e.stopPropagation();
+            alert('確定済みの給与は変更できません。');
+        }
+    }, true);
+
+    /* 対象年月の作成 : 年月を変えたら支給日 (翌月 25 日) を出し直す */
+    var y = document.getElementById('new-year'), m = document.getElementById('new-month'), d = document.getElementById('new-paydate');
+    if (y && m && d) {
+        var upd = function () {
+            var dt = new Date(parseInt(y.value, 10), parseInt(m.value, 10), 25);
+            d.value = dt.getFullYear() + '-' + String(dt.getMonth() + 1).padStart(2, '0') + '-25';
+        };
+        y.addEventListener('change', upd);
+        m.addEventListener('change', upd);
+    }
+})();
+</script>
+}

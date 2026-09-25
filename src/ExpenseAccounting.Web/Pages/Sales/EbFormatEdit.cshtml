@@ -1,0 +1,242 @@
+@page
+@model ExpenseAccounting.Web.Pages.Sales.EbFormatEditModel
+@{
+    ViewData["Title"] = Model.PageTitle;
+    ViewData["Feature"] = Codes.Features.ArEbFormat;
+}
+@section Head {
+<style>
+    #fields.fixed .col-csv, #fields.csv .col-fixed { display: none; }
+    .set-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, auto)); gap: 8px 18px; align-items: center; }
+    .set-grid label { display: inline-flex; align-items: center; gap: 6px; color: var(--text-sub); }
+    .set-row { display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center; margin-bottom: 8px; }
+    .set-row label { display: inline-flex; align-items: center; gap: 6px; color: var(--text-sub); }
+</style>
+}
+<div class="page-header">
+    <h1>@Model.PageTitle</h1>
+    <p>上にファイルの読み方、下に項目の一覧を置きます。固定長なら「開始位置 + 長さ」、CSV なら「列の位置」を入れます。</p>
+</div>
+
+<form method="post" id="format-form">
+    <div class="card">
+        <div class="set-row">
+            <label>形式コード
+                @if (Model.IsNew)
+                {
+                    <input name="FormatCode" value="@Model.FormatCode" class="w-m" />
+                }
+                else
+                {
+                    <input value="@Model.Code" class="w-m" disabled />
+                }
+            </label>
+            <label>形式名 <input name="FormatName" value="@Model.FormatName" class="w-l" /></label>
+            <label>説明 <input name="Description" value="@Model.Description" class="w-xl" /></label>
+        </div>
+        <div class="set-row">
+            <label>ファイルの形
+                <select name="FileFormat" id="file-format">
+                    @foreach (var f in EbCodes.FileFormats)
+                    {
+                        <option value="@f" selected="@(f == Model.FileFormat)">@EbCodes.FileFormatName(f)</option>
+                    }
+                </select>
+            </label>
+            <label>文字コード
+                <select name="FileEncoding">
+                    @foreach (var e in new[] { "SHIFT_JIS", "UTF-8" })
+                    {
+                        <option value="@e" selected="@(e == Model.FileEncoding)">@e</option>
+                    }
+                </select>
+            </label>
+            <label>桁の数え方
+                <select name="LengthUnit" class="fixed-only">
+                    @foreach (var u in EbCodes.LengthUnits)
+                    {
+                        <option value="@u" selected="@(u == Model.LengthUnit)">@EbCodes.LengthUnitName(u)</option>
+                    }
+                </select>
+            </label>
+            <label>区切り文字 <input name="Delimiter" value="@Model.Delimiter" class="w-xs csv-only" /></label>
+            <label><input type="checkbox" name="HasHeaderLine" value="true" checked="@Model.HasHeaderLine" class="csv-only" /> 見出し行がある</label>
+            <label>読み飛ばし 先頭 <input type="number" name="SkipLines" value="@Model.SkipLines" min="0" max="20" class="number w-xs" /></label>
+            <label>末尾 <input type="number" name="SkipFooterLines" value="@Model.SkipFooterLines" min="0" max="20" class="number w-xs" /></label>
+        </div>
+        <div class="set-row">
+            <label>レコード区分 位置 <input type="number" name="RecordTypePos" value="@Model.RecordTypePos" min="0" max="500" class="number w-xs fixed-only" /></label>
+            <label>長さ <input type="number" name="RecordTypeLen" value="@Model.RecordTypeLen" min="0" max="10" class="number w-xs fixed-only" /></label>
+            <label>明細の値 <input name="DataRecordValue" value="@Model.DataRecordValue" class="w-xs fixed-only" /></label>
+            <label>ヘッダーの値 <input name="HeaderRecordValue" value="@Model.HeaderRecordValue" class="w-xs fixed-only" /></label>
+            <span class="hint">位置を 0 にすると、すべての行を明細として読みます。</span>
+        </div>
+        <div class="set-row">
+            <label>日付の書式 <input name="DateFormat" value="@Model.DateFormat" class="w-s" /></label>
+            <label>年2桁の基準 <input type="number" name="CenturyPivot" value="@Model.CenturyPivot" min="0" max="99" class="number w-xs" /></label>
+            <label>入金の値 <input name="DepositValue" value="@Model.DepositValue" class="w-xs" /></label>
+            <label>出金の値 <input name="WithdrawValue" value="@Model.WithdrawValue" class="w-xs" /></label>
+            <label>入金先の科目
+                <select name="DepositAccountCode" class="w-l">
+                    <option value="">(設定の普通預金を使う)</option>
+                    @foreach (var a in Model.Accounts)
+                    {
+                        <option value="@a.AccountCode" selected="@(a.AccountCode == Model.DepositAccountCode)">@a.AccountCode @a.AccountName</option>
+                    }
+                </select>
+            </label>
+        </div>
+        <div class="set-row" style="margin-bottom:0">
+            <label><input type="checkbox" name="IsDefault" value="true" checked="@Model.IsDefault" /> 既定にする</label>
+            <label><input type="checkbox" name="IsActive" value="true" checked="@Model.IsActive" /> 使用する</label>
+            @if (Model.CheckResult is { } cr)
+            {
+                if (cr.Count == 0)
+                {
+                    <span class="text-accent">問題は見つかりませんでした。</span>
+                }
+                else
+                {
+                    <span class="@(cr.Any(i => i.IsError) ? "text-danger" : "text-sub")">エラー @cr.Count(i => i.IsError) / 注意 @cr.Count(i => !i.IsError)</span>
+                }
+            }
+            else
+            {
+                <span class="text-sub" id="field-count">項目 @Model.Fields.Count 件</span>
+            }
+        </div>
+    </div>
+
+    @if (Model.CheckResult is { Count: > 0 } issues)
+    {
+        <div class="flash @(issues.Any(i => i.IsError) ? "error" : "info") pre">@string.Join("\n", issues.Select(i => $"[{i.Level}] {i.Target} : {i.Message}"))</div>
+    }
+    else if (Model.CheckResult is { Count: 0 })
+    {
+        <div class="flash info">問題は見つかりませんでした。</div>
+    }
+
+    <div class="card">
+        <h2>項目の割り付け</h2>
+        <div class="grid-wrap">
+            <table class="edit @(Model.FileFormat == EbCodes.FormatFixed ? "fixed" : "csv")" id="fields">
+                <thead>
+                    <tr>
+                        <th style="width:90px">行</th>
+                        <th style="width:170px">項目名</th>
+                        <th style="width:170px">取り込み先</th>
+                        <th style="width:90px" class="col-csv">列 (0起点)</th>
+                        <th style="width:80px" class="col-fixed">開始位置</th>
+                        <th style="width:70px" class="col-fixed">長さ</th>
+                        <th style="width:90px">型</th>
+                        <th style="width:110px">書式</th>
+                        <th style="width:50px">必須</th>
+                        <th style="width:220px"></th>
+                    </tr>
+                </thead>
+                <tbody id="field-body">
+                    @for (var i = 0; i < Model.Fields.Count; i++)
+                    {
+                        @await Html.PartialAsync("_EbField", new ExpenseAccounting.Web.Pages.Sales.EbFieldRow("k" + i, Model.Fields[i]))
+                    }
+                </tbody>
+            </table>
+        </div>
+        <template id="field-template">
+            @await Html.PartialAsync("_EbField", new ExpenseAccounting.Web.Pages.Sales.EbFieldRow("__i__", new ExpenseAccounting.Web.Pages.Sales.EbFormatEditModel.FieldInput
+            {
+                Record = EbCodes.RecordData, Name = "新しい項目", Target = EbCodes.Remarks,
+                Column = "0", Start = "1", Length = "10", Type = EbCodes.TypeString, Format = "", Required = false,
+            }))
+        </template>
+        <div class="toolbar">
+            <button type="button" class="btn" data-add-row="field-template" data-target="field-body">行を足す</button>
+            <button type="submit" class="btn" asp-page-handler="Check">確かめる</button>
+        </div>
+    </div>
+
+    @if (Model.PendingWarnings is { Count: > 0 } warns)
+    {
+        <div class="flash warn pre">次の点が気になります。このまま保存しますか?
+
+@string.Join("\n", warns.Select(w => $"・{w.Target} : {w.Message}"))</div>
+    }
+
+    <div class="toolbar">
+        @if (Model.PendingWarnings is { Count: > 0 })
+        {
+            <input type="hidden" name="WarningsConfirmed" value="true" />
+            <button type="submit" class="btn primary" asp-page-handler="Save">警告を確認して保存する</button>
+        }
+        else
+        {
+            <button type="submit" class="btn primary" asp-page-handler="Save">保存</button>
+        }
+        <a class="btn" href="@Model.Back">閉じる</a>
+    </div>
+</form>
+
+@section Scripts {
+<script>
+(function () {
+    var form = document.getElementById('format-form');
+    var fileFormat = document.getElementById('file-format');
+    var table = document.getElementById('fields');
+    var body = document.getElementById('field-body');
+
+    /* ファイルの形に合わせて、関係のない欄を触れないようにする (WinForms 版 UpdateEnabled) */
+    function updateEnabled() {
+        var isFixed = fileFormat.value === '@EbCodes.FormatFixed';
+        form.querySelectorAll('.fixed-only').forEach(function (el) { el.disabled = !isFixed; });
+        form.querySelectorAll('.csv-only').forEach(function (el) { el.disabled = isFixed; });
+        table.classList.toggle('fixed', isFixed);
+        table.classList.toggle('csv', !isFixed);
+    }
+
+    /* 行の種類に合わせて、取り込み先の候補を入れ替える */
+    function updateTargets(tr) {
+        var rec = tr.querySelector('select.record').value;
+        var target = tr.querySelector('select.target');
+        var ok = false;
+        Array.prototype.forEach.call(target.options, function (o) {
+            var match = o.dataset.rec === rec;
+            o.hidden = !match;
+            o.disabled = !match;
+            if (match && o.selected) ok = true;
+        });
+        if (!ok) {
+            var first = Array.prototype.find.call(target.options, function (o) { return o.dataset.rec === rec; });
+            if (first) first.selected = true;
+        }
+    }
+
+    function count() {
+        var el = document.getElementById('field-count');
+        if (el) el.textContent = '項目 ' + body.querySelectorAll('tr').length + ' 件';
+    }
+
+    fileFormat.addEventListener('change', updateEnabled);
+    body.addEventListener('change', function (e) {
+        if (e.target.matches('select.record')) updateTargets(e.target.closest('tr'));
+    });
+    body.addEventListener('click', function (e) {
+        var b = e.target.closest('button[data-move]');
+        if (!b) return;
+        var tr = b.closest('tr');
+        if (b.dataset.move === '-1' && tr.previousElementSibling) body.insertBefore(tr, tr.previousElementSibling);
+        if (b.dataset.move === '1' && tr.nextElementSibling) body.insertBefore(tr.nextElementSibling, tr);
+    });
+    document.addEventListener('row-added', function (e) { if (e.target.closest && e.target.closest('#field-body')) { updateTargets(e.target); count(); } });
+    document.addEventListener('row-removed', count);
+
+    /* 触れないようにした欄も、WinForms 版と同じく値は保存する (disabled のままだと送られない) */
+    form.addEventListener('submit', function () {
+        form.querySelectorAll('.fixed-only, .csv-only').forEach(function (el) { el.disabled = false; });
+        body.querySelectorAll('select.target option').forEach(function (o) { o.disabled = false; });
+    }, true);
+
+    body.querySelectorAll('tr').forEach(updateTargets);
+    updateEnabled();
+})();
+</script>
+}

@@ -1,4 +1,4 @@
-using ExpenseAccounting.Core.Models;
+﻿using ExpenseAccounting.Core.Models;
 
 namespace ExpenseAccounting.App.Forms;
 
@@ -106,6 +106,10 @@ public sealed class InvoiceListView : ViewBase
         {
             newBtn, editBtn, copyBtn, issueBtn, cancelIssueBtn, cancelBtn, deleteBtn, csvBtn,
         });
+        flow.Controls.AddRange(ReportOutput.Buttons(
+            this, Session, _grid, ReportCatalog.InvoiceList,
+            () => "請求一覧",
+            () => $"{_from.Value:yyyy/MM/dd} 〜 {_to.Value:yyyy/MM/dd}　{_status.Text}　{_partner.Text}"));
 
         _summary.Location = new Point(0, 16);
         var right = new Panel { Dock = DockStyle.Right, Width = 380, BackColor = Ui.Surface };
@@ -263,6 +267,9 @@ public sealed class InvoiceListView : ViewBase
             {
                 copy.Lines.Add(new InvoiceLine
                 {
+                    /* 商品と仕入単価も写す (毎月の定額請求を複製しても原価・粗利が出るように) */
+                    ProductCode = l.ProductCode,
+                    CostUnitPrice = l.CostUnitPrice,
                     ItemName = l.ItemName,
                     Spec = l.Spec,
                     Quantity = l.Quantity,

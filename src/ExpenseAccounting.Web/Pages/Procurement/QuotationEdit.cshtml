@@ -1,0 +1,193 @@
+@page
+@model ExpenseAccounting.Web.Pages.Procurement.QuotationEditModel
+@using ExpenseAccounting.Web.Pages.Procurement
+@{
+    ViewData["Title"] = Model.PageTitle;
+    ViewData["Feature"] = Codes.Features.ProcQuotation;
+    var requests = Model.Requests.ToList();
+    if (Model.RequestId is > 0 && requests.All(r => r.RequestId != Model.RequestId))
+    {
+        /* 検索範囲 (前後 1 年) から外れた申請に紐づいている場合も、紐づけを表示して失わないようにする */
+        if (Model.Session.General.Get(Model.RequestId.Value) is { } cur) requests.Insert(0, cur);
+    }
+    var partner = Model.Partners.FirstOrDefault(p => p.PartnerCode == Model.PartnerCode);
+}
+<div class="page-header">
+    <h1>@Model.PageTitle</h1>
+    <p>見積の入力。明細は数量 × 税込単価で計算します。</p>
+</div>
+
+<form method="post" enctype="multipart/form-data" id="quotation-form">
+    <input type="hidden" asp-for="Id" />
+    <input type="hidden" asp-for="ReturnUrl" />
+    <input type="hidden" asp-for="RowVer" />
+
+    <div class="card">
+        <h2>見積の内容</h2>
+        <div class="form-grid two">
+            <label class="req">取引先</label>
+            <select asp-for="PartnerCode" id="partner" class="w-l">
+                <option value=""></option>
+                @foreach (var p in Model.Partners)
+                {
+                    <option value="@p.PartnerCode" data-note="@QuotationEditModel.InvoiceNote(p)">@p.ToString()</option>
+                }
+            </select>
+            <label>先方の見積番号</label>
+            <input asp-for="PartnerQuoteNo" class="w-m" maxlength="50" />
+
+            <label class="req">見積日</label>
+            <input asp-for="QuotationDate" type="date" class="w-m" />
+            <span><label class="field-inline"><input type="checkbox" asp-for="HasValid" id="has-valid" /> 有効期限</label></span>
+            <input asp-for="ValidUntil" type="date" id="valid-until" class="w-m" />
+
+            <label class="req">件名</label>
+            <input asp-for="Title" class="w-full" maxlength="200" />
+            <label>納期</label>
+            <div><input asp-for="DeliveryDays" type="number" min="0" max="3650" class="number w-xs" /> 日</div>
+
+            <label>紐づく申請</label>
+            <select asp-for="RequestId" class="w-full">
+                <option value="">(紐づけない)</option>
+                @foreach (var r in requests)
+                {
+                    <option value="@r.RequestId">@r.ToString()</option>
+                }
+            </select>
+            <label>支払条件</label>
+            <input asp-for="PaymentTerms" class="w-l" maxlength="100" />
+
+            <label>備考</label>
+            <input asp-for="Remarks" class="w-full" style="grid-column: 2 / -1" maxlength="500" />
+        </div>
+        <div class="text-warning hint" id="invoice-note" style="margin:6px 0 0 142px">@QuotationEditModel.InvoiceNote(partner)</div>
+    </div>
+
+    <div class="card">
+        <h2>明細 (単価・金額は税込)</h2>
+        <div class="grid-wrap">
+            <table class="edit" id="lines">
+                <thead>
+                    <tr>
+                        <th style="width:220px">品名 *</th>
+                        <th style="width:190px">仕様・型番</th>
+                        <th style="width:80px">数量</th>
+                        <th style="width:56px">単位</th>
+                        <th style="width:110px">単価 (税込)</th>
+                        <th style="width:110px">金額 (税込)</th>
+                        <th style="width:130px">税区分</th>
+                        <th>摘要</th>
+                        <th style="width:70px"></th>
+                    </tr>
+                </thead>
+                <tbody id="line-body">
+                    @for (var i = 0; i < Model.Lines.Count; i++)
+                    {
+                        @await Html.PartialAsync("_QuotationLine", new QuotationLineRow(Model, "k" + i, Model.Lines[i]))
+                    }
+                </tbody>
+            </table>
+        </div>
+        <template id="line-template">
+            @await Html.PartialAsync("_QuotationLine", new QuotationLineRow(Model, "__i__", Model.NewLine()))
+        </template>
+        <div class="toolbar">
+            <button type="button" class="btn" id="add-line" data-add-row="line-template" data-target="line-body">行追加 (F2)</button>
+            <button type="submit" class="btn" asp-page-handler="Recalc">再計算</button>
+            <span class="bold text-primary" style="margin-left:24px">@Model.TotalsText</span>
+        </div>
+    </div>
+
+    @if (Model.Id == 0)
+    {
+        <div class="card">
+            <h2>証憑 (見積書)</h2>
+            <p class="hint">選んだファイルは、見積を保存すると証憑保管フォルダへ取り込まれて登録されます。</p>
+            <input type="file" name="EvidenceFiles" multiple accept=".pdf,.jpg,.jpeg,.png,.tif,.tiff,.xlsx,.docx" />
+        </div>
+    }
+
+    @if (Model.PendingWarnings is { Count: > 0 } warns)
+    {
+        <div class="flash warn pre">@string.Join("\n", warns.Select(w => $"[{w.Target}] {w.Message}"))
+
+この内容で保存しますか?</div>
+    }
+
+    <div class="toolbar">
+        <span class="spacer"></span>
+        @if (Model.PendingWarnings is { Count: > 0 })
+        {
+            <input type="hidden" name="WarningsConfirmed" value="true" />
+            <button type="submit" class="btn primary" asp-page-handler="Save">警告を確認して保存する</button>
+        }
+        else
+        {
+            <button type="submit" class="btn primary" asp-page-handler="Save">保存</button>
+        }
+        <a class="btn" href="@Model.Back">閉じる</a>
+    </div>
+</form>
+
+@if (Model.Id > 0)
+{
+    <div class="card">
+        <h2>証憑 (見積書)</h2>
+        <partial name="_Evidence" model='new EvidenceBox(EvidenceSource.Quotation, Model.Id, false, Model.CurrentUrl)' />
+    </div>
+}
+
+@section Scripts {
+<script>
+(function () {
+    var body = document.getElementById('line-body');
+
+    /* 有効期限 : チェックしたときだけ入力できる */
+    var hasValid = document.getElementById('has-valid'), validUntil = document.getElementById('valid-until');
+    function updateValid() { validUntil.disabled = !hasValid.checked; }
+    hasValid.addEventListener('change', updateValid);
+    updateValid();
+    document.getElementById('quotation-form').addEventListener('submit', function () { validUntil.disabled = false; });
+
+    /* 取引先 : 適格請求書発行事業者でなければ注意を出す */
+    var partner = document.getElementById('partner');
+    partner.addEventListener('change', function () {
+        var opt = partner.selectedOptions[0];
+        document.getElementById('invoice-note').textContent = opt ? (opt.dataset.note || '') : '';
+    });
+
+    /* 明細の金額 = 数量 × 単価 (数量が 0 以下なら 1。合計・税は [再計算] でサーバーが出す) */
+    function lineAmount(tr) {
+        var qty = kikan.num(tr.querySelector('.qty').value);
+        var price = kikan.num(tr.querySelector('.price').value);
+        if (qty <= 0) qty = 1;
+        tr.querySelector('.amount').textContent = Math.round(qty * price).toLocaleString('ja-JP');
+    }
+    body.addEventListener('input', function (e) {
+        var tr = e.target.closest('tr');
+        if (tr && e.target.matches('.qty, .price')) lineAmount(tr);
+    });
+
+    /* 行削除 : 1 行しかないときは中身を消す (WinForms 版と同じ) */
+    body.addEventListener('click', function (e) {
+        var b = e.target.closest('.line-delete');
+        if (!b) return;
+        e.preventDefault();
+        var tr = b.closest('tr');
+        if (body.querySelectorAll('tr').length <= 1) {
+            tr.querySelectorAll('input:not([type=hidden])').forEach(function (i) { i.value = ''; });
+            tr.querySelector('.qty').value = '1';
+            tr.querySelector('.price').value = '0';
+            lineAmount(tr);
+        } else {
+            tr.remove();
+        }
+    });
+
+    /* F2 で行追加 */
+    document.addEventListener('keydown', function (e) {
+        if (e.key === 'F2') { e.preventDefault(); document.getElementById('add-line').click(); }
+    });
+})();
+</script>
+}

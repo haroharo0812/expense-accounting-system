@@ -62,6 +62,12 @@ public sealed class StatementView : ViewBase
         csv.Click += (_, _) => ExportCsv();
         var flow = new FlowLayoutPanel { Dock = DockStyle.Left, AutoSize = true, WrapContents = false, BackColor = Ui.Surface };
         flow.Controls.Add(csv);
+        flow.Controls.AddRange(ReportOutput.Buttons(
+            this, Session,
+            () => _tabs.SelectedIndex == 0 ? _pl : _bs,
+            () => _tabs.SelectedIndex == 0 ? ReportCatalog.ProfitAndLoss : ReportCatalog.BalanceSheet,
+            () => _tabs.SelectedIndex == 0 ? "損益計算書" : "貸借対照表",
+            () => FilterNote()));
         bottom.Controls.Add(flow);
 
         Controls.Add(_tabs);
@@ -70,6 +76,13 @@ public sealed class StatementView : ViewBase
         Controls.Add(header);
 
         _year.SelectedIndexChanged += (_, _) => LoadPeriods();
+    }
+
+    /// <summary>出力した紙に、どの年度・どこまでの期間かを残す。</summary>
+    private string FilterNote()
+    {
+        var dept = _dept.SelectedItem is Department d ? d.DeptName : "全部門";
+        return $"{_year.SelectedItem} 年度　{_toPeriod.Text} まで　{dept}";
     }
 
     private static void SetupStatementGrid(DataGridView g)

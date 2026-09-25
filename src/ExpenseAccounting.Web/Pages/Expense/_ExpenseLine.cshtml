@@ -1,0 +1,87 @@
+@model ExpenseAccounting.Web.Pages.Expense.ExpenseLineRow
+@{
+    var k = Model.Key;
+    var l = Model.Line;
+    var p = Model.Page;
+    string N(string field) => $"Lines[{k}].{field}";
+    var cat = p.Categories.FirstOrDefault(c => c.CategoryCode == l.CategoryCode);
+}
+<tbody class="row" data-key="@k">
+    <tr>
+        <td rowspan="2" class="num line-no">@(Model.No > 0 ? Model.No : "")</td>
+        <td>
+            <input type="hidden" name="Lines.Index" value="@k" />
+            <input type="hidden" name="@N("LineId")" value="@l.LineId" />
+            <input type="date" name="@N("ExpenseDate")" value="@(l.ExpenseDate?.ToString("yyyy-MM-dd"))" />
+        </td>
+        <td>
+            <select name="@N("CategoryCode")" class="cat">
+                <option value="">(選択)</option>
+                @foreach (var c in p.Categories)
+                {
+                    <option value="@c.CategoryCode" data-tax="@c.DefaultTaxCode" data-account="@c.AccountCode @c.AccountName" selected="@(c.CategoryCode == l.CategoryCode)">@c.CategoryName</option>
+                }
+            </select>
+        </td>
+        <td>
+            <select name="@N("DeptCode")">
+                @foreach (var d in p.Departments)
+                {
+                    <option value="@d.DeptCode" selected="@(d.DeptCode == l.DeptCode)">@d.DeptName</option>
+                }
+            </select>
+        </td>
+        <td>
+            <select name="@N("PartnerCode")" class="partner">
+                <option value="">(指定なし)</option>
+                @foreach (var pt in p.Partners)
+                {
+                    <option value="@pt.PartnerCode" data-reg="@(pt.HasInvoiceReg ? pt.InvoiceRegNo : null)" selected="@(pt.PartnerCode == l.PartnerCode)">@pt.PartnerName</option>
+                }
+            </select>
+        </td>
+        <td><input name="@N("Description")" value="@l.Description" placeholder="摘要" /></td>
+        <td><input name="@N("Amount")" value="@(l.Amount == 0 ? "" : l.Amount.ToString("0"))" class="money" /></td>
+        <td>
+            <select name="@N("TaxCode")" class="tax">
+                @foreach (var t in p.Taxes)
+                {
+                    <option value="@t.TaxCode" selected="@(t.TaxCode == l.TaxCode)">@t.TaxName</option>
+                }
+            </select>
+        </td>
+    </tr>
+    <tr>
+        <td colspan="2" class="text-sub"><span class="account">@(cat is null ? "" : $"{cat.AccountCode} {cat.AccountName}")</span></td>
+        <td colspan="2">
+            <label class="field-inline"><input type="checkbox" name="@N("HasReceipt")" value="true" @(l.HasReceipt ? "checked" : "") /> 領収書あり</label>
+            <input type="hidden" name="@N("ReceiptFileName")" value="@l.ReceiptFileName" />
+            @if (!string.IsNullOrEmpty(l.ReceiptFileName))
+            {
+                <span class="hint" title="@l.ReceiptFileName">(登録済)</span>
+            }
+            <input type="file" name="@N("ReceiptUpload")" accept=".jpg,.jpeg,.png,.pdf" style="width:180px" title="領収書ファイル" />
+        </td>
+        <td><input name="@N("Attendees")" value="@l.Attendees" placeholder="参加者・相手先" /></td>
+        <td colspan="2">
+            <label class="field-inline"><input type="checkbox" name="@N("HasInvoiceReg")" value="true" class="has-invoice" @(l.HasInvoiceReg ? "checked" : "") /> 適格</label>
+            <input name="@N("InvoiceRegNo")" value="@l.InvoiceRegNo" class="invoice-no" placeholder="T1234567890123" style="width:150px" />
+            <div class="hint">
+                @if (l.Amount > 0)
+                {
+                    <span>消費税 @l.TaxAmount.ToString("N0") / 費用計上 @((l.NetAmount + l.NonDeductibleTax).ToString("N0"))</span>
+                    @if (l.NonDeductibleTax > 0)
+                    {
+                        <span class="text-warning"> 控除対象外 @l.NonDeductibleTax.ToString("N0")</span>
+                    }
+                }
+            </div>
+        </td>
+        <td class="nowrap">
+            <button type="button" class="btn small" data-line="up" title="上へ">↑</button>
+            <button type="button" class="btn small" data-line="down" title="下へ">↓</button>
+            <button type="button" class="btn small" data-line="copy">複製</button>
+            <button type="button" class="btn small" data-line="delete">削除</button>
+        </td>
+    </tr>
+</tbody>

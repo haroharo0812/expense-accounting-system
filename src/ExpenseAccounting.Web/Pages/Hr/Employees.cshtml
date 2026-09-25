@@ -1,0 +1,78 @@
+@page
+@model ExpenseAccounting.Web.Pages.Hr.EmployeesModel
+@{
+    ViewData["Title"] = "社員マスタ";
+    var back = Uri.EscapeDataString(Model.CurrentUrl);
+}
+<div class="page-header">
+    <h1>社員マスタ</h1>
+    <p>社員の個人情報・所属・給与の情報を登録します。所属や役職を変えると、人事異動の履歴が自動で残ります。</p>
+</div>
+
+<form method="get" class="filter">
+    <label>所属
+        <select asp-for="Dept" data-autosubmit>
+            <option value="">すべて</option>
+            @foreach (var d in Model.Departments)
+            {
+                <option value="@d.DeptCode">@d.ToString()</option>
+            }
+        </select>
+    </label>
+    <label>在籍
+        <select asp-for="Status" data-autosubmit>
+            @for (var i = 0; i < ExpenseAccounting.Web.Pages.Hr.EmployeesModel.StatusNames.Length; i++)
+            {
+                <option value="@i">@ExpenseAccounting.Web.Pages.Hr.EmployeesModel.StatusNames[i]</option>
+            }
+        </select>
+    </label>
+    <label>雇用区分
+        <select asp-for="EmpType" data-autosubmit>
+            @for (var i = 0; i < ExpenseAccounting.Web.Pages.Hr.EmployeesModel.TypeNames.Length; i++)
+            {
+                <option value="@i">@ExpenseAccounting.Web.Pages.Hr.EmployeesModel.TypeNames[i]</option>
+            }
+        </select>
+    </label>
+    <label>検索 <input asp-for="Keyword" class="w-m" /></label>
+    <button type="submit" class="btn">絞り込み</button>
+</form>
+
+<div class="split" style="grid-template-columns: minmax(0, 1fr) 420px">
+    <div class="card">
+        <h2>社員</h2>
+        <partial name="_Grid" model="Model.Grid" />
+    </div>
+    <div class="card">
+        <h2>人事異動の履歴</h2>
+        <div id="history-box">
+            <partial name="_Grid" model="Model.History" />
+        </div>
+    </div>
+</div>
+
+<div class="toolbar">
+    <a class="btn primary" href="/Hr/EmployeeEdit?returnUrl=@back">社員を登録</a>
+    <a class="btn" data-grid="grid" data-need-select="編集する社員を選んでください。" data-nav="/Hr/EmployeeEdit?id={id}&returnUrl=@back">編集</a>
+    <a class="btn" data-grid="grid" data-need-select="対象の社員を選んでください。" data-nav="/Hr/EmployeeHistory?id={id}&returnUrl=@back">異動を登録</a>
+    <a class="btn" href="@Model.HandlerUrl("Csv")">CSV出力</a>
+    <span class="spacer"></span>
+    <span class="summary">@Model.Summary</span>
+</div>
+<p class="hint">行をダブルクリックすると編集画面を開きます。</p>
+
+@section Scripts {
+<script>
+(function () {
+    /* 社員を選ぶと、右に人事異動の履歴を出す (WinForms 版 LoadHistory) */
+    var url = '@Html.Raw(Model.HandlerUrl("History"))';
+    document.getElementById('grid').addEventListener('grid-select', function (e) {
+        fetch(url + '&employeeId=' + encodeURIComponent(e.detail.key), { credentials: 'same-origin' })
+            .then(function (res) { return res.ok ? res.text() : ''; })
+            .then(function (html) { if (html) document.getElementById('history-box').innerHTML = html; })
+            .catch(function () { });
+    });
+})();
+</script>
+}

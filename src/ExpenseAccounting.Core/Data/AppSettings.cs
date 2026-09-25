@@ -1,4 +1,4 @@
-using System.Text.Json;
+﻿using System.Text.Json;
 using System.Text.Json.Serialization;
 
 namespace ExpenseAccounting.Core.Data;
@@ -11,6 +11,31 @@ public sealed class AppSettings
     [JsonPropertyName("connectionString")]
     public string ConnectionString { get; set; } =
         @"Server=.\SQLEXPRESS;Database=ExpenseAccountingDb;Integrated Security=True;TrustServerCertificate=True;Encrypt=False;";
+
+    /// <summary>
+    /// グループ会社の一覧を持つ統制データベースの名前。
+    /// 業務データは 1 行も入らず、「どの会社がどのデータベースを使うか」だけを持つ。
+    /// </summary>
+    [JsonPropertyName("controlDatabase")]
+    public string ControlDatabase { get; set; } = "ExpenseAccountingCtlDb";
+
+    /// <summary>
+    /// 起動時に最初に選ぶ会社コード。空ならログイン画面の先頭の会社。
+    /// </summary>
+    [JsonPropertyName("defaultCompanyCode")]
+    public string DefaultCompanyCode { get; set; } = "";
+
+    /// <summary>
+    /// 分散処理で、この PC が同時に処理するシャードの数。
+    /// 0 なら CPU の論理コア数から決める。
+    /// </summary>
+    [JsonPropertyName("clusterMaxParallel")]
+    public int ClusterMaxParallel { get; set; }
+
+    /// <summary>統制データベースへの接続文字列。接続文字列のデータベース名だけを差し替える。</summary>
+    [JsonIgnore]
+    public string ControlConnectionString =>
+        ConnectionStrings.WithDatabase(ConnectionString, ControlDatabase);
 
     /// <summary>領収書画像の保存先フォルダ。空なら実行フォルダ配下の receipts。</summary>
     [JsonPropertyName("receiptFolder")]
@@ -82,6 +107,10 @@ public sealed class AppSettings
     {
         EntraId ??= new EntraSettings();
         Smtp ??= new SmtpSettings();
+
+        if (string.IsNullOrWhiteSpace(ControlDatabase))
+            ControlDatabase = "ExpenseAccountingCtlDb";
+        if (ClusterMaxParallel < 0) ClusterMaxParallel = 0;
 
         if (string.IsNullOrWhiteSpace(ReceiptFolder))
             ReceiptFolder = Path.Combine(AppContext.BaseDirectory, "receipts");

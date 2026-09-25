@@ -1,4 +1,4 @@
-using ExpenseAccounting.Core.Models;
+﻿using ExpenseAccounting.Core.Models;
 
 namespace ExpenseAccounting.App.Forms;
 
@@ -14,6 +14,8 @@ public sealed class TrialBalanceView : ViewBase
     private readonly Label _summary = new() { Font = Ui.FontBold, ForeColor = Ui.PrimaryDark, AutoSize = true };
 
     private List<Department> _departments = new();
+    /* ドリルダウンで集計値と突き合わせるため、表示した行を持っておく */
+    private List<TrialBalanceRow> _rows = new();
 
     public TrialBalanceView(Session session) : base(session)
     {
@@ -66,11 +68,16 @@ public sealed class TrialBalanceView : ViewBase
 
         var ledgerBtn = Ui.NormalButton("元帳を表示", 110);
         ledgerBtn.Click += (_, _) => OpenLedger();
+        var drillBtn = Ui.NormalButton("明細を見る", 110);
+        drillBtn.Click += (_, _) => OpenDrillDown();
         var csvBtn = Ui.NormalButton("CSV出力", 100);
         csvBtn.Click += (_, _) => ExportCsv();
 
         var flow = new FlowLayoutPanel { Dock = DockStyle.Left, AutoSize = true, WrapContents = false, BackColor = Ui.Surface };
-        flow.Controls.AddRange(new Control[] { ledgerBtn, csvBtn });
+        flow.Controls.AddRange(new Control[] { ledgerBtn, drillBtn, csvBtn });
+        flow.Controls.AddRange(ReportOutput.Buttons(
+            this, Session, _grid, ReportCatalog.TrialBalance,
+            () => "合計残高試算表", () => FilterNote()));
 
         _summary.Location = new Point(0, 14);
         var right = new Panel { Dock = DockStyle.Right, Width = 520, BackColor = Ui.Surface };
@@ -144,6 +151,7 @@ public sealed class TrialBalanceView : ViewBase
         var deptCode = (_dept.SelectedItem as Department)?.DeptCode;
 
         var rows = Session.Report.GetTrialBalance(fy.Year, from.PeriodNo, to.PeriodNo, deptCode, _includeTransfer.Checked);
+        _rows = rows;
 
         _grid.Rows.Clear();
         decimal tDrOpen = 0, tCrOpen = 0, tDrPer = 0, tCrPer = 0, tDrBal = 0, tCrBal = 0;
@@ -185,6 +193,37 @@ public sealed class TrialBalanceView : ViewBase
         _summary.ForeColor = balanced ? Ui.Accent : Ui.Danger;
     }
 
+    /// <summary>
+    /// 選んでいる科目の明細を出す。
+    ///
+    /// 集計の数字を作っている仕訳明細をそのまま見せ、
+    /// 合計が集計と一致するかも画面で確かめられるようにしている。
+    /// </summary>
+    private void OpenDrillDown()
+    {
+        if (_grid.CurrentRow?.Tag is not string code) return;
+        if (_year.SelectedItem is not FiscalYear fy) return;
+        if (_fromPeriod.SelectedItem is not FiscalPeriod from
+            || _toPeriod.SelectedItem is not FiscalPeriod to) return;
+
+        var row = _rows.FirstOrDefault(r => r.AccountCode == code);
+        if (row is null) return;
+
+        using var f = new DetailDrillForm(Session, new DetailFilter
+        {
+            FiscalYear = fy.Year,
+            FromPeriod = from.PeriodNo,
+            ToPeriod = to.PeriodNo,
+            AccountCode = code,
+            DeptCode = (_dept.SelectedItem as Department)?.DeptCode,
+        },
+        $"{row.AccountCode} {row.AccountName}",
+        /* 仕訳明細は借方を正・貸方を負で返すため、集計側も同じ向きにそろえる */
+        row.PeriodDebit - row.PeriodCredit);
+
+        f.ShowDialog(this);
+    }
+
     private void OpenLedger()
     {
         if (_grid.CurrentRow?.Tag is not string code) return;
@@ -192,6 +231,14 @@ public sealed class TrialBalanceView : ViewBase
         // 遷移先の ReloadData で参照されるため、先に指定しておく
         LedgerView.PendingAccountCode = code;
         RequestNavigate("rep.ledger");
+    }
+
+    /// <summary>出力した紙に、どの条件で集計したかを残す。</summary>
+    private string FilterNote()
+    {
+        var dept = _dept.SelectedItem is Department d ? d.DeptName : "全部門";
+        return $"{_year.SelectedItem} 年度　{_fromPeriod.Text} 〜 {_toPeriod.Text}　{dept}"
+             + (_includeTransfer.Checked ? "　決算振替を含む" : "");
     }
 
     private void ExportCsv()

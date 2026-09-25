@@ -1,0 +1,49 @@
+@page
+@model ExpenseAccounting.Web.Pages.Sales.ProductsModel
+@{
+    ViewData["Title"] = "商品マスタ";
+    var back = Uri.EscapeDataString(Model.CurrentUrl);
+}
+<div class="page-header">
+    <h1>商品マスタ</h1>
+    <p>販売する商品を登録します。1 つの商品に複数の仕入先を持たせられ、セット品・加工品は構成品から原価を積み上げます。</p>
+</div>
+
+<form method="get" class="filter">
+    <label>種別
+        <select asp-for="Type" data-autosubmit>
+            @for (var i = 0; i < ExpenseAccounting.Web.Pages.Sales.ProductsModel.Types.Length; i++)
+            {
+                <option value="@i">@ExpenseAccounting.Web.Pages.Sales.ProductsModel.Types[i]</option>
+            }
+        </select>
+    </label>
+    <label>キーワード <input asp-for="Keyword" placeholder="商品コード・名称・型番" class="w-m" /></label>
+    <label><input asp-for="IncludeInactive" type="checkbox" /> 無効も表示</label>
+    <button type="submit" class="btn primary">検索</button>
+</form>
+
+<partial name="_Grid" model="Model.Grid" />
+
+<form method="post" class="toolbar">
+    <a class="btn primary" href="/Sales/ProductEdit?returnUrl=@back">商品を登録</a>
+    <a class="btn" data-grid="grid" data-need-select="対象の商品を選択してください。" data-nav="/Sales/ProductEdit?code={id}&returnUrl=@back">編集</a>
+    <a class="btn" data-grid="grid" data-need-select="対象の商品を選択してください。" data-nav="/Sales/ProductEdit?copyFrom={id}&returnUrl=@back">複製</a>
+    <a class="btn" data-grid="grid" data-need-select="対象の商品を選択してください。" data-nav="@Model.CostNavUrl">原価の内訳</a>
+    <button class="btn" asp-page-handler="RefreshCosts"
+            data-confirm="セット品・加工品の標準原価を、構成品の積み上げ結果で更新します。よろしいですか?">原価を再計算</button>
+    <button class="btn" asp-page-handler="Delete" data-grid="grid" data-need-select="対象の商品を選択してください。"
+            data-confirm="{label} を削除します。よろしいですか?">削除</button>
+    <a class="btn" href="@Model.HandlerUrl("Csv")">CSV出力</a>
+    <span class="spacer"></span>
+    <span class="summary">@Model.Summary</span>
+</form>
+<p class="hint">行をダブルクリックすると編集を開きます。</p>
+
+@if (Model.CostText is not null)
+{
+    <div class="card" id="cost-breakdown">
+        <h2>原価の内訳</h2>
+        <div style="white-space:pre-wrap;font-family:var(--mono)">@Model.CostText</div>
+    </div>
+}

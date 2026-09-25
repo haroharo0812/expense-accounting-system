@@ -1,0 +1,4 @@
+@model ExpenseAccounting.Web.Pages.Accounting.DueDetailView
+@* 期日管理・資金繰りの内訳 (見出しと表)。ドリルダウンのたびに読み込み直す。 *@
+<div class="hint" data-detail-head style="margin-bottom:6px">@Model.Head</div>
+<partial name="_Grid" model="Model.Grid" />

@@ -1,0 +1,107 @@
+@model GridModel
+@*
+    複数行を選べる一覧 (WinForms 版の DataGridView.MultiSelect = true に当たる)。
+    ・行のクリックで「その行だけ」を選ぶ。Ctrl+クリックで追加・解除、Shift+クリックで範囲を選ぶ
+    ・選んだ行のチェックボックス (name="ids") が、この表を囲む form で送られる
+    ・SelectedKey の行と、RowClass に checked を持つ行は最初から選んでおく
+    ・「いまの行」(最後にクリックした行) は共通の table.grid と同じく tr.selected になり、
+      data-grid のボタン (1 行だけを対象にする操作) がその行を送る
+    この部分ビューは form の中に置くこと。
+*@
+<div class="grid-wrap" @(Model.MaxHeight > 0 ? Html.Raw($"style=\"max-height:{Model.MaxHeight}px\"") : null)>
+    <table class="grid check-grid" id="@Model.Id" data-select-name="@Model.SelectName">
+        <thead>
+            <tr>
+                <th class="sel"><input type="checkbox" class="check-all" aria-label="すべて選択" /></th>
+                @foreach (var c in Model.Columns)
+                {
+                    <th style="min-width:@(c.Width)px" class="@(c.RightAlign ? "num" : "")" data-col="@c.Name">@c.Header</th>
+                }
+            </tr>
+        </thead>
+        <tbody>
+            @if (Model.Rows.Count == 0)
+            {
+                <tr class="empty"><td colspan="@(Model.Columns.Count + 1)">@Model.EmptyText</td></tr>
+            }
+            @foreach (var r in Model.Rows)
+            {
+                var selected = Model.SelectedKey is not null && r.Key == Model.SelectedKey;
+                var isChecked = selected || (r.RowClass?.Split(' ').Contains("checked") ?? false);
+                <tr class="@r.RowClass @(selected ? "selected" : "")" data-key="@r.Key" data-label="@r.Label" data-href="@r.Href">
+                    <td class="sel">
+                        @if (r.Key is not null)
+                        {
+                            <input type="checkbox" name="ids" value="@r.Key" class="row-check" aria-label="選択" @(isChecked ? "checked" : "") />
+                        }
+                    </td>
+                    @for (var i = 0; i < Model.Columns.Count; i++)
+                    {
+                        var c = Model.Columns[i];
+                        var v = i < r.Values.Length ? r.Values[i] : null;
+                        r.CellClass.TryGetValue(c.Name, out var css);
+                        <td class="@(c.RightAlign ? "num" : "") @css" data-sort="@SortKey(v)">@GridModel.Format(c, v)</td>
+                    }
+                </tr>
+            }
+        </tbody>
+    </table>
+</div>
+<style>
+    table.grid.check-grid tbody tr.checked { background: var(--selected); }
+    table.grid.check-grid tbody tr.selected { outline: 2px solid #9cc3e6; outline-offset: -2px; }
+</style>
+<script>
+(function () {
+    var table = document.getElementById('@Model.Id');
+    if (!table || table.dataset.checkWired) return;
+    table.dataset.checkWired = '1';
+    var anchor = null;
+
+    function rows() { return Array.prototype.slice.call(table.querySelectorAll('tbody tr[data-key]')).filter(function (r) { return r.dataset.key; }); }
+    function box(tr) { return tr.querySelector('input.row-check'); }
+    function paint() {
+        rows().forEach(function (r) { r.classList.toggle('checked', !!(box(r) && box(r).checked)); });
+    }
+
+    table.addEventListener('click', function (e) {
+        var all = e.target.closest('input.check-all');
+        if (all) {
+            rows().forEach(function (r) { if (box(r)) box(r).checked = all.checked; });
+            paint();
+            return;
+        }
+        var tr = e.target.closest('tbody tr[data-key]');
+        if (!tr || !tr.dataset.key || !box(tr)) return;
+        if (e.target.closest('input.row-check')) { anchor = tr; paint(); return; }
+        if (e.target.closest('a, button, input, select, textarea')) return;
+
+        var list = rows();
+        if (e.shiftKey && anchor) {
+            var a = list.indexOf(anchor), b = list.indexOf(tr);
+            if (a > b) { var t = a; a = b; b = t; }
+            if (!e.ctrlKey) list.forEach(function (r) { box(r).checked = false; });
+            for (var i = a; i <= b; i++) box(list[i]).checked = true;
+        } else if (e.ctrlKey || e.metaKey) {
+            box(tr).checked = !box(tr).checked;
+            anchor = tr;
+        } else {
+            list.forEach(function (r) { if (box(r)) box(r).checked = (r === tr); });
+            anchor = tr;
+        }
+        paint();
+    });
+    paint();
+})();
+</script>
+@functions {
+    private static string SortKey(object? v) => v switch
+    {
+        null => "",
+        decimal d => d.ToString("0000000000000000.####;-000000000000000.####", System.Globalization.CultureInfo.InvariantCulture),
+        int i => ((decimal)i).ToString("0000000000000000;-000000000000000", System.Globalization.CultureInfo.InvariantCulture),
+        long l => ((decimal)l).ToString("0000000000000000;-000000000000000", System.Globalization.CultureInfo.InvariantCulture),
+        DateTime t => t.ToString("yyyyMMddHHmmss"),
+        _ => v.ToString() ?? "",
+    };
+}

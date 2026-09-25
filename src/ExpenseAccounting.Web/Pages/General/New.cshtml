@@ -1,0 +1,74 @@
+@page
+@model ExpenseAccounting.Web.Pages.General.NewModel
+@{
+    ViewData["Title"] = "申請種別の選択";
+    ViewData["Feature"] = Codes.Features.GeneralNew;
+}
+<div class="page-header">
+    <h1>申請種別の選択</h1>
+    <p>作成する申請の種類を選んでください。種類ごとに入力項目と承認ルートが決まっています。</p>
+</div>
+
+@if (Model.LoadError is not null)
+{
+    <div class="flash error pre">@Model.LoadError</div>
+}
+
+<form method="get" action="/General/Edit" id="picker-form">
+    <input type="hidden" name="returnUrl" value="@Model.Back" />
+    <div class="card">
+        <div class="split" style="grid-template-columns: 280px minmax(0, 1fr)">
+            <select name="type" id="type-list" size="12" style="width:100%;height:280px;font-size:14px">
+                @foreach (var (t, _) in Model.Items)
+                {
+                    if (t.RequestTypeCode == Model.Type)
+                    {
+                        <option value="@t.RequestTypeCode" selected>@t.TypeName</option>
+                    }
+                    else
+                    {
+                        <option value="@t.RequestTypeCode">@t.TypeName</option>
+                    }
+                }
+            </select>
+            <div>
+                @if (Model.Items.Count == 0)
+                {
+                    <div class="flash info" style="margin:0">利用できる申請種別が登録されていません。マスタ保守で登録してください。</div>
+                }
+                @foreach (var (t, route) in Model.Items)
+                {
+                    <div class="type-detail" data-type="@t.RequestTypeCode" style="@(t.RequestTypeCode == Model.Type ? "" : "display:none")">
+                        <div class="flash info pre" style="margin:0 0 10px;min-height:120px">@(t.Description ?? "")</div>
+                        <div class="pre text-sub">@route</div>
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+    <div class="toolbar">
+        <span class="spacer"></span>
+        <button type="submit" class="btn primary">この種別で作成</button>
+        <a class="btn" href="@Model.Back">キャンセル</a>
+    </div>
+</form>
+
+@section Scripts {
+<script>
+(function () {
+    var list = document.getElementById('type-list');
+    var form = document.getElementById('picker-form');
+    function show() {
+        document.querySelectorAll('.type-detail').forEach(function (d) {
+            d.style.display = d.dataset.type === list.value ? '' : 'none';
+        });
+    }
+    list.addEventListener('change', show);
+    list.addEventListener('dblclick', function () { if (list.value) form.requestSubmit ? form.requestSubmit() : form.submit(); });
+    form.addEventListener('submit', function (e) {
+        if (!list.value) { e.preventDefault(); alert('申請種別を選択してください。'); }
+    });
+    show();
+})();
+</script>
+}

@@ -71,6 +71,9 @@ public sealed class LedgerView : ViewBase
 
         var flow = new FlowLayoutPanel { Dock = DockStyle.Left, AutoSize = true, WrapContents = false, BackColor = Ui.Surface };
         flow.Controls.AddRange(new Control[] { openBtn, csvBtn });
+        flow.Controls.AddRange(ReportOutput.Buttons(
+            this, Session, _grid, ReportCatalog.Ledger,
+            () => "総勘定元帳", () => FilterNote()));
 
         _summary.Location = new Point(0, 14);
         var right = new Panel { Dock = DockStyle.Right, Width = 560, BackColor = Ui.Surface };
@@ -202,6 +205,13 @@ public sealed class LedgerView : ViewBase
             using var f = new JournalEditForm(Session, j, readOnly: true);
             f.ShowDialog(this);
         });
+    }
+
+    /// <summary>出力した紙に、どの科目・どの期間かを残す。</summary>
+    private string FilterNote()
+    {
+        var dept = _dept.SelectedItem is Department d ? d.DeptName : "全部門";
+        return $"{_account.Text}　{_year.SelectedItem} 年度　{_fromPeriod.Text} 〜 {_toPeriod.Text}　{dept}";
     }
 
     private void ExportCsv()

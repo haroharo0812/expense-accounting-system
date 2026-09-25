@@ -1,0 +1,41 @@
+@page
+@model ExpenseAccounting.Web.Pages.Group.BiModel
+@{
+    ViewData["Title"] = "統合BI";
+}
+<div class="page-header">
+    <h1>統合BI</h1>
+    <p>グループ各社の売上・利益・予算達成率をまとめて見ます。会社ごとに接続して読み出しています。</p>
+</div>
+
+<form method="get" class="filter">
+    <label>年度
+        <select asp-for="Year" class="w-s" data-autosubmit>
+            @foreach (var y in Model.Years)
+            {
+                <option value="@y">@(y)年度</option>
+            }
+        </select>
+    </label>
+</form>
+
+<div class="card">
+    <h2>会社別の実績</h2>
+    <partial name="_Grid" model="Model.Grid" />
+</div>
+
+<div class="toolbar">
+    <a class="btn primary" href="@Model.CurrentUrl">再集計</a>
+    <span class="summary" style="margin-left:12px">@Model.Summary</span>
+</div>
+
+<div class="cols">
+    <div class="card">
+        <h2>会社別 売上と営業利益</h2>
+        @Model.SalesChart.Render()
+    </div>
+    <div class="card">
+        <h2>グループ売上の推移</h2>
+        @Model.TrendChart.Render()
+    </div>
+</div>

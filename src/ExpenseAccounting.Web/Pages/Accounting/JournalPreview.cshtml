@@ -1,0 +1,25 @@
+@page
+@model ExpenseAccounting.Web.Pages.Accounting.JournalPreviewModel
+@{
+    ViewData["Title"] = "仕訳プレビュー";
+}
+<div class="page-header">
+    <h1>仕訳プレビュー</h1>
+    <p>計上日を確認して「起票する」を押すと、未転記の仕訳が作成されます。@(Model.Expense is { } r ? $"({r.RequestNo} {r.Title})" : "")</p>
+</div>
+<form method="get" class="filter">
+    <input type="hidden" asp-for="RequestId" />
+    <input type="hidden" asp-for="ReturnUrl" />
+    <label>計上日 <input asp-for="JournalDate" type="date" data-autosubmit /></label>
+    <span class="@(Model.PeriodBad ? "text-danger" : "text-sub")">@Model.PeriodText</span>
+</form>
+<partial name="_Grid" model="Model.Grid" />
+<div class="flash @(Model.Balanced ? "info" : "error")" style="margin-top:8px">@Model.Summary</div>
+<form method="post" class="toolbar">
+    <input type="hidden" asp-for="RequestId" />
+    <input type="hidden" asp-for="JournalDate" />
+    <input type="hidden" asp-for="ReturnUrl" />
+    <span class="spacer"></span>
+    <button type="submit" class="btn primary">起票する</button>
+    <a class="btn" href="@Model.Back">キャンセル</a>
+</form>

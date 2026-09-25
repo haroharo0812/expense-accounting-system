@@ -61,18 +61,40 @@ if ($running) {
 }
 
 # --- データベース -----------------------------------------------------
+# グループ会社に対応してからは、会社ごとにデータベースがある。
+# 統制データベース (m_company) から名前を読み、まとめて削除する。
 $drop = $DropDatabase
 if (-not $DropDatabase -and -not $Silent) {
-    $drop = Confirm-Yes 'データベース ExpenseAccountingDb も削除しますか?' $false
+    $drop = Confirm-Yes 'データベース (統制 + 会社ごと) も削除しますか?' $false
 }
 
 if ($drop) {
-    $setup = Join-Path $InstallDir 'ExpenseAccounting.DbSetup.exe'
     $dropped = $false
+
+    # 統制データベースの会社一覧から名前を集めて消す。
+    # 統制データベースが無い (旧版) 場合も ExpenseAccountingDb は消える。
+    $sql = @'
+SET NOCOUNT ON;
+DECLARE @names TABLE (Name SYSNAME);
+
+IF DB_ID(N'ExpenseAccountingCtlDb') IS NOT NULL
+    INSERT INTO @names (Name)
+    EXEC (N'SELECT DatabaseName FROM ExpenseAccountingCtlDb.dbo.m_company');
+
+INSERT INTO @names (Name) VALUES (N'ExpenseAccountingDb'), (N'ExpenseAccountingCtlDb');
+
+DECLARE @sql NVARCHAR(MAX) = N'';
+SELECT @sql = @sql
+     + N'ALTER DATABASE ' + QUOTENAME(d.Name) + N' SET SINGLE_USER WITH ROLLBACK IMMEDIATE; '
+     + N'DROP DATABASE ' + QUOTENAME(d.Name) + N'; '
+FROM (SELECT DISTINCT Name FROM @names) d
+WHERE DB_ID(d.Name) IS NOT NULL;
+
+IF @sql <> N'' EXEC sp_executesql @sql;
+'@
 
     # sqlcmd があればそれを使う。無ければ .NET から直接消す
     $sqlcmd = Get-Command sqlcmd -ErrorAction SilentlyContinue
-    $sql = "IF DB_ID('ExpenseAccountingDb') IS NOT NULL BEGIN ALTER DATABASE ExpenseAccountingDb SET SINGLE_USER WITH ROLLBACK IMMEDIATE; DROP DATABASE ExpenseAccountingDb; END"
 
     if ($sqlcmd) {
         & sqlcmd -S '.\SQLEXPRESS' -d master -C -Q $sql | Out-Null
@@ -86,6 +108,7 @@ if ($drop) {
             $con.Open()
             $cmd = $con.CreateCommand()
             $cmd.CommandText = $sql
+            $cmd.CommandTimeout = 120
             $cmd.ExecuteNonQuery() | Out-Null
             $con.Close()
             $dropped = $true
@@ -95,7 +118,7 @@ if ($drop) {
         }
     }
 
-    if ($dropped) { Write-Host '  OK   データベースを削除しました。' -ForegroundColor Green }
+    if ($dropped) { Write-Host '  OK   データベースを削除しました (統制 + 会社ごと)。' -ForegroundColor Green }
 }
 else {
     Write-Host '       データベースは残します。' -ForegroundColor Gray

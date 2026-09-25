@@ -1,0 +1,52 @@
+@model ExpenseAccounting.Web.Pages.Sales.EbFieldRow
+@*
+    取込形式の項目 1 行 (WinForms 版 EbFormatEditForm の「項目の割り付け」の 1 行)。
+    取り込み先は行の種類 (明細 / ヘッダー) で選べるものが変わるので、両方を出しておき画面で絞る。
+*@
+@{
+    var k = Model.Key;
+    var f = Model.Field;
+    var n = $"Fields[{k}]";
+}
+<tr>
+    <td>
+        <input type="hidden" name="Fields.Index" value="@k" />
+        <select name="@(n).Record" class="record">
+            @foreach (var r in EbCodes.RecordTypes)
+            {
+                <option value="@r" selected="@(r == (f.Record ?? EbCodes.RecordData))">@EbCodes.RecordTypeName(r)</option>
+            }
+        </select>
+    </td>
+    <td><input name="@(n).Name" value="@f.Name" /></td>
+    <td>
+        <select name="@(n).Target" class="target">
+            @foreach (var t in EbCodes.DataTargets)
+            {
+                <option value="@t.Key" data-rec="@EbCodes.RecordData" selected="@(t.Key == f.Target && f.Record != EbCodes.RecordHeader)">@t.Name</option>
+            }
+            @foreach (var t in EbCodes.HeaderTargets)
+            {
+                <option value="@t.Key" data-rec="@EbCodes.RecordHeader" selected="@(t.Key == f.Target && f.Record == EbCodes.RecordHeader)">@t.Name</option>
+            }
+        </select>
+    </td>
+    <td class="col-csv"><input name="@(n).Column" value="@f.Column" class="number" /></td>
+    <td class="col-fixed"><input name="@(n).Start" value="@f.Start" class="number" /></td>
+    <td class="col-fixed"><input name="@(n).Length" value="@f.Length" class="number" /></td>
+    <td>
+        <select name="@(n).Type">
+            @foreach (var t in EbCodes.DataTypes)
+            {
+                <option value="@t" selected="@(t == (f.Type ?? EbCodes.TypeString))">@EbCodes.DataTypeName(t)</option>
+            }
+        </select>
+    </td>
+    <td><input name="@(n).Format" value="@f.Format" /></td>
+    <td style="text-align:center"><input type="checkbox" name="@(n).Required" value="true" checked="@f.Required" /></td>
+    <td class="nowrap">
+        <button type="button" class="btn small" data-move="-1">↑ 上へ</button>
+        <button type="button" class="btn small" data-move="1">↓ 下へ</button>
+        <button type="button" class="btn small row-remove">行を消す</button>
+    </td>
+</tr>

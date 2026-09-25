@@ -1,0 +1,62 @@
+@page
+@model ExpenseAccounting.Web.Pages.Tasks.IndexModel
+@{
+    ViewData["Title"] = "作業依頼";
+    var back = Uri.EscapeDataString(Model.CurrentUrl);
+}
+<div class="page-header">
+    <h1>作業依頼</h1>
+    <p>作業を依頼し、担当者と期限を決めて進捗を追います。状態・進捗・担当の変更はすべて履歴に残ります。</p>
+</div>
+
+<form method="get" class="filter">
+    <label>表示
+        <select asp-for="Scope" data-autosubmit>
+            @for (var i = 0; i < ExpenseAccounting.Web.Pages.Tasks.IndexModel.Scopes.Length; i++)
+            {
+                <option value="@i">@ExpenseAccounting.Web.Pages.Tasks.IndexModel.Scopes[i]</option>
+            }
+        </select>
+    </label>
+    <label>状態
+        <select asp-for="Status" data-autosubmit>
+            @foreach (var s in ExpenseAccounting.Web.Pages.Tasks.IndexModel.Statuses)
+            {
+                <option value="@s.Code">@s.Name</option>
+            }
+        </select>
+    </label>
+    <label>優先度
+        <select asp-for="Priority" data-autosubmit>
+            @foreach (var p in ExpenseAccounting.Web.Pages.Tasks.IndexModel.Priorities)
+            {
+                <option value="@p.Code">@p.Name</option>
+            }
+        </select>
+    </label>
+    <label>キーワード <input asp-for="Keyword" placeholder="件名・番号" class="w-m" /></label>
+    <label class="field-inline"><input type="checkbox" name="OpenOnly" value="true" @(Model.OpenOnlyValue ? "checked" : "") data-autosubmit /> 未完了のみ</label>
+    <input type="hidden" name="OpenOnly" value="false" />
+    <label class="field-inline"><input type="checkbox" name="OverdueOnly" value="true" @(Model.OverdueOnly ? "checked" : "") data-autosubmit /> 期限超過のみ</label>
+    <button type="submit" class="btn primary">検索</button>
+</form>
+
+<partial name="_Grid" model="Model.Grid" />
+
+<form method="post" class="toolbar">
+    <a class="btn primary" href="/Tasks/Edit?returnUrl=@back">依頼を作成</a>
+    <a class="btn" data-grid="grid" data-need-select="対象の作業依頼を選択してください。" data-nav="/Tasks/Edit?id={id}&returnUrl=@back">開く</a>
+    <a class="btn" data-grid="grid" data-need-select="対象の作業依頼を選択してください。" data-nav="/Tasks/Progress?id={id}&returnUrl=@back">進捗を更新</a>
+    <a class="btn" data-grid="grid" data-need-select="対象の作業依頼を選択してください。" data-nav="/Tasks/Assign?id={id}&returnUrl=@back">担当を変更</a>
+    <button class="btn" asp-page-handler="Cancel" data-grid="grid" data-need-select="対象の作業依頼を選択してください。"
+            data-confirm="{label} を取り消します。よろしいですか?">取消</button>
+    <button class="btn" asp-page-handler="Delete" data-grid="grid" data-need-select="対象の作業依頼を選択してください。"
+            data-confirm="{label} を削除します。履歴も消えます。よろしいですか?">削除</button>
+    <a class="btn" href="@Model.HandlerUrl("Csv")">CSV出力</a>
+    <span class="spacer"></span>
+    <span style="text-align:right">
+        <span class="summary bold @(Model.OverdueCount > 0 ? "text-danger" : "text-primary")">@Model.Summary</span><br />
+        <span class="hint">@Model.Workload</span>
+    </span>
+</form>
+<p class="hint">行をダブルクリックすると作業依頼を開きます。</p>

@@ -1,0 +1,76 @@
+@page
+@model ExpenseAccounting.Web.Pages.Bi.ExportModel
+@{
+    ViewData["Title"] = "分析用データのコピー";
+    var tables = string.Join(", ", Model.Target.Tables);
+}
+<div class="page-header">
+    <h1>分析用データのコピー</h1>
+    <p>分析に使うテーブルとビューを、別のインスタンスへ写します。コピー先は毎回作り直します。</p>
+</div>
+
+<form method="post" id="run-form" asp-page-handler="Run">
+    <div class="card">
+        <div class="form-grid">
+            <label>コピー先</label>
+            <div>@Model.TargetText</div>
+            <label>対象年度</label>
+            <div>
+                <select name="year" id="year" class="w-m">
+                    <option value="">すべての年度</option>
+                    @foreach (var y in Model.Years)
+                    {
+                        <option value="@y">@y</option>
+                    }
+                </select>
+                <span class="hint" id="progress" style="margin-left:12px"></span>
+            </div>
+        </div>
+    </div>
+</form>
+
+<div class="card">
+    <h2>実行履歴</h2>
+    <partial name="_Grid" model="Model.Snapshots" />
+</div>
+
+<div class="toolbar">
+    <button type="submit" form="run-form" class="btn primary" id="run">コピーを実行</button>
+    <a class="btn" href="@Model.HandlerUrl("Test")">接続を確認</a>
+    <a class="btn" href="/Bi/Export">再表示</a>
+    <a class="btn" href="@Model.HandlerUrl("Csv")">CSV出力</a>
+    <span class="spacer"></span>
+    <span class="summary">@Model.Summary</span>
+</div>
+
+<div class="card">
+    <h2>対象ごとの結果</h2>
+    <partial name="_Grid" model="Model.Tables" />
+</div>
+
+@section Scripts {
+<script>
+(function () {
+    /* 実行履歴で行を選んだら、その回の対象ごとの結果を出す (WinForms 版の SelectionChanged) */
+    document.getElementById('snapshots').addEventListener('grid-select', function (e) {
+        if (e.detail.key === '@Model.Snapshots.SelectedKey') return;
+        location.href = '?Id=' + encodeURIComponent(e.detail.key);
+    });
+
+    var canRun = @(Model.CanRun ? "true" : "false");
+    var run = document.getElementById('run');
+    run.addEventListener('click', function (e) {
+        if (!canRun) return;   /* 権限の無い人は、サーバーが理由を返す (WinForms 版と同じく確認より先に止める) */
+        var sel = document.getElementById('year');
+        var year = sel.value ? sel.value + '年度' : 'すべて';
+        var msg = '次の場所へデータをコピーします。\n\n@Html.Raw(System.Text.Encodings.Web.JavaScriptEncoder.Default.Encode(Model.Target.Description))\n'
+            + '対象 : @Html.Raw(System.Text.Encodings.Web.JavaScriptEncoder.Default.Encode(tables))\n'
+            + '年度 : ' + year + '\n\n'
+            + 'コピー先の同名テーブルは作り直されます。よろしいですか?';
+        if (!confirm(msg)) { e.preventDefault(); return; }
+        document.getElementById('progress').textContent = 'コピーを開始しています ...';
+        setTimeout(function () { run.disabled = true; }, 0);
+    });
+})();
+</script>
+}

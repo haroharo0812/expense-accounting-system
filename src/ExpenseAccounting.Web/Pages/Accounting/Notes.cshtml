@@ -1,0 +1,107 @@
+@page
+@model ExpenseAccounting.Web.Pages.Accounting.NotesModel
+@using ExpenseAccounting.Web.Pages.Accounting
+@{
+    ViewData["Title"] = "手形・債権管理";
+    var back = Uri.EscapeDataString(Model.CurrentUrl);
+    var states = Model.Rows.ToDictionary(r => r.NoteId.ToString(), r => new { open = r.IsOpen, receivable = r.IsReceivable });
+}
+<div class="page-header">
+    <h1>手形・債権管理</h1>
+    <p>受取手形・支払手形・でんさい・ファクタリングを 1 枚ずつ管理します。期日までの動きはすべて記録に残ります。</p>
+</div>
+
+<form method="get" class="filter">
+    <label>区分
+        <select asp-for="Kind">
+            @for (var i = 0; i < NotesModel.Kinds.Length; i++) { <option value="@i">@NotesModel.Kinds[i]</option> }
+        </select>
+    </label>
+    <label>種類
+        <select asp-for="Instrument">
+            @for (var i = 0; i < NotesModel.Instruments.Length; i++) { <option value="@i">@NotesModel.Instruments[i]</option> }
+        </select>
+    </label>
+    <label>状態
+        <select asp-for="Status">
+            @for (var i = 0; i < NotesModel.Statuses.Length; i++) { <option value="@i">@NotesModel.Statuses[i]</option> }
+        </select>
+    </label>
+    <label>取引先
+        <select asp-for="Partner" class="w-l">
+            <option value="">すべて</option>
+            @foreach (var p in Model.Partners) { <option value="@p.PartnerCode">@p.PartnerCode @p.PartnerName</option> }
+        </select>
+    </label>
+    <label>期日 <input asp-for="From" type="date" /> 〜 <input asp-for="To" type="date" /></label>
+    <label class="field-inline"><input type="checkbox" name="OpenOnly" value="true" @(Model.OpenOnly == true ? "checked" : "") /><input type="hidden" name="OpenOnly" value="false" /> 保有中だけ</label>
+    <input asp-for="Keyword" placeholder="番号・振出人" class="w-m" />
+    <button type="submit" class="btn primary">検索</button>
+</form>
+
+<form method="post" id="actions">
+    <div class="toolbar">
+        <a class="btn primary" href="/Accounting/NoteEdit?kind=@Codes.NoteReceivable&returnUrl=@back">受取を登録</a>
+        <a class="btn" href="/Accounting/NoteEdit?kind=@Codes.NotePayable&returnUrl=@back">振出を登録</a>
+        <a class="btn primary note-op" data-need="open" data-grid="grid" data-need-select="対象の証書を選択してください。" data-nav="/Accounting/NoteAction?id={id}&mode=Settle&returnUrl=@back">決済</a>
+        <a class="btn note-op" data-need="receivable" data-grid="grid" data-need-select="対象の証書を選択してください。" data-nav="/Accounting/NoteAction?id={id}&mode=Discount&returnUrl=@back">割引</a>
+        <a class="btn note-op" data-need="receivable" data-grid="grid" data-need-select="対象の証書を選択してください。" data-nav="/Accounting/NoteAction?id={id}&mode=Endorse&returnUrl=@back">裏書譲渡</a>
+        <a class="btn note-op" data-need="receivable" data-grid="grid" data-need-select="対象の証書を選択してください。" data-nav="/Accounting/NoteAction?id={id}&mode=Factor&returnUrl=@back">ファクタリング</a>
+        <a class="btn note-op" data-need="open" data-grid="grid" data-need-select="対象の証書を選択してください。" data-nav="/Accounting/NoteAction?id={id}&mode=Jump&returnUrl=@back">期日の延期</a>
+        <a class="btn danger note-op" data-need="receivable" data-grid="grid" data-need-select="対象の証書を選択してください。" data-nav="/Accounting/NoteAction?id={id}&mode=Dishonor&returnUrl=@back">不渡</a>
+        <button type="submit" class="btn danger note-op" data-need="open" asp-page-handler="Cancel" data-grid="grid" data-need-select="対象の証書を選択してください。"
+                data-confirm="{label} を取り消します。&#10;&#10;発生の仕訳は赤伝で戻り、消し込みも元に戻ります。よろしいですか。">取り消し</button>
+        <span class="spacer"></span>
+        <span class="summary">@Model.Summary</span>
+    </div>
+
+    <div class="card">
+        <partial name="_Grid" model="Model.Grid" />
+    </div>
+</form>
+
+<div class="toolbar">
+    <partial name="_ReportButtons" model='new ReportButtons(ReportCatalog.NoteList)' />
+</div>
+
+<div class="card">
+    <h2>この証書の動き <span class="hint" id="events-head"></span></h2>
+    <div id="events-box">
+        <div class="grid-wrap"><table class="grid"><tbody><tr class="empty"><td>証書を選ぶと動きが出ます。</td></tr></tbody></table></div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+(function () {
+    var states = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(states));
+    var grid = document.getElementById('grid');
+    var box = document.getElementById('events-box');
+    var head = document.getElementById('events-head');
+
+    /* 状態に応じて、できる操作だけを押せるようにする (WinForms 版 UpdateButtons) */
+    function updateButtons(key) {
+        var s = key ? states[key] : null;
+        var open = !!(s && s.open);
+        var receivable = open && s.receivable;
+        document.querySelectorAll('.note-op').forEach(function (b) {
+            var ok = b.dataset.need === 'receivable' ? receivable : open;
+            b.classList.toggle('disabled', !ok);
+            if (b.tagName === 'BUTTON') b.disabled = !ok;
+        });
+    }
+
+    function show(key, label) {
+        updateButtons(key);
+        if (!key) return;
+        head.textContent = label || '';
+        fetch('?handler=Events&id=' + encodeURIComponent(key), { credentials: 'same-origin' })
+            .then(function (r) { return r.text(); })
+            .then(function (html) { box.innerHTML = html; });
+    }
+    grid.addEventListener('grid-select', function (e) { show(e.detail.key, e.detail.label); });
+    var first = grid.querySelector('tbody tr.selected');
+    if (first) show(first.dataset.key, first.dataset.label); else updateButtons(null);
+})();
+</script>
+}

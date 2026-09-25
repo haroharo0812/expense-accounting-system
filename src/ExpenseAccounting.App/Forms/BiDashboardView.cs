@@ -5,59 +5,44 @@ namespace ExpenseAccounting.App.Forms;
 
 /// <summary>
 /// 経営ダッシュボード。数字は他の画面にもあるので、
-/// ここは「ひと目で傾向が分かる」ことに寄せ、4 つのグラフを並べる。
+/// ここは「ひと目で傾向が分かる」ことに寄せる。
 ///
-///   ・月次の収益と費用 (棒) + 予算の収益 (折れ線)
-///   ・月次の利益の推移 (折れ線)
-///   ・部門別の売上高 (横棒)
-///   ・費用の内訳 (円)
+/// 何を・どの形で・何枚並べるかは、[表示設定] から変えられる
+/// (m_bi_layout / m_bi_layout_card)。
+/// 設定が 1 つも無ければ BiMetricCatalog.DefaultCards() の 4 枚を出すので、
+/// 何もしなくても今までと同じ画面になる。
 /// </summary>
 public sealed class BiDashboardView : ViewBase
 {
-    private readonly ChartPanel _trend = new() { Dock = DockStyle.Fill };
-    private readonly ChartPanel _profit = new() { Dock = DockStyle.Fill };
-    private readonly ChartPanel _byDept = new() { Dock = DockStyle.Fill };
-    private readonly ChartPanel _breakdown = new() { Dock = DockStyle.Fill };
-
     private readonly ComboBox _year = Ui.Combo(100);
     private readonly ComboBox _dept = Ui.Combo(160);
 
+    private readonly Panel _kpi;
     private readonly Label _kpiRevenue = new() { Font = Ui.FontBigNum, ForeColor = Ui.Primary, AutoSize = true };
     private readonly Label _kpiProfit = new() { Font = Ui.FontBigNum, ForeColor = Ui.Accent, AutoSize = true };
     private readonly Label _kpiNote = new() { Font = Ui.FontBase, ForeColor = Ui.TextSub, AutoSize = true };
 
+    private readonly Panel _board = new() { Dock = DockStyle.Fill, BackColor = Ui.Surface, AutoScroll = true };
+
+    private BiLayout _layout = new();
+
     public BiDashboardView(Session session) : base(session)
     {
         var header = Ui.PageHeader("経営ダッシュボード",
-            "売上・利益・予実・部門別の採算をグラフで見ます。数字の内訳は予実対比と管理会計の画面で確認します。");
+            "売上・利益・予実・部門別の採算をグラフで見ます。"
+            + "出す指標とグラフの形は [表示設定] で変えられます。");
 
-        var grid = new TableLayoutPanel
-        {
-            Dock = DockStyle.Fill, BackColor = Ui.Surface, ColumnCount = 2, RowCount = 2,
-        };
-        grid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 55f));
-        grid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 45f));
-        grid.RowStyles.Add(new RowStyle(SizeType.Percent, 50f));
-        grid.RowStyles.Add(new RowStyle(SizeType.Percent, 50f));
+        _kpi = BuildKpi();
 
-        Panel Card(string title, ChartPanel chart)
-        {
-            var card = Ui.Card(title);
-            card.Dock = DockStyle.Fill;
-            card.Controls.Add(chart);
-            return card;
-        }
-
-        grid.Controls.Add(Card("月次の収益と費用", _trend), 0, 0);
-        grid.Controls.Add(Card("費用の内訳", _breakdown), 1, 0);
-        grid.Controls.Add(Card("月次の利益の推移", _profit), 0, 1);
-        grid.Controls.Add(Card("部門別の売上高", _byDept), 1, 1);
-
-        Controls.Add(grid);
-        Controls.Add(BuildKpi());
+        Controls.Add(_board);
+        Controls.Add(_kpi);
         Controls.Add(BuildFilter());
         Controls.Add(header);
     }
+
+    /*================================================================
+     * 上の部分
+     *==============================================================*/
 
     private Panel BuildFilter()
     {
@@ -83,6 +68,10 @@ public sealed class BiDashboardView : ViewBase
         refresh.Click += (_, _) => ReloadData();
         Add(refresh, 110);
 
+        var settings = Ui.NormalButton("表示設定", 100);
+        settings.Click += (_, _) => OpenSettings();
+        Add(settings, 110);
+
         return panel;
     }
 
@@ -97,12 +86,10 @@ public sealed class BiDashboardView : ViewBase
 
         var revenueLabel = Ui.Caption("年度累計の売上高");
         revenueLabel.Location = new Point(16, 10);
-
         _kpiRevenue.Location = new Point(16, 28);
 
         var profitLabel = Ui.Caption("営業利益");
         profitLabel.Location = new Point(360, 10);
-
         _kpiProfit.Location = new Point(360, 28);
 
         _kpiNote.Location = new Point(700, 32);
@@ -110,6 +97,18 @@ public sealed class BiDashboardView : ViewBase
         panel.Controls.AddRange(new Control[] { revenueLabel, _kpiRevenue, profitLabel, _kpiProfit, _kpiNote });
         return panel;
     }
+
+    private void OpenSettings()
+    {
+        using var form = new BiLayoutForm(Session);
+        if (form.ShowDialog(this) != DialogResult.OK) return;
+
+        ReloadData();
+    }
+
+    /*================================================================
+     * 集計と描画
+     *==============================================================*/
 
     public override void ReloadData()
     {
@@ -125,6 +124,8 @@ public sealed class BiDashboardView : ViewBase
             _dept.SelectedIndex = 0;
         }
 
+        _layout = ResolveLayout();
+
         var year = (int)(_year.SelectedItem ?? DateTime.Today.Year);
         var dept = _dept.SelectedItem is Department d ? d.DeptCode : null;
 
@@ -133,7 +134,29 @@ public sealed class BiDashboardView : ViewBase
         var breakdown = Session.Management.GetExpenseBreakdown(year, null, null, dept);
         var total = Session.Management.GetProfitTotal(year, null, null);
 
-        /*--- KPI ---*/
+        DrawKpi(trend, total);
+        DrawBoard(trend, byDept, breakdown);
+    }
+
+    private BiLayout ResolveLayout()
+    {
+        try
+        {
+            return Session.Layouts.ResolveBiLayout(Session.CurrentUser.UserId);
+        }
+        catch (Exception)
+        {
+            /* 設定の表がまだ無いデータベース (07_layout_schema.sql が未適用) でも、
+               画面そのものは今までどおり出す */
+            return new BiLayout { LayoutName = "既定", Cards = BiMetricCatalog.DefaultCards() };
+        }
+    }
+
+    private void DrawKpi(List<MonthlyTrend> trend, ManagementProfit total)
+    {
+        _kpi.Visible = _layout.ShowKpi;
+        if (!_layout.ShowKpi) return;
+
         _kpiRevenue.Text = $"{total.Revenue:N0} 円";
         _kpiProfit.Text = $"{total.OperatingProfit:N0} 円";
         _kpiProfit.ForeColor = total.IsProfitable ? Ui.Accent : Ui.Danger;
@@ -145,35 +168,236 @@ public sealed class BiDashboardView : ViewBase
             ? "この年度の収益予算が登録されていません。"
             : $"売上予算 {budgetRevenue:N0} 円 に対する達成率 {rate:0.0}%　"
               + $"限界利益率 {total.MarginalRate:0.0}%";
+    }
 
-        /*--- 月次の収益と費用 ---*/
-        _trend.Kind = ChartKind.Bar;
-        _trend.SetData(
-            trend.Select(t => t.PeriodName),
-            new ChartSeries("収益", ChartPanel.PaletteAt(0), trend.Select(t => t.Revenue)),
-            new ChartSeries("費用", ChartPanel.PaletteAt(2), trend.Select(t => t.Expense)),
-            new ChartSeries("収益 (予算)", ChartPanel.PaletteAt(1), trend.Select(t => t.BudgetRevenue)) { AsLine = true });
+    private void DrawBoard(
+        List<MonthlyTrend> trend,
+        List<ManagementProfit> byDept,
+        List<(string Name, decimal Amount)> breakdown)
+    {
+        _board.SuspendLayout();
+        foreach (Control c in _board.Controls) c.Dispose();
+        _board.Controls.Clear();
 
-        /*--- 月次の利益 ---*/
-        _profit.Kind = ChartKind.Line;
-        _profit.SetData(
-            trend.Select(t => t.PeriodName),
-            new ChartSeries("利益 (実績)", ChartPanel.PaletteAt(1), trend.Select(t => t.Profit)) { AsLine = true },
-            new ChartSeries("利益 (予算)", ChartPanel.PaletteAt(4), trend.Select(t => t.BudgetProfit)) { AsLine = true });
+        var cards = _layout.VisibleCards;
 
-        /*--- 部門別の売上高 ---*/
-        var withSales = byDept.Where(p => p.Revenue != 0m).OrderByDescending(p => p.Revenue).ToList();
-        _byDept.Kind = ChartKind.HorizontalBar;
-        _byDept.EmptyText = "売上のある部門がありません。";
-        _byDept.SetData(
-            withSales.Select(p => p.DeptName),
-            new ChartSeries("売上高", ChartPanel.PaletteAt(0), withSales.Select(p => p.Revenue)));
+        var grid = new TableLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            BackColor = Ui.Surface,
+            ColumnCount = Math.Max(1, _layout.ColumnCount),
+            AutoScroll = true,
+        };
 
-        /*--- 費用の内訳 ---*/
-        _breakdown.Kind = ChartKind.Pie;
-        _breakdown.EmptyText = "費用の実績がありません。";
-        _breakdown.SetData(
-            breakdown.Select(b => b.Name),
-            new ChartSeries("費用", ChartPanel.PaletteAt(0), breakdown.Select(b => b.Amount)));
+        for (var i = 0; i < grid.ColumnCount; i++)
+            grid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f / grid.ColumnCount));
+
+        /* 何行必要かを、占める列数から先に数える */
+        var used = 0;
+        foreach (var card in cards) used += Math.Min(card.ColumnSpan, grid.ColumnCount);
+        var rows = Math.Max(1, (int)Math.Ceiling((double)used / grid.ColumnCount));
+
+        grid.RowCount = rows;
+        for (var i = 0; i < rows; i++)
+            grid.RowStyles.Add(new RowStyle(SizeType.Absolute, _layout.CardHeight));
+
+        foreach (var card in cards)
+        {
+            var span = Math.Min(Math.Max(1, card.ColumnSpan), grid.ColumnCount);
+            var content = BuildCardContent(card, trend, byDept, breakdown);
+
+            var panel = Ui.Card(card.EffectiveTitle);
+            panel.Dock = DockStyle.Fill;
+            panel.Margin = new Padding(0, 0, 10, 10);
+            panel.Controls.Add(content);
+
+            grid.Controls.Add(panel);
+            grid.SetColumnSpan(panel, span);
+        }
+
+        _board.Controls.Add(grid);
+        _board.ResumeLayout();
+    }
+
+    /*================================================================
+     * カード 1 枚
+     *==============================================================*/
+
+    private Control BuildCardContent(
+        BiLayoutCard card,
+        List<MonthlyTrend> trend,
+        List<ManagementProfit> byDept,
+        List<(string Name, decimal Amount)> breakdown)
+    {
+        var data = BuildMetric(card, trend, byDept, breakdown);
+
+        if (card.ChartKind == ChartKinds.Table) return BuildTable(data);
+
+        var chart = new ChartPanel
+        {
+            Dock = DockStyle.Fill,
+            Kind = ToChartKind(card.ChartKind),
+            ShowLegend = card.ShowLegend,
+            ShowValues = card.ShowValue,
+            EmptyText = "この条件では表示するデータがありません。",
+        };
+
+        if (data.IsRate) chart.ValueSuffix = "%";
+
+        chart.SetData(data.Labels, data.Series.Select((s, i) =>
+            new ChartSeries(s.Name, ChartPanel.PaletteAt(s.ColorIndex), s.Values) { AsLine = s.AsLine })
+            .ToArray());
+
+        return chart;
+    }
+
+    private static ChartKind ToChartKind(string kind) => kind switch
+    {
+        ChartKinds.Line => ChartKind.Line,
+        ChartKinds.HorizontalBar => ChartKind.HorizontalBar,
+        ChartKinds.Pie => ChartKind.Pie,
+        _ => ChartKind.Bar,
+    };
+
+    /// <summary>「表」で出すときの中身。グラフと同じ数字を、そのまま並べる。</summary>
+    private static Control BuildTable(MetricData data)
+    {
+        var grid = Ui.Grid();
+        grid.Columns.Add(Ui.Col("Label", "項目", 150));
+
+        foreach (var s in data.Series)
+        {
+            var col = data.IsRate
+                ? Ui.Col("S" + grid.Columns.Count, s.Name, 110, rightAlign: true, format: "#,##0.0")
+                : Ui.MoneyCol("S" + grid.Columns.Count, s.Name, 120);
+            grid.Columns.Add(col);
+        }
+
+        for (var i = 0; i < data.Labels.Count; i++)
+        {
+            var values = new object?[data.Series.Count + 1];
+            values[0] = data.Labels[i];
+            for (var s = 0; s < data.Series.Count; s++)
+                values[s + 1] = i < data.Series[s].Values.Count ? data.Series[s].Values[i] : null;
+
+            Ui.AddRow(grid, values);
+        }
+
+        return grid;
+    }
+
+    /*================================================================
+     * 指標ごとの数字
+     *==============================================================*/
+
+    /// <summary>グラフ 1 枚ぶんの数字。表で出すときも同じものを使う。</summary>
+    private sealed class MetricData
+    {
+        public List<string> Labels { get; } = new();
+        public List<MetricSeries> Series { get; } = new();
+
+        /// <summary>金額ではなく率か (縦軸の単位を変える)。</summary>
+        public bool IsRate { get; set; }
+    }
+
+    private sealed class MetricSeries
+    {
+        public string Name { get; init; } = "";
+        public int ColorIndex { get; init; }
+        public bool AsLine { get; init; }
+        public List<decimal> Values { get; init; } = new();
+    }
+
+    private static MetricData BuildMetric(
+        BiLayoutCard card,
+        List<MonthlyTrend> trend,
+        List<ManagementProfit> byDept,
+        List<(string Name, decimal Amount)> breakdown)
+    {
+        var data = new MetricData();
+
+        switch (card.MetricKey)
+        {
+            case BiMetricCatalog.MonthlyRevenueExpense:
+                data.Labels.AddRange(trend.Select(t => t.PeriodName));
+                data.Series.Add(new MetricSeries { Name = "収益", ColorIndex = 0, Values = trend.Select(t => t.Revenue).ToList() });
+                data.Series.Add(new MetricSeries { Name = "費用", ColorIndex = 2, Values = trend.Select(t => t.Expense).ToList() });
+                data.Series.Add(new MetricSeries { Name = "収益 (予算)", ColorIndex = 1, AsLine = true, Values = trend.Select(t => t.BudgetRevenue).ToList() });
+                break;
+
+            case BiMetricCatalog.MonthlyProfit:
+                data.Labels.AddRange(trend.Select(t => t.PeriodName));
+                data.Series.Add(new MetricSeries { Name = "利益 (実績)", ColorIndex = 1, AsLine = card.ChartKind == ChartKinds.Line, Values = trend.Select(t => t.Profit).ToList() });
+                data.Series.Add(new MetricSeries { Name = "利益 (予算)", ColorIndex = 4, AsLine = card.ChartKind == ChartKinds.Line, Values = trend.Select(t => t.BudgetProfit).ToList() });
+                break;
+
+            case BiMetricCatalog.MonthlyRevenueCumulative:
+                data.Labels.AddRange(trend.Select(t => t.PeriodName));
+                data.Series.Add(new MetricSeries { Name = "売上高 (累計)", ColorIndex = 0, AsLine = card.ChartKind == ChartKinds.Line, Values = Cumulative(trend.Select(t => t.Revenue)) });
+                data.Series.Add(new MetricSeries { Name = "予算 (累計)", ColorIndex = 1, AsLine = card.ChartKind == ChartKinds.Line, Values = Cumulative(trend.Select(t => t.BudgetRevenue)) });
+                break;
+
+            case BiMetricCatalog.BudgetAchievement:
+                data.IsRate = true;
+                data.Labels.AddRange(trend.Select(t => t.PeriodName));
+                data.Series.Add(new MetricSeries { Name = "達成率", ColorIndex = 1, AsLine = card.ChartKind == ChartKinds.Line, Values = trend.Select(t => t.RevenueRate).ToList() });
+                break;
+
+            case BiMetricCatalog.DeptRevenue:
+                Fill(data, card, byDept.Select(p => (p.DeptName, p.Revenue)), "売上高", 0);
+                break;
+
+            case BiMetricCatalog.DeptProfit:
+                Fill(data, card, byDept.Select(p => (p.DeptName, p.OperatingProfit)), "営業利益", 1);
+                break;
+
+            case BiMetricCatalog.DeptMarginRate:
+                data.IsRate = true;
+                Fill(data, card, byDept.Where(p => p.Revenue != 0m).Select(p => (p.DeptName, p.MarginalRate)), "限界利益率", 3);
+                break;
+
+            case BiMetricCatalog.ExpenseBreakdown:
+                Fill(data, card, breakdown.Select(b => (b.Name, b.Amount)), "費用", 0);
+                break;
+        }
+
+        return data;
+    }
+
+    /// <summary>期首からの積み上げ。</summary>
+    private static List<decimal> Cumulative(IEnumerable<decimal> values)
+    {
+        var list = new List<decimal>();
+        var sum = 0m;
+        foreach (var v in values) { sum += v; list.Add(sum); }
+        return list;
+    }
+
+    /// <summary>
+    /// 区分別の指標 (部門別・科目別) を、並べ替えと上位 N 件の設定どおりに詰める。
+    /// 金額が 0 のものは、並べても読み取れる情報が無いので落とす。
+    /// </summary>
+    private static void Fill(
+        MetricData data, BiLayoutCard card,
+        IEnumerable<(string Name, decimal Value)> source, string seriesName, int colorIndex)
+    {
+        var rows = source.Where(r => r.Value != 0m).ToList();
+
+        rows = card.SortMode switch
+        {
+            SortModes.Desc => rows.OrderByDescending(r => r.Value).ToList(),
+            SortModes.Asc => rows.OrderBy(r => r.Value).ToList(),
+            _ => rows,
+        };
+
+        if (card.TopN > 0 && rows.Count > card.TopN) rows = rows.Take(card.TopN).ToList();
+
+        data.Labels.AddRange(rows.Select(r => r.Name));
+        data.Series.Add(new MetricSeries
+        {
+            Name = seriesName,
+            ColorIndex = colorIndex,
+            Values = rows.Select(r => r.Value).ToList(),
+        });
     }
 }

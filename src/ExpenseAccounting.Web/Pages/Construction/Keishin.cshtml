@@ -1,0 +1,118 @@
+@page
+@model ExpenseAccounting.Web.Pages.Construction.KeishinModel
+@{
+    ViewData["Title"] = "経営事項審査";
+    var back = Uri.EscapeDataString(Model.CurrentUrl);
+    var k = Model.Current;
+}
+<div class="page-header">
+    <h1>経営事項審査</h1>
+    <p>完成工事高と技術職員を集計し、総合評定値 P を試算します。提出用の資料も出力できます。</p>
+</div>
+
+<div class="split" style="grid-template-columns: minmax(0, 2fr) minmax(0, 3fr)">
+    <div class="card">
+        <h2>経審の申請</h2>
+        <partial name="_Grid" model="Model.ListGrid" />
+        <p class="hint">行を選ぶと、右に内訳を出します。</p>
+    </div>
+
+    <div class="card">
+        <h2>内訳@(k is null ? "" : $" - {k.KeishinNo} {k.Title}")</h2>
+        <div class="tabs">
+            @foreach (var (key, name) in ExpenseAccounting.Web.Pages.Construction.KeishinModel.Tabs)
+            {
+                <a class="@(Model.Tab == key ? "active" : "")" href="@Model.SelfUrl(Model.Id, key)">@name</a>
+            }
+        </div>
+        @switch (Model.Tab)
+        {
+            case "engineers":
+                <partial name="_Grid" model="Model.EngineersGrid" />
+                break;
+            case "roster":
+                <partial name="_Grid" model="Model.Roster" />
+                <p class="hint">行をダブルクリックすると技術職員を編集します。</p>
+                break;
+            case "projects":
+                <partial name="_Grid" model="Model.ProjectsGrid" />
+                break;
+            case "rules":
+                <partial name="_Grid" model="Model.Rules" />
+                <p class="hint">オレンジ色の行は、告示の数値へまだ入れ替えていない「仮置き」の行です。</p>
+                break;
+            default:
+                <partial name="_Grid" model="Model.Works" />
+                break;
+        }
+    </div>
+</div>
+
+<div class="card">
+    <h2>評点</h2>
+    <div class="pre @(Model.ScoresPending ? "text-sub" : "")">@Model.ScoresText</div>
+</div>
+
+@if (!string.IsNullOrEmpty(Model.WarningText))
+{
+    <div class="flash warn">@Model.WarningText</div>
+}
+
+<form method="post" class="toolbar">
+    <input type="hidden" name="Id" value="@Model.Id" />
+    <button type="button" class="btn primary" id="open-create">新規作成</button>
+    <button type="submit" class="btn" asp-page-handler="CollectWorks">完成工事高を集計</button>
+    <button type="submit" class="btn" asp-page-handler="CollectEngineers">技術職員を集計</button>
+    <button type="submit" class="btn primary" asp-page-handler="Calculate">評点を試算</button>
+    <a class="btn" href="/Construction/EngineerEdit?returnUrl=@back">技術者を追加</a>
+    <a class="btn" href="@Model.HandlerUrl("Export")" title="様式そのものではなく、様式に転記するための集計データです。">帳票を出力</a>
+    @if (k is not null)
+    {
+        <button type="submit" class="btn danger" asp-page-handler="Delete" data-confirm="@k.KeishinNo を削除します。">削除</button>
+    }
+    else
+    {
+        <button type="button" class="btn danger" disabled>削除</button>
+    }
+</form>
+<p class="hint">@Model.SummaryText　／　「帳票を出力」は工事経歴書・工事施工金額・技術職員名簿・評点の内訳の CSV を ZIP にまとめてダウンロードします (様式そのものではなく、様式に転記するための集計データです)。</p>
+
+@* 経営事項審査の新規作成 (WinForms 版 KeishinCreateForm) *@
+<dialog class="dialog" id="create-dialog">
+    <form method="post">
+        <h3>経営事項審査の新規作成</h3>
+        <div class="form-grid">
+            <label asp-for="NewYear">対象年度</label>
+            <input asp-for="NewYear" type="number" min="2000" max="2999" class="w-s" />
+            <label asp-for="NewBaseDate">審査基準日</label>
+            <input asp-for="NewBaseDate" type="date" class="w-m" />
+            <label asp-for="NewTitle" class="req">件名</label>
+            <input asp-for="NewTitle" class="w-full" maxlength="200" id="new-title" />
+            <label></label>
+            <span class="hint">審査基準日は、通常は直前の決算日です。</span>
+        </div>
+        <div class="dialog-buttons">
+            <button type="submit" class="btn primary" asp-page-handler="Create" id="create-ok">作成</button>
+            <button type="button" class="btn" id="create-cancel">キャンセル</button>
+        </div>
+    </form>
+</dialog>
+
+@section Scripts {
+<script>
+(function () {
+    /* 申請を選んだら内訳を出す (WinForms 版の SelectionChanged) */
+    var list = document.getElementById('list');
+    if (list) list.addEventListener('grid-select', function (e) {
+        if (e.detail.key && e.detail.key !== '@Model.Id') location.href = '/Construction/Keishin?id=' + encodeURIComponent(e.detail.key) + '&tab=@Model.Tab';
+    });
+
+    var dlg = document.getElementById('create-dialog');
+    document.getElementById('open-create').addEventListener('click', function () { dlg.showModal(); });
+    document.getElementById('create-cancel').addEventListener('click', function () { dlg.close(); });
+    document.getElementById('create-ok').addEventListener('click', function (e) {
+        if (!document.getElementById('new-title').value.trim()) { e.preventDefault(); alert('件名を入力してください。'); }
+    });
+})();
+</script>
+}
