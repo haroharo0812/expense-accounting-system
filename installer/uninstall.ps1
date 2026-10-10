@@ -137,6 +137,13 @@ if (Test-Path $menuDir) {
     Write-Host '  OK   スタートメニューの項目を削除しました。' -ForegroundColor Green
 }
 
+# --- 「アプリと機能」の登録 (セットアップ EXE で入れた場合) ----------------
+$uninstallKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\WorkflowKikan'
+if (Test-Path $uninstallKey) {
+    Remove-Item $uninstallKey -Recurse -Force
+    Write-Host '  OK   「アプリと機能」の登録を削除しました。' -ForegroundColor Green
+}
+
 # --- 本体 -------------------------------------------------------------
 # 自分自身 (uninstall.ps1) が実行中のため、別プロセスに削除させる
 $target = $InstallDir

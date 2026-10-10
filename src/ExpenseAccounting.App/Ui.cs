@@ -26,6 +26,61 @@ public static class Ui
     public static readonly Font FontBigNum  = new("Yu Gothic UI", 20f, FontStyle.Bold);
 
     /*================================================================
+     * アイコン (Segoe Fluent Icons)
+     *==============================================================*/
+
+    private static string? _iconFamily;
+
+    /// <summary>
+    /// アイコン用のフォント名。Windows 11 の Segoe Fluent Icons を優先し、
+    /// 無い環境 (Windows 10) では同じ文字コードを持つ Segoe MDL2 Assets を使う。
+    /// </summary>
+    public static string IconFamily
+    {
+        get
+        {
+            if (_iconFamily is not null) return _iconFamily;
+            var installed = FontFamily.Families.Select(f => f.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            _iconFamily = installed.Contains("Segoe Fluent Icons") ? "Segoe Fluent Icons" : "Segoe MDL2 Assets";
+            return _iconFamily;
+        }
+    }
+
+    private static readonly Dictionary<float, Font> _iconFonts = new();
+
+    /// <summary>アイコン用フォント (サイズごとに使い回す)。</summary>
+    public static Font IconFont(float size)
+    {
+        if (!_iconFonts.TryGetValue(size, out var f))
+        {
+            f = new Font(IconFamily, size, GraphicsUnit.Point);
+            _iconFonts[size] = f;
+        }
+        return f;
+    }
+
+    /// <summary>アイコン 1 文字を矩形の中央に描く。</summary>
+    public static void DrawGlyph(Graphics g, string glyph, float size, Color color, RectangleF rect)
+    {
+        using var brush = new SolidBrush(color);
+        using var fmt = new StringFormat(StringFormat.GenericTypographic)
+        {
+            Alignment = StringAlignment.Center,
+            LineAlignment = StringAlignment.Center,
+        };
+        var old = g.TextRenderingHint;
+        g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
+        g.DrawString(glyph, IconFont(size), brush, rect, fmt);
+        g.TextRenderingHint = old;
+    }
+
+    /// <summary>2 色を混ぜる (amount = 0 で a、1 で b)。</summary>
+    public static Color Blend(Color a, Color b, float amount) => Color.FromArgb(
+        (int)(a.R + (b.R - a.R) * amount),
+        (int)(a.G + (b.G - a.G) * amount),
+        (int)(a.B + (b.B - a.B) * amount));
+
+    /*================================================================
      * ボタン
      *==============================================================*/
 
