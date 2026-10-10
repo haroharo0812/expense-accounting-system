@@ -1,6 +1,6 @@
 using ExpenseAccounting.Core.Models;
 
-namespace ExpenseAccounting.App.Navigation;
+namespace ExpenseAccounting.Core.Navigation;
 
 /// <summary>
 /// レーンの中の並べ方。
@@ -34,10 +34,10 @@ public sealed record MenuGroup(
 }
 
 /// <summary>
-/// WinForms 版のメニュー構成。
+/// WinForms 版・ASP.NET 版で共有するメニュー構成。
 ///
 /// m_feature の CategoryName は Web 版と共有しているため変えず、
-/// WinForms 版だけここで<b>業務の流れ</b>に沿って並べ直す。
+/// 画面側 (WinForms 版・ASP.NET 版) はここで<b>業務の流れ</b>に沿って並べ直す。
 ///   - 業種別業務 : 購買・販売 / 工事 / 製造 / 製造小売 を、業務を進める順に並べる
 ///   - 経理財務・人事総務 : 業種に関係なく会社全体で行う業務をまとめる
 ///   - 検索・BI分析 : 帳票 (検索系) と BI をまとめる
@@ -47,7 +47,7 @@ public sealed record MenuGroup(
 /// </summary>
 public static class MenuLayout
 {
-    /// <summary>業務メニュー画面 (ログイン直後に開く)。m_feature には無い、WinForms 版だけの画面。</summary>
+    /// <summary>業務メニュー画面 (ログイン直後に開く)。m_feature には無く、すべての版に共通の画面。</summary>
     public const string HomeKey = "home.menu";
 
     /// <summary>載っていない機能を集める区分の ID。</summary>
@@ -56,66 +56,66 @@ public static class MenuLayout
     /// <summary>Segoe Fluent Icons の文字。</summary>
     public static class Glyphs
     {
-        public const string Menu      = "";
-        public const string Home      = "";
-        public const string Dashboard = "";
-        public const string Message   = "";
-        public const string Add       = "";
-        public const string Card      = "";
-        public const string Check     = "";
-        public const string Folder    = "";
-        public const string Document  = "";
-        public const string Checklist = "";
-        public const string Tag       = "";
-        public const string Calc      = "";
-        public const string Clipboard = "";
-        public const string Cart      = "";
-        public const string Swap      = "";
-        public const string Invoice   = "";
-        public const string Bank      = "";
-        public const string Import    = "";
-        public const string Pie       = "";
-        public const string Project   = "";
-        public const string Ruler     = "";
-        public const string Contract  = "";
-        public const string Clock     = "";
-        public const string Gauge     = "";
-        public const string Report    = "";
-        public const string Flag      = "";
-        public const string Nodes     = "";
-        public const string Calendar  = "";
-        public const string Gears     = "";
-        public const string Box       = "";
-        public const string Outsource = "";
-        public const string Shelves   = "";
-        public const string Shop      = "";
-        public const string Area      = "";
-        public const string Database  = "";
-        public const string Export    = "";
-        public const string Book      = "";
-        public const string List      = "";
-        public const string Page      = "";
-        public const string DateTime  = "";
-        public const string Accept    = "";
-        public const string Setting   = "";
-        public const string Contact   = "";
-        public const string People    = "";
-        public const string Search    = "";
-        public const string Grid      = "";
-        public const string Sliders   = "";
-        public const string UpDown    = "";
-        public const string Copy      = "";
-        public const string Group     = "";
-        public const string History   = "";
-        public const string Network   = "";
-        public const string Pulse     = "";
-        public const string Sync      = "";
-        public const string Key       = "";
-        public const string Logout    = "";
-        public const string Chevron   = "";
-        public const string ChevronDn = "";
-        public const string Building  = "";
-        public const string Apps      = "";
+        public const string Menu      = "\uE700";
+        public const string Home      = "\uE80F";
+        public const string Dashboard = "\uF246";
+        public const string Message   = "\uE8BD";
+        public const string Add       = "\uE710";
+        public const string Card      = "\uE8C7";
+        public const string Check     = "\uE73A";
+        public const string Folder    = "\uE8F4";
+        public const string Document  = "\uE8A5";
+        public const string Checklist = "\uE9D5";
+        public const string Tag       = "\uE8EC";
+        public const string Calc      = "\uE8EF";
+        public const string Clipboard = "\uF0E3";
+        public const string Cart      = "\uE7BF";
+        public const string Swap      = "\uE8AB";
+        public const string Invoice   = "\uE8A1";
+        public const string Bank      = "\uE825";
+        public const string Import    = "\uE8B5";
+        public const string Pie       = "\uEB05";
+        public const string Project   = "\uE8B7";
+        public const string Ruler     = "\uEB3C";
+        public const string Contract  = "\uEADF";
+        public const string Clock     = "\uE823";
+        public const string Gauge     = "\uEC4A";
+        public const string Report    = "\uE9F9";
+        public const string Flag      = "\uE7C1";
+        public const string Nodes     = "\uEBD2";
+        public const string Calendar  = "\uE787";
+        public const string Gears     = "\uE9F5";
+        public const string Box       = "\uE7B8";
+        public const string Outsource = "\uE8DE";
+        public const string Shelves   = "\uE8F1";
+        public const string Shop      = "\uE719";
+        public const string Area      = "\uE9D2";
+        public const string Database  = "\uEE94";
+        public const string Export    = "\uE8E5";
+        public const string Book      = "\uE82D";
+        public const string List      = "\uE8FD";
+        public const string Page      = "\uE7C3";
+        public const string DateTime  = "\uEC92";
+        public const string Accept    = "\uE8FB";
+        public const string Setting   = "\uE713";
+        public const string Contact   = "\uE77B";
+        public const string People    = "\uE716";
+        public const string Search    = "\uE721";
+        public const string Grid      = "\uE80A";
+        public const string Sliders   = "\uE9E9";
+        public const string UpDown    = "\uE8CB";
+        public const string Copy      = "\uE8C8";
+        public const string Group     = "\uE902";
+        public const string History   = "\uE81C";
+        public const string Network   = "\uE968";
+        public const string Pulse     = "\uE9D9";
+        public const string Sync      = "\uE895";
+        public const string Key       = "\uE8D7";
+        public const string Logout    = "\uE7E8";
+        public const string Chevron   = "\uE76C";
+        public const string ChevronDn = "\uE70D";
+        public const string Building  = "\uE80A";
+        public const string Apps      = "\uE71D";
     }
 
     private static MenuItemDef I(string key, string glyph) => new(key, glyph);

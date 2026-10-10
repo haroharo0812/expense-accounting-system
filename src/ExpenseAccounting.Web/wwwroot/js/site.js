@@ -297,6 +297,42 @@
     }, true);
     document.querySelectorAll('input.money').forEach(function (i) { i.value = withComma(i.value); });
 
+    /*------------------------------------------------------------
+     * 左メニュー (WinForms 版の SideNav と同じ動き)
+     *   見出しを押すと区分を折りたたむ / ☰ でアイコンだけの細い表示
+     *   どちらもこのブラウザに覚えておく (localStorage)
+     *----------------------------------------------------------*/
+    function loadCollapsed() {
+        try { return JSON.parse(localStorage.getItem('ks.collapsed') || '[]'); } catch (e) { return []; }
+    }
+    function saveCollapsed(list) {
+        try { localStorage.setItem('ks.collapsed', JSON.stringify(list)); } catch (e) { /* 保存できなくても動く */ }
+    }
+
+    var collapsed = loadCollapsed();
+    document.querySelectorAll('.ks-group').forEach(function (g) {
+        // 選んでいる画面の区分は閉じない (WinForms 版と同じ)
+        if (collapsed.indexOf(g.dataset.group) >= 0 && !g.querySelector('.ks-item.selected')) g.classList.add('collapsed');
+    });
+    document.addEventListener('click', function (e) {
+        var head = e.target.closest('[data-ks-group]');
+        if (head) {
+            var g = head.closest('.ks-group');
+            g.classList.toggle('collapsed');
+            var id = head.dataset.ksGroup;
+            var list = loadCollapsed().filter(function (x) { return x !== id; });
+            if (g.classList.contains('collapsed')) list.push(id);
+            saveCollapsed(list);
+            return;
+        }
+        if (e.target.closest('[data-ks-compact]')) {
+            var on = document.documentElement.classList.toggle('ks-compact');
+            try { localStorage.setItem('ks.compact', on ? '1' : '0'); } catch (ex) { /* 同上 */ }
+        }
+    });
+    var current = document.querySelector('.ks-item.selected');
+    if (current && current.scrollIntoView) current.scrollIntoView({ block: 'nearest' });
+
     /* 画面の部品から使えるように */
     window.kikan = {
         selectRow: selectRow,

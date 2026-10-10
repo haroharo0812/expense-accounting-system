@@ -1,5 +1,5 @@
 ﻿using ExpenseAccounting.App.Controls;
-using ExpenseAccounting.App.Navigation;
+using ExpenseAccounting.Core.Navigation;
 using ExpenseAccounting.Core.Models;
 
 namespace ExpenseAccounting.App.Forms;

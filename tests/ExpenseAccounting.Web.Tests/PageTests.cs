@@ -16,7 +16,7 @@ public class PageTests
     public PageTests(WebFixture web) { _web = web; }
 
     private static List<string> MenuLinks(string html) =>
-        Regex.Matches(html, "<a class=\"nav-item[^\"]*\"\\s+href=\"([^\"]+)\"")
+        Regex.Matches(html, "<a class=\"ks-item[^\"]*\"\\s+href=\"([^\"]+)\"")
              .Select(m => WebUtility.HtmlDecode(m.Groups[1].Value))
              .Distinct()
              .ToList();
@@ -68,6 +68,38 @@ public class PageTests
     {
         Skip.IfNot(WebFixture.DbAvailable, "SQL Server に接続できないためスキップします。");
         await OpenAllMenus("keiri", "Pass#2026", "C001");
+    }
+
+    /// <summary>業務メニューのタイルは、左メニューにある画面だけを指す (押しても開けないタイルを出さない)。</summary>
+    [SkippableFact]
+    public async Task 業務メニューは左メニューと同じ画面を流れの順に並べる()
+    {
+        Skip.IfNot(WebFixture.DbAvailable, "SQL Server に接続できないためスキップします。");
+        var client = await _web.LoginAsync("admin", "Admin#2026", "C001");
+        var html = await client.GetStringAsync("/Menu");
+
+        var nav = MenuLinks(html);
+        Assert.Contains("/Menu", nav);
+
+        var tiles = Regex.Matches(html, "<a class=\"ks-tile\" href=\"([^\"]+)\"")
+            .Select(m => WebUtility.HtmlDecode(m.Groups[1].Value)).ToList();
+        Assert.NotEmpty(tiles);
+        Assert.All(tiles, t => Assert.Contains(t, nav));
+
+        // ホーム (業務メニュー・ダッシュボード・掲示板) は上の帯の近道に回すので、それ以外はすべてタイルになる
+        Assert.Equal(
+            nav.Where(l => l is not "/Menu" and not "/Dashboard" and not "/Board").OrderBy(x => x),
+            tiles.OrderBy(x => x));
+
+        // 区分の統合
+        Assert.Contains("経理財務・人事総務", html);
+        Assert.Contains("検索・BI分析", html);
+
+        // 工事の流れ : 工事マスタ → 積算 → 工数 → 出来高 → 工事原価
+        var cons = new[] { "/Construction/Projects", "/Construction/Estimates", "/Construction/Labor", "/Construction/Progress", "/Construction/Cost" }
+            .Select(u => tiles.IndexOf(u)).ToList();
+        Assert.All(cons, i => Assert.True(i >= 0));
+        Assert.Equal(cons.OrderBy(i => i), cons);
     }
 
     [SkippableFact]

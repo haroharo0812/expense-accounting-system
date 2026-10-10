@@ -1,0 +1,71 @@
+@page
+@model MenuModel
+@using ExpenseAccounting.Core.Navigation
+@{
+    ViewData["Title"] = "業務メニュー";
+}
+<div class="ks-board">
+    <div class="ks-hero">
+        <h1>@Model.Greeting</h1>
+        <p>@Model.Subline</p>
+        @if (Model.Actions.Count > 0)
+        {
+            <div class="ks-actions">
+                @foreach (var a in Model.Actions)
+                {
+                    var badge = Model.Menu.BadgeOf(a.Key);
+                    <a class="ks-action @(a.Primary ? "primary" : "")" href="@FeatureRoutes.PathOf(a.Key)">
+                        @ShellMenu.Glyph(a.Glyph)@a.Text
+                        @if (badge > 0)
+                        {
+                            <span class="ks-badge">@(badge > 99 ? "99+" : badge.ToString())</span>
+                        }
+                    </a>
+                }
+            </div>
+        }
+    </div>
+
+    @foreach (var g in Model.Groups)
+    {
+        <section class="ks-card" style="--accent:@ShellMenu.Css(g)">
+            <div class="ks-card-head">
+                <span class="ks-card-icon">@ShellMenu.Glyph(g.Glyph)</span>
+                <div>
+                    <h2>@g.Title</h2>
+                    <p>@g.Description</p>
+                </div>
+            </div>
+            @foreach (var lane in g.Lanes)
+            {
+                var steps = lane.Flow == LaneFlow.Steps && lane.Items.Count > 1;
+                <div class="ks-flow">
+                    <div class="ks-flow-label">
+                        <b>@lane.Title</b>
+                        <span class="ks-tag @(steps ? "steps" : "")">@(steps ? "業務の流れ" : "機能")</span>
+                    </div>
+                    <div class="ks-tiles @(steps ? "steps" : "")">
+                        @{ var n = 0; }
+                        @foreach (var item in lane.Items)
+                        {
+                            n++;
+                            var badge = Model.Menu.BadgeOf(item.Key);
+                            <a class="ks-tile" href="@FeatureRoutes.PathOf(item.Key)" title="@Model.Menu.DescriptionOf(item.Key)">
+                                @if (steps)
+                                {
+                                    <span class="ks-step">@n</span>
+                                }
+                                <span class="ks-tile-icon">@ShellMenu.Glyph(item.Glyph)</span>
+                                <span class="ks-tile-name">@Model.Menu.NameOf(item.Key)</span>
+                                @if (badge > 0)
+                                {
+                                    <span class="ks-badge">@(badge > 99 ? "99+" : badge.ToString())</span>
+                                }
+                            </a>
+                        }
+                    </div>
+                </div>
+            }
+        </section>
+    }
+</div>

@@ -1,12 +1,12 @@
 using System.Reflection;
-using ExpenseAccounting.App.Navigation;
+using ExpenseAccounting.Core.Navigation;
 using ExpenseAccounting.Core.Models;
 
 namespace ExpenseAccounting.Tests;
 
 /// <summary>
-/// WinForms 版のメニュー構成 (MenuLayout)。
-/// ファイルは App から読み込んでコンパイルしている (テストから WinForms の実行ファイルを参照しないため)。
+/// メニュー構成 (MenuLayout。Core にあり WinForms 版と ASP.NET 版が共有)。
+/// ブラウザ版 (React) は同じ定義を JavaScript で持ち、そちらのテストで突き合わせる。
 /// </summary>
 public class MenuLayoutTests
 {
@@ -149,7 +149,7 @@ public class MenuLayoutTests
         Assert.All(MenuLayout.Groups.SelectMany(g => g.Items), i =>
         {
             Assert.Single(i.Glyph);
-            Assert.InRange(i.Glyph[0], '', '');   // 私用領域 (Segoe Fluent Icons)
+            Assert.InRange(i.Glyph[0], '\uE000', '\uF8FF');   // 私用領域 (Segoe Fluent Icons)
         });
     }
 }

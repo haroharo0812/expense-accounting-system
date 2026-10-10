@@ -1,4 +1,4 @@
-using ExpenseAccounting.Core.Data;
+﻿using ExpenseAccounting.Core.Data;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
@@ -74,7 +74,7 @@ public sealed class LoginModel : PageModel
 
         return !string.IsNullOrEmpty(ReturnUrl) && Url.IsLocalUrl(ReturnUrl)
             ? Redirect(ReturnUrl)
-            : Redirect("/Dashboard");
+            : Redirect("/Menu");
     }
 
     /// <summary>
