@@ -38,7 +38,8 @@ internal static class Program
 
     private const string Usage =
         "使い方 : WorkflowKikan_Setup.exe [/S] [--dir パス] [--server インスタンス]\n"
-        + "          [--demo | --no-demo] [--reinit] [--no-sql] [--no-shortcut] [--launch]";
+        + "          [--demo | --no-demo] [--reinit] [--no-sql] [--no-shortcut] [--launch]\n"
+        + "          [--no-aspnet] [--no-react] [--no-odbc]";
 
     private static int RunSilent(SetupOptions options)
     {

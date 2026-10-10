@@ -105,13 +105,18 @@ public sealed class SetupEngine
             Write($"{AppName} {Version} のインストール");
             Write("インストール先 : " + dir);
             Write("SQL Server     : " + _options.Server);
+            Write("入れるもの     : " + string.Join(" / ", ComponentNames(_options)));
 
             // --- 1. 展開 ---------------------------------------------
             Report(2, "アプリケーションを展開しています");
             StopRunningApp(dir);
+            var existed = PreservedFiles.Where(f => File.Exists(Path.Combine(dir, f))).ToList();
             ExtractPayload(dir, cancel, (done, total) =>
-                Progress?.Invoke(2 + (int)(48.0 * done / Math.Max(1, total)), "アプリケーションを展開しています"));
+                Progress?.Invoke(2 + (int)(46.0 * done / Math.Max(1, total)), "アプリケーションを展開しています"));
             EnsureSettings(dir, _options.Server);
+            if (_options.InstallAspNet && !existed.Contains(AspNetSettingsFile))
+                ApplyAspNetServer(dir, _options.Server);
+            if (_options.InstallReact) EnsureReactConfig(dir, _options.Server);
             foreach (var sub in new[] { "receipts", "export" })
                 Directory.CreateDirectory(Path.Combine(dir, sub));
             WriteUninstaller(dir);
@@ -119,9 +124,17 @@ public sealed class SetupEngine
             cancel.ThrowIfCancellationRequested();
 
             // --- 2. SQL Server ----------------------------------------
-            Report(52, "SQL Server を確認しています");
+            Report(50, "SQL Server を確認しています");
             var sqlReady = PrepareSqlServer(dir);
             cancel.ThrowIfCancellationRequested();
+
+            // ブラウザ版は ODBC で SQL Server に繋ぐ (SQL Server の導入で入ることもあるので、その後に見る)
+            if (_options.InstallReact)
+            {
+                Report(66, "ODBC Driver を確認しています (ブラウザ版)");
+                PrepareOdbc();
+                cancel.ThrowIfCancellationRequested();
+            }
 
             // --- 3. データベース --------------------------------------
             Report(70, "データベースを準備しています");
@@ -161,64 +174,129 @@ public sealed class SetupEngine
     }
 
     /*================================================================
+     * 入れるもの (コンポーネント)
+     *
+     * 配布物 (payload.zip) の中は、先頭のフォルダで分けてある。
+     *   core/    Windows フォーム版・DB 初期化ツール・DB スクリプト・ドキュメント → インストール先の直下
+     *   aspnet/  ASP.NET 版 (ランタイム同梱)                                    → インストール先\aspnet
+     *   react/   ブラウザ版 (Node.js 同梱・部品と画面は組み立て済み)              → インストール先\react
+     * core はいつも入れる (データベースを作る道具が入っているため)。
+     *==============================================================*/
+
+    public const string ComponentCore = "core";
+    public const string ComponentAspNet = "aspnet";
+    public const string ComponentReact = "react";
+
+    public const string AspNetSettingsFile = @"aspnet\appsettings.json";
+    public const string ReactConfigFile = @"react\server\config.json";
+    public const string AspNetUrl = "http://localhost:5190/";
+    public const string ReactUrl = "http://localhost:5180/";
+
+    /// <summary>上書きしない設定ファイル (利用者が書き換えるもの)。インストール先からの相対パス。</summary>
+    public static readonly string[] PreservedFiles = { SettingsFile, AspNetSettingsFile, ReactConfigFile };
+
+    public static IEnumerable<string> ComponentNames(SetupOptions o)
+    {
+        yield return "Windows フォーム版";
+        if (o.InstallAspNet) yield return "ASP.NET 版";
+        if (o.InstallReact) yield return "ブラウザ版 (React + Node.js)";
+    }
+
+    /// <summary>
+    /// 配布物の項目名から、どのコンポーネントか と インストール先からの相対パス を求める。
+    /// 先頭が core/ aspnet/ react/ でない項目は core として扱う (フォルダ分けする前の配布物)。
+    /// </summary>
+    public static (string Component, string RelativePath) MapEntry(string entryName)
+    {
+        var name = entryName.Replace('\\', '/');
+        var slash = name.IndexOf('/');
+        var head = slash > 0 ? name.Substring(0, slash) : "";
+        var rest = slash > 0 ? name.Substring(slash + 1) : name;
+
+        if (string.Equals(head, ComponentCore, StringComparison.OrdinalIgnoreCase))
+            return (ComponentCore, rest.Replace('/', '\\'));
+        if (string.Equals(head, ComponentAspNet, StringComparison.OrdinalIgnoreCase))
+            return (ComponentAspNet, (ComponentAspNet + "/" + rest).Replace('/', '\\'));
+        if (string.Equals(head, ComponentReact, StringComparison.OrdinalIgnoreCase))
+            return (ComponentReact, (ComponentReact + "/" + rest).Replace('/', '\\'));
+        return (ComponentCore, name.Replace('/', '\\'));
+    }
+
+    private bool Wants(string component) =>
+        component == ComponentCore
+        || (component == ComponentAspNet && _options.InstallAspNet)
+        || (component == ComponentReact && _options.InstallReact);
+
+    /*================================================================
      * 1. 展開
      *==============================================================*/
 
     /// <summary>
-    /// 起動中のアプリがあると DLL を上書きできないため、インストール先から動いているものだけ止める。
-    /// (画面ではその前に確認を出している)
+    /// 起動中のアプリ・サーバーがあるとファイルを上書きできないため、インストール先から動いているものだけ止める。
+    /// (画面ではその前に確認を出している)。ブラウザ版のサーバーは同梱の node.exe で動いている。
     /// </summary>
     private void StopRunningApp(string dir)
     {
-        foreach (var name in new[] { "ExpenseAccounting.App", "ExpenseAccounting.EdiRunner" })
+        foreach (var p in RunningFromInstallDir(dir))
         {
-            foreach (var p in Process.GetProcessesByName(name))
+            try
             {
-                try
-                {
-                    var path = p.MainModule?.FileName ?? "";
-                    if (!path.StartsWith(dir, StringComparison.OrdinalIgnoreCase)) continue;
-                    Write("起動中のため終了します : " + path);
-                    p.Kill();
-                    p.WaitForExit(5000);
-                }
-                catch
-                {
-                    // 別の利用者のプロセスなどは触れない
-                }
-                finally
-                {
-                    p.Dispose();
-                }
+                Write("起動中のため終了します : " + p.Path);
+                p.Process.Kill();
+                p.Process.WaitForExit(5000);
+            }
+            catch
+            {
+                // 別の利用者のプロセスなどは触れない
+            }
+            finally
+            {
+                p.Process.Dispose();
             }
         }
     }
 
-    /// <summary>インストール先で起動中の本体があるか (画面で確認を出すため)。</summary>
-    public static bool IsAppRunning(string installDir)
+    private static readonly string[] ProcessNames =
+        { "ExpenseAccounting.App", "ExpenseAccounting.EdiRunner", "ExpenseAccounting.Web", "node" };
+
+    private static List<(Process Process, string Path)> RunningFromInstallDir(string installDir)
     {
-        var dir = Path.GetFullPath(installDir);
-        foreach (var p in Process.GetProcessesByName("ExpenseAccounting.App"))
+        var dir = Path.GetFullPath(installDir).TrimEnd('\\') + "\\";
+        var found = new List<(Process, string)>();
+        foreach (var name in ProcessNames)
         {
-            try
+            foreach (var p in Process.GetProcessesByName(name))
             {
-                if ((p.MainModule?.FileName ?? "").StartsWith(dir, StringComparison.OrdinalIgnoreCase)) return true;
-            }
-            catch
-            {
-                // 権限の無いプロセスは無視
-            }
-            finally
-            {
-                p.Dispose();
+                string path;
+                try
+                {
+                    path = p.MainModule?.FileName ?? "";
+                }
+                catch
+                {
+                    p.Dispose();   // 権限の無いプロセスは無視
+                    continue;
+                }
+
+                if (path.StartsWith(dir, StringComparison.OrdinalIgnoreCase)) found.Add((p, path));
+                else p.Dispose();
             }
         }
-        return false;
+        return found;
+    }
+
+    /// <summary>インストール先から起動中のアプリ・サーバーがあるか (画面で確認を出すため)。</summary>
+    public static bool IsAppRunning(string installDir)
+    {
+        var list = RunningFromInstallDir(installDir);
+        foreach (var p in list) p.Process.Dispose();
+        return list.Count > 0;
     }
 
     /// <summary>
     /// 配布物をインストール先へ展開する。
-    ///   - 既に appsettings.json があれば上書きしない (接続先・Entra ID・メールの設定を守る)
+    ///   - 選ばれていないコンポーネント (ASP.NET 版・ブラウザ版) は飛ばす
+    ///   - 既にある設定ファイル (<see cref="PreservedFiles"/>) は上書きしない (接続先・Entra ID・メールの設定を守る)
     ///   - インストール先の外へ出るパス (..\ を含む項目) は書かない
     /// </summary>
     public void ExtractPayload(string dir, CancellationToken cancel, Action<int, int>? onEntry = null)
@@ -233,21 +311,26 @@ public sealed class SetupEngine
             {
                 Directory.CreateDirectory(dir);
                 var root = Path.GetFullPath(dir).TrimEnd('\\') + "\\";
-                var keepSettings = File.Exists(Path.Combine(dir, SettingsFile));
-                if (keepSettings) Write("既存の appsettings.json を引き継ぎます。");
+                var keep = new HashSet<string>(
+                    PreservedFiles.Where(f => File.Exists(Path.Combine(dir, f))), StringComparer.OrdinalIgnoreCase);
+                foreach (var f in keep) Write("既存の設定を引き継ぎます : " + f);
 
-                var files = zip.Entries.Where(e => !string.IsNullOrEmpty(e.Name)).ToList();
+                var files = zip.Entries
+                    .Where(e => !string.IsNullOrEmpty(e.Name))
+                    .Select(e => (Entry: e, Map: MapEntry(e.FullName)))
+                    .Where(x => Wants(x.Map.Component))
+                    .ToList();
+
                 var done = 0;
-                foreach (var entry in files)
+                foreach (var (entry, map) in files)
                 {
                     cancel.ThrowIfCancellationRequested();
 
-                    var target = Path.GetFullPath(Path.Combine(dir, entry.FullName.Replace('/', '\\')));
+                    var target = Path.GetFullPath(Path.Combine(dir, map.RelativePath));
                     if (!target.StartsWith(root, StringComparison.OrdinalIgnoreCase))
                         throw new InvalidDataException("配布物に不正なパスが含まれています : " + entry.FullName);
 
-                    var isSettings = string.Equals(entry.FullName, SettingsFile, StringComparison.OrdinalIgnoreCase);
-                    if (!(isSettings && keepSettings))
+                    if (!keep.Contains(map.RelativePath))
                     {
                         Directory.CreateDirectory(Path.GetDirectoryName(target)!);
                         if (File.Exists(target)) File.SetAttributes(target, FileAttributes.Normal);
@@ -284,6 +367,120 @@ public sealed class SetupEngine
     }
 
     private static string JsonEscape(string s) => s.Replace("\\", "\\\\").Replace("\"", "\\\"");
+
+    /// <summary>
+    /// ASP.NET 版の appsettings.json (配布物の雛形) の接続先を書き換える。
+    /// 雛形は既定の <c>Server=.\SQLEXPRESS;</c> で書いてあるので、別のインスタンスのときだけ差し替える。
+    /// 新しく置いたときだけ呼ぶ (引き継いだ設定は触らない)。
+    /// </summary>
+    public static bool ApplyAspNetServer(string dir, string server)
+    {
+        var path = Path.Combine(dir, AspNetSettingsFile);
+        if (!File.Exists(path)) return false;
+        if (new SetupOptions { Server = server }.IsLocalExpress) return false;
+
+        var json = File.ReadAllText(path, Encoding.UTF8);
+        var from = "Server=" + JsonEscape(SetupOptions.DefaultServer) + ";";
+        if (json.IndexOf(from, StringComparison.Ordinal) < 0) return false;
+
+        File.WriteAllText(path, json.Replace(from, "Server=" + JsonEscape(server.Trim()) + ";"), new UTF8Encoding(false));
+        return true;
+    }
+
+    /// <summary>
+    /// ブラウザ版の server\config.json。既定のインスタンスなら作らない (サーバーは既定値で動く)。
+    /// 既にあれば触らない。
+    /// </summary>
+    public static bool EnsureReactConfig(string dir, string server)
+    {
+        var path = Path.Combine(dir, ReactConfigFile);
+        if (File.Exists(path)) return false;
+        if (new SetupOptions { Server = server }.IsLocalExpress) return false;
+        if (!Directory.Exists(Path.GetDirectoryName(path)!)) return false;
+
+        File.WriteAllText(path, "{\r\n  \"sqlServer\": \"" + JsonEscape(server.Trim()) + "\"\r\n}\r\n", new UTF8Encoding(false));
+        return true;
+    }
+
+    /*================================================================
+     * ODBC Driver (ブラウザ版)
+     *==============================================================*/
+
+    /// <summary>ブラウザ版のサーバー (node の odbc 部品) が使える ODBC Driver for SQL Server (17 以上) の名前。無ければ null。</summary>
+    public static string? FindOdbcDriver()
+    {
+        foreach (var keyPath in new[] { @"SOFTWARE\ODBC\ODBCINST.INI\ODBC Drivers", @"SOFTWARE\WOW6432Node\ODBC\ODBCINST.INI\ODBC Drivers" })
+        {
+            try
+            {
+                using (var key = Registry.LocalMachine.OpenSubKey(keyPath))
+                {
+                    var name = key?.GetValueNames()
+                        .Where(IsUsableOdbcDriver)
+                        .OrderByDescending(n => n, StringComparer.Ordinal)
+                        .FirstOrDefault();
+                    if (name is not null) return name;
+                }
+            }
+            catch
+            {
+                // 読めなければ次を見る
+            }
+        }
+        return null;
+    }
+
+    /// <summary>「ODBC Driver 17 for SQL Server」以降なら使える (古い「SQL Server」ドライバーは不可)。</summary>
+    public static bool IsUsableOdbcDriver(string name)
+    {
+        var m = System.Text.RegularExpressions.Regex.Match(name ?? "", @"^ODBC Driver (\d+) for SQL Server$");
+        return m.Success && int.Parse(m.Groups[1].Value) >= 17;
+    }
+
+    private void PrepareOdbc()
+    {
+        var found = FindOdbcDriver();
+        if (found is not null)
+        {
+            Write("ODBC : " + found);
+            return;
+        }
+
+        Write("ODBC Driver for SQL Server が見つかりません (ブラウザ版のサーバーが使います)。");
+        if (!_options.InstallOdbc)
+        {
+            Write("導入は指定されていません。Microsoft の配布ページから「ODBC Driver 18 for SQL Server」を入れてください。");
+            _partial = true;
+            return;
+        }
+
+        // 使用許諾への同意が要るため、配布元からの直接取得はせず winget に任せる (従来の install-prereq.ps1 と同じ)
+        Write("winget で ODBC Driver 18 for SQL Server を導入します。管理者の確認が出ます。");
+        try
+        {
+            var output = SetupEnvironment.Run("winget.exe",
+                "install --id Microsoft.msodbcsql.18 --exact --silent --accept-package-agreements --accept-source-agreements",
+                Encoding.UTF8, out var code);
+            foreach (var line in output.Split('\n').Select(l => l.Trim()).Where(l => l.Length > 0 && !l.All(c => c == '-' || c == '\\' || c == '|' || c == '/')).Take(20))
+                Write("  " + line);
+            Write("winget の終了コード : " + code);
+        }
+        catch (Exception ex)
+        {
+            Write("winget を実行できませんでした : " + ex.Message);
+        }
+
+        found = FindOdbcDriver();
+        if (found is not null)
+        {
+            Write("ODBC : " + found + " を導入しました。");
+            return;
+        }
+
+        Write("ODBC Driver を導入できませんでした。次のページから x64 版を入れてください。");
+        Write("https://learn.microsoft.com/sql/connect/odbc/download-odbc-driver-for-sql-server");
+        _partial = true;
+    }
 
     /*================================================================
      * 2. SQL Server
@@ -479,19 +676,51 @@ public sealed class SetupEngine
     public static string StartMenuDir =>
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), AppName);
 
+    /// <summary>ショートカットを作るもの (名前・起動するファイル・作業フォルダ・説明)。</summary>
+    public static List<(string Name, string Target, string WorkDir, string Description)> ShortcutTargets(string dir, SetupOptions o)
+    {
+        var list = new List<(string, string, string, string)>
+        {
+            (AppName, Path.Combine(dir, AppExe), dir, AppName + " (Windows フォーム版)"),
+        };
+        if (o.InstallAspNet)
+        {
+            var d = Path.Combine(dir, ComponentAspNet);
+            list.Add((AspNetLinkName, Path.Combine(d, "start.cmd"), d, "ASP.NET 版のサーバーを起動し、ブラウザで " + AspNetUrl + " を開きます"));
+        }
+        if (o.InstallReact)
+        {
+            var d = Path.Combine(dir, ComponentReact);
+            list.Add((ReactLinkName, Path.Combine(d, "start.cmd"), d, "ブラウザ版のサーバーを起動し、ブラウザで " + ReactUrl + " を開きます"));
+        }
+        return list;
+    }
+
+    public const string AspNetLinkName = AppName + " (ASP.NET版)";
+    public const string ReactLinkName = AppName + " (ブラウザ版)";
+
     private void CreateShortcuts(string dir)
     {
-        var exe = Path.Combine(dir, AppExe);
+        // アイコンは 3 つとも本体の実行ファイルのものを使う (同じシステムだと分かるように)
+        var icon = Path.Combine(dir, AppExe) + ",0";
+        var targets = ShortcutTargets(dir, _options);
+        var desktop = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
+
         if (_options.DesktopShortcut)
         {
-            CreateShortcut(DesktopLinkPath, exe, dir, AppName, exe + ",0");
-            Write("デスクトップ : " + DesktopLinkPath);
+            foreach (var t in targets)
+            {
+                var link = Path.Combine(desktop, t.Name + ".lnk");
+                CreateShortcut(link, t.Target, t.WorkDir, t.Description, icon);
+                Write("デスクトップ : " + link);
+            }
         }
 
         if (_options.StartMenuShortcut)
         {
             Directory.CreateDirectory(StartMenuDir);
-            CreateShortcut(Path.Combine(StartMenuDir, AppName + ".lnk"), exe, dir, AppName, exe + ",0");
+            foreach (var t in targets)
+                CreateShortcut(Path.Combine(StartMenuDir, t.Name + ".lnk"), t.Target, t.WorkDir, t.Description, icon);
             CreateShortcut(Path.Combine(StartMenuDir, AppName + " のアンインストール.lnk"),
                 Path.Combine(dir, "uninstall.cmd"), dir, AppName + " を削除します", null);
             Write("スタートメニュー : " + StartMenuDir);

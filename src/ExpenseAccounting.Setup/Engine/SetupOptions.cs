@@ -29,6 +29,15 @@ public sealed class SetupOptions
     /// <summary>SQL Server が無ければ導入する (管理者の確認が出る)。</summary>
     public bool InstallSqlServer { get; set; } = true;
 
+    /// <summary>ASP.NET 版 (ブラウザで使う・http://localhost:5190) を入れる。</summary>
+    public bool InstallAspNet { get; set; } = true;
+
+    /// <summary>ブラウザ版 (React + Node.js・http://localhost:5180) を入れる。Node.js は同梱。</summary>
+    public bool InstallReact { get; set; } = true;
+
+    /// <summary>ブラウザ版が使う ODBC Driver for SQL Server が無ければ winget で入れる。</summary>
+    public bool InstallOdbc { get; set; } = true;
+
     public bool DesktopShortcut { get; set; } = true;
     public bool StartMenuShortcut { get; set; } = true;
 
@@ -64,6 +73,9 @@ public sealed class SetupOptions
     ///   --demo / --no-demo      デモデータの投入
     ///   --reinit                データベースを作り直す
     ///   --no-sql                SQL Server を導入しない
+    ///   --no-aspnet             ASP.NET 版を入れない
+    ///   --no-react              ブラウザ版 (React + Node.js) を入れない
+    ///   --no-odbc               ODBC Driver を入れない
     ///   --no-shortcut           ショートカットを作らない
     ///   --launch                終わったら起動する
     /// </summary>
@@ -90,6 +102,9 @@ public sealed class SetupOptions
                 case "--no-demo": o.WithDemo = false; break;
                 case "--reinit": o.Reinitialize = true; break;
                 case "--no-sql": o.InstallSqlServer = false; break;
+                case "--no-aspnet": o.InstallAspNet = false; break;
+                case "--no-react": o.InstallReact = false; break;
+                case "--no-odbc": o.InstallOdbc = false; break;
                 case "--no-shortcut": o.DesktopShortcut = false; o.StartMenuShortcut = false; break;
                 case "--launch": o.LaunchAfter = true; break;
                 default: throw new ArgumentException("不明な指定です : " + a);

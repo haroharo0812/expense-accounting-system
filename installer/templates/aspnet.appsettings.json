@@ -1,0 +1,43 @@
+{
+  "Logging": {
+    "LogLevel": {
+      "Default": "Information",
+      "Microsoft.AspNetCore": "Warning"
+    }
+  },
+  "AllowedHosts": "*",
+  "kikan": {
+    "connectionString": "Server=.\\SQLEXPRESS;Database=ExpenseAccountingDb;Integrated Security=True;TrustServerCertificate=True;Encrypt=False;",
+    "controlDatabase": "ExpenseAccountingCtlDb",
+    "defaultCompanyCode": "",
+    "clusterMaxParallel": 0,
+    "receiptFolder": "",
+    "exportFolder": "",
+    "entraId": {
+      "enabled": false,
+      "tenantId": "",
+      "clientId": "",
+      "allowPasswordLogin": true,
+      "autoLinkByEmail": true
+    },
+    "smtp": {
+      "enabled": false,
+      "host": "",
+      "port": 25,
+      "useSsl": false,
+      "fromAddress": "",
+      "fromName": "ワークフロー型基幹システム",
+      "userName": "",
+      "password": "",
+      "defaultNotifyTo": "",
+      "timeoutSeconds": 30
+    }
+  },
+  "web": {
+    "urls": "http://localhost:5190",
+    "sessionMinutes": 480,
+    "ediScheduler": true,
+    "entraClientSecret": "",
+    "entraCallbackPath": "/signin-oidc"
+  }
+}

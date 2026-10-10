@@ -47,7 +47,11 @@ if (-not $Silent -and -not (Confirm-Yes '削除してよろしいですか?' $fa
 }
 
 # --- 起動中なら止める -------------------------------------------------
-$running = Get-Process -Name 'ExpenseAccounting.App' -ErrorAction SilentlyContinue
+# Windows フォーム版に加えて、ASP.NET 版のサーバーと、ブラウザ版のサーバー (同梱の node.exe) も見る。
+# 別の場所から動いている node などは止めないよう、インストール先から起動したものだけを選ぶ。
+$prefix = $InstallDir.TrimEnd('\') + '\'
+$running = Get-Process -Name 'ExpenseAccounting.App', 'ExpenseAccounting.EdiRunner', 'ExpenseAccounting.Web', 'node' -ErrorAction SilentlyContinue |
+    Where-Object { $_.Path -and $_.Path.StartsWith($prefix, [StringComparison]::OrdinalIgnoreCase) }
 if ($running) {
     if (Confirm-Yes 'アプリケーションが起動しています。終了しますか?' $true) {
         $running | Stop-Process -Force
@@ -125,10 +129,17 @@ else {
 }
 
 # --- ショートカット ---------------------------------------------------
-$desktopLink = Join-Path ([Environment]::GetFolderPath('Desktop')) "$AppName.lnk"
-if (Test-Path $desktopLink) {
-    Remove-Item $desktopLink -Force
-    Write-Host '  OK   デスクトップのショートカットを削除しました。' -ForegroundColor Green
+# セットアップ EXE は 3 つの版のショートカットを作る。インストール先を指しているものだけ消す
+# (開発フォルダを指す同名のショートカットを巻き込まないため)
+$desktop = [Environment]::GetFolderPath('Desktop')
+$shell = New-Object -ComObject WScript.Shell
+foreach ($name in @("$AppName.lnk", "$AppName (ASP.NET版).lnk", "$AppName (ブラウザ版).lnk")) {
+    $link = Join-Path $desktop $name
+    if (-not (Test-Path $link)) { continue }
+    $target = $shell.CreateShortcut($link).TargetPath
+    if ($target -and -not $target.StartsWith($prefix, [StringComparison]::OrdinalIgnoreCase)) { continue }
+    Remove-Item $link -Force
+    Write-Host "  OK   デスクトップのショートカットを削除しました : $name" -ForegroundColor Green
 }
 
 $menuDir = Join-Path ([Environment]::GetFolderPath('Programs')) $AppName
