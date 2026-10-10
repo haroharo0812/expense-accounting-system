@@ -1,4 +1,6 @@
-﻿using ExpenseAccounting.Core.Models;
+﻿using ExpenseAccounting.App.Controls;
+using ExpenseAccounting.App.Navigation;
+using ExpenseAccounting.Core.Models;
 
 namespace ExpenseAccounting.App.Forms;
 
@@ -6,9 +8,8 @@ public sealed class MainForm : Form
 {
     private readonly Session _session;
     private readonly Panel _content = new() { Dock = DockStyle.Fill, BackColor = Ui.Surface };
-    private readonly Panel _nav = new() { Dock = DockStyle.Left, Width = 226, BackColor = Color.White, AutoScroll = true };
+    private readonly SideNav _nav = new();
     private readonly Dictionary<string, ViewBase> _views = new();
-    private readonly List<NavButton> _navButtons = new();
     private readonly Label _statusLabel = new() { Dock = DockStyle.Fill, Font = Ui.FontSub, ForeColor = Ui.TextSub, TextAlign = ContentAlignment.MiddleLeft, Padding = new Padding(12, 0, 0, 0) };
 
     private readonly ToolTip _tips = new() { AutoPopDelay = 12000, InitialDelay = 500, ReshowDelay = 200 };
@@ -94,8 +95,6 @@ public sealed class MainForm : Form
 
         Controls.Clear();
         _views.Clear();
-        _navButtons.Clear();
-        _nav.Controls.Clear();
         _content.Controls.Clear();
 
         BuildTopBar();
@@ -107,7 +106,11 @@ public sealed class MainForm : Form
 
         _content.BringToFront();
 
-        Navigate("dashboard");
+        // 上部バーと状態表示は画面の幅いっぱいに (左のメニューはその間に収める)
+        foreach (var c in Controls.OfType<Control>().Where(c => c.Dock is DockStyle.Top or DockStyle.Bottom).ToList())
+            c.SendToBack();
+
+        Navigate(MenuLayout.HomeKey);
     }
 
     /*================================================================
@@ -116,30 +119,22 @@ public sealed class MainForm : Form
 
     private void BuildTopBar()
     {
-        var top = new Panel { Dock = DockStyle.Top, Height = 54, BackColor = Ui.Primary };
+        var top = new TopBar { Dock = DockStyle.Top, Height = S(58) };
 
-        var titleLabel = new Label
-        {
-            Text = "ワークフロー型基幹システム",
-            Font = new Font("Yu Gothic UI", 12f, FontStyle.Bold),
-            ForeColor = Color.White,
-            AutoSize = true,
-            Location = new Point(18, 15),
-        };
-        top.Controls.Add(titleLabel);
+        var menuButton = new BarButton(MenuLayout.Glyphs.Menu, null) { Size = new Size(S(44), S(40)) };
+        _tips.SetToolTip(menuButton, "メニューの幅を切り替えます (アイコンだけの表示)");
+        menuButton.Click += (_, _) => _nav.Compact = !_nav.Compact;
+        top.Controls.Add(menuButton);
 
         var u = _session.CurrentUser;
-        var userLabel = new Label
-        {
-            Text = $"{u.UserName}  ({u.DeptName} / {u.RoleName})",
-            Font = Ui.FontBase,
-            ForeColor = Color.FromArgb(205, 225, 242),
-            AutoSize = true,
-            Anchor = AnchorStyles.Top | AnchorStyles.Right,
-        };
-        top.Controls.Add(userLabel);
+        top.Title = "ワークフロー型基幹システム";
+        top.Company = _session.CurrentCompany is { } c
+            ? c.CompanyName + (c.IsParent ? "  (親会社)" : "")
+            : _session.CompanyName;
+        top.UserName = u.UserName;
+        top.UserSub = $"{u.DeptName} / {u.RoleName}";
 
-        var pwButton = MakeTopButton("パスワード変更", 110);
+        var pwButton = new BarButton(MenuLayout.Glyphs.Key, "パスワード変更");
         pwButton.Click += (_, _) =>
         {
             using var f = new ChangePasswordForm(_session);
@@ -147,36 +142,149 @@ public sealed class MainForm : Form
         };
         top.Controls.Add(pwButton);
 
-        var logoutButton = MakeTopButton("ログアウト", 88);
+        var logoutButton = new BarButton(MenuLayout.Glyphs.Logout, "ログアウト");
         logoutButton.Click += (_, _) => Logout();
         top.Controls.Add(logoutButton);
 
         top.Resize += (_, _) =>
         {
-            logoutButton.Location = new Point(top.Width - logoutButton.Width - 14, 12);
-            pwButton.Location = new Point(logoutButton.Left - pwButton.Width - 8, 12);
-            userLabel.Location = new Point(pwButton.Left - userLabel.Width - 20, 18);
+            menuButton.Location = new Point(S(8), (top.Height - menuButton.Height) / 2);
+            logoutButton.Location = new Point(top.Width - logoutButton.Width - S(14), (top.Height - logoutButton.Height) / 2);
+            pwButton.Location = new Point(logoutButton.Left - pwButton.Width - S(6), logoutButton.Top);
+            top.UserRight = pwButton.Left - S(18);
+            top.Invalidate();
         };
 
         Controls.Add(top);
     }
 
-    private static Button MakeTopButton(string text, int width)
+    private int S(int px) => (int)Math.Round(px * DeviceDpi / 96f);
+
+    /// <summary>上部バーの地 (グラデーション・ロゴ・会社名の札・利用者の丸)。ボタンは子コントロール。</summary>
+    private sealed class TopBar : Panel
     {
-        var b = new Button
+        public string Title = "";
+        public string Company = "";
+        public string UserName = "";
+        public string UserSub = "";
+        public int UserRight;
+
+        public TopBar()
         {
-            Text = text,
-            Width = width,
-            Height = 30,
-            FlatStyle = FlatStyle.Flat,
-            BackColor = Ui.PrimaryDark,
-            ForeColor = Color.White,
-            Font = Ui.FontSub,
-            Cursor = Cursors.Hand,
-            UseVisualStyleBackColor = false,
-        };
-        b.FlatAppearance.BorderColor = Color.FromArgb(70, 120, 165);
-        return b;
+            DoubleBuffered = true;
+            ResizeRedraw = true;
+        }
+
+        private int S(int px) => (int)Math.Round(px * DeviceDpi / 96f);
+
+        protected override void OnPaintBackground(PaintEventArgs e)
+        {
+            using var brush = new System.Drawing.Drawing2D.LinearGradientBrush(
+                ClientRectangle, Color.FromArgb(14, 42, 72), Color.FromArgb(23, 78, 128),
+                System.Drawing.Drawing2D.LinearGradientMode.Horizontal);
+            e.Graphics.FillRectangle(brush, ClientRectangle);
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            var g = e.Graphics;
+            g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+            g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
+
+            // ロゴ (角丸の札にチェック) と名前
+            var logo = new Rectangle(S(60), (Height - S(32)) / 2, S(32), S(32));
+            using (var lp = Ui.RoundedRect(logo, S(10)))
+            using (var lb = new SolidBrush(Color.FromArgb(0, 150, 130)))
+                g.FillPath(lb, lp);
+            Ui.DrawGlyph(g, MenuLayout.Glyphs.Accept, 12f, Color.White, logo);
+
+            using var titleFont = new Font("Yu Gothic UI", 12.5f, FontStyle.Bold);
+            var titleSize = g.MeasureString(Title, titleFont);
+            g.DrawString(Title, titleFont, Brushes.White, logo.Right + S(10), (Height - titleSize.Height) / 2);
+
+            // 会社名の札
+            if (!string.IsNullOrEmpty(Company))
+            {
+                var cs = g.MeasureString(Company, Ui.FontSub);
+                var chip = new Rectangle(logo.Right + S(22) + (int)titleSize.Width, (Height - S(26)) / 2, (int)cs.Width + S(34), S(26));
+                using var cp = Ui.RoundedRect(chip, S(26));
+                using var cb = new SolidBrush(Color.FromArgb(40, 255, 255, 255));
+                g.FillPath(cb, cp);
+                Ui.DrawGlyph(g, MenuLayout.Glyphs.Building, 8.5f, Color.FromArgb(190, 220, 245), new RectangleF(chip.X + S(6), chip.Y, S(18), chip.Height));
+                using var fmt = new StringFormat { LineAlignment = StringAlignment.Center };
+                using var tb = new SolidBrush(Color.FromArgb(225, 238, 250));
+                g.DrawString(Company, Ui.FontSub, tb, new RectangleF(chip.X + S(26), chip.Y, chip.Width - S(26), chip.Height), fmt);
+            }
+
+            // 利用者 : 名前の 1 文字目を丸に入れる
+            if (UserRight > 0 && !string.IsNullOrEmpty(UserName))
+            {
+                var nameSize = g.MeasureString(UserName, Ui.FontBold);
+                var subSize = g.MeasureString(UserSub, Ui.FontSub);
+                var textW = (int)Math.Max(nameSize.Width, subSize.Width);
+                var textX = UserRight - textW;
+                var avatar = new Rectangle(textX - S(42), (Height - S(34)) / 2, S(34), S(34));
+                using (var ab = new SolidBrush(Color.FromArgb(232, 240, 248)))
+                    g.FillEllipse(ab, avatar);
+                using (var af = new Font("Yu Gothic UI", 11f, FontStyle.Bold))
+                using (var afb = new SolidBrush(Ui.PrimaryDark))
+                using (var fmt = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center })
+                    g.DrawString(UserName[..1], af, afb, avatar, fmt);
+
+                g.DrawString(UserName, Ui.FontBold, Brushes.White, textX, Height / 2 - nameSize.Height + S(2));
+                using var sb = new SolidBrush(Color.FromArgb(180, 205, 230));
+                g.DrawString(UserSub, Ui.FontSub, sb, textX, Height / 2);
+            }
+        }
+    }
+
+    /// <summary>上部バーのボタン (アイコン + 文字)。文字が null ならアイコンだけ。</summary>
+    private sealed class BarButton : Control
+    {
+        private readonly string _glyph;
+        private readonly string? _label;
+        private bool _hover;
+
+        public BarButton(string glyph, string? label)
+        {
+            _glyph = glyph;
+            _label = label;
+            SetStyle(ControlStyles.SupportsTransparentBackColor | ControlStyles.UserPaint
+                | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer, true);
+            BackColor = Color.Transparent;
+            Cursor = Cursors.Hand;
+            Font = Ui.FontSub;
+            if (label is not null)
+            {
+                var w = TextRenderer.MeasureText(label, Font).Width;
+                Size = new Size(w + S(44), S(34));
+            }
+        }
+
+        private int S(int px) => (int)Math.Round(px * DeviceDpi / 96f);
+
+        protected override void OnMouseEnter(EventArgs e) { base.OnMouseEnter(e); _hover = true; Invalidate(); }
+        protected override void OnMouseLeave(EventArgs e) { base.OnMouseLeave(e); _hover = false; Invalidate(); }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            var g = e.Graphics;
+            g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+            g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
+            var r = new Rectangle(0, 0, Width - 1, Height - 1);
+            using (var path = Ui.RoundedRect(r, S(10)))
+            using (var bg = new SolidBrush(Color.FromArgb(_hover ? 60 : _label is null ? 0 : 24, 255, 255, 255)))
+                g.FillPath(bg, path);
+
+            if (_label is null)
+            {
+                Ui.DrawGlyph(g, _glyph, 13f, Color.White, r);
+                return;
+            }
+            Ui.DrawGlyph(g, _glyph, 10f, Color.White, new RectangleF(S(8), 0, S(22), Height));
+            using var fmt = new StringFormat { LineAlignment = StringAlignment.Center };
+            g.DrawString(_label, Font, Brushes.White, new RectangleF(S(32), 0, Width - S(34), Height), fmt);
+        }
     }
 
     private void BuildStatusBar()
@@ -223,58 +331,10 @@ public sealed class MainForm : Form
      * ナビゲーション
      *==============================================================*/
 
-    private sealed class NavButton : Button
-    {
-        [System.ComponentModel.DesignerSerializationVisibility(
-            System.ComponentModel.DesignerSerializationVisibility.Hidden)]
-        public string Key { get; }
-
-        private bool _selected;
-
-        public NavButton(string key, string text)
-        {
-            Key = key;
-            Text = "   " + text;
-            Dock = DockStyle.Top;
-            Height = 36;
-            FlatStyle = FlatStyle.Flat;
-            TextAlign = ContentAlignment.MiddleLeft;
-            Font = Ui.FontBase;
-            ForeColor = Ui.TextMain;
-            BackColor = Color.White;
-            Cursor = Cursors.Hand;
-            UseVisualStyleBackColor = false;
-            FlatAppearance.BorderSize = 0;
-            FlatAppearance.MouseOverBackColor = Ui.PrimaryLight;
-        }
-
-        [System.ComponentModel.DesignerSerializationVisibility(
-            System.ComponentModel.DesignerSerializationVisibility.Hidden)]
-        public bool Selected
-        {
-            get => _selected;
-            set
-            {
-                _selected = value;
-                BackColor = value ? Ui.PrimaryLight : Color.White;
-                ForeColor = value ? Ui.PrimaryDark : Ui.TextMain;
-                Font = value ? Ui.FontBold : Ui.FontBase;
-                Invalidate();
-            }
-        }
-
-        protected override void OnPaint(PaintEventArgs e)
-        {
-            base.OnPaint(e);
-            if (!_selected) return;
-            using var brush = new SolidBrush(Ui.Primary);
-            e.Graphics.FillRectangle(brush, 0, 0, 3, Height);
-        }
-    }
-
     /// <summary>
     /// メニューを組み立てる。表示する機能は m_feature のロール既定と、
     /// 利用者ごとの表示設定 (m_user_feature) から決まる。
+    /// 並べ方は <see cref="MenuLayout"/> (業務の流れ順・区分の統合) に従う。
     /// </summary>
     private void BuildNav()
     {
@@ -293,57 +353,29 @@ public sealed class MainForm : Form
             features = new List<Feature>();
         }
 
-        // カテゴリごとにまとめる (表示順は最小の DisplayOrder に従う)
-        var sections = features
-            .GroupBy(f => f.CategoryName)
-            .Select(g => (Title: g.Key, Items: g.OrderBy(x => x.DisplayOrder).ToList()))
-            .OrderBy(x => x.Items.Min(i => i.DisplayOrder))
-            .ToList();
+        var names = features.ToDictionary(f => f.FeatureKey, f => f.FeatureName);
+        var descriptions = features
+            .Where(f => !string.IsNullOrWhiteSpace(f.Description))
+            .ToDictionary(f => f.FeatureKey, f => f.Description!);
+        descriptions[MenuLayout.HomeKey] = "使える機能を、業務の流れの順にアイコンで一覧します。";
 
-        // Dock=Top は後から追加したものが上に来るため、逆順に登録する
-        for (var i = sections.Count - 1; i >= 0; i--)
-        {
-            var (title, items) = sections[i];
-            for (var k = items.Count - 1; k >= 0; k--)
-            {
-                var feature = items[k];
-                var btn = new NavButton(feature.FeatureKey, feature.FeatureName);
-                if (!string.IsNullOrWhiteSpace(feature.Description))
-                    _tips.SetToolTip(btn, feature.Description);
-                btn.Click += (_, _) => Navigate(feature.FeatureKey);
-                _nav.Controls.Add(btn);
-                _navButtons.Add(btn);
-            }
-            _nav.Controls.Add(MakeNavHeader(title));
-        }
-
-        _nav.Controls.Add(new Panel { Dock = DockStyle.Top, Height = 8, BackColor = Color.White });
-
-        if (_navButtons.Count == 0)
-        {
-            _nav.Controls.Add(new Label
-            {
-                Text = "表示できる機能がありません。\nシステム管理者に連絡してください。",
-                Dock = DockStyle.Top,
-                Height = 60,
-                Font = Ui.FontSub,
-                ForeColor = Ui.TextSub,
-                Padding = new Padding(12, 8, 8, 0),
-            });
-        }
+        _nav.SetMenu(MenuLayout.Resolve(features.Select(f => f.FeatureKey).ToList()), names, descriptions);
+        UpdateBadges();
     }
 
-    private static Label MakeNavHeader(string text) => new()
+    /// <summary>承認待ちの件数をメニューに出す。</summary>
+    private void UpdateBadges()
     {
-        Text = text,
-        Dock = DockStyle.Top,
-        Height = 30,
-        Font = Ui.FontSub,
-        ForeColor = Ui.TextSub,
-        TextAlign = ContentAlignment.BottomLeft,
-        Padding = new Padding(12, 0, 0, 4),
-        BackColor = Color.White,
-    };
+        try
+        {
+            if (!_session.CanSee(Codes.Features.Approval)) return;
+            _nav.SetBadge(Codes.Features.Approval, _session.Report.GetDashboard(_session.CurrentUser).TotalApprovalWaitingCount);
+        }
+        catch
+        {
+            // 件数が取れなくてもメニューは使える
+        }
+    }
 
     /// <summary>画面を切り替える。必要になった時点で生成する。</summary>
     public void Navigate(string key)
@@ -387,7 +419,8 @@ public sealed class MainForm : Form
             Ui.Busy(this, view.ReloadData);
 
             _currentKey = key;
-            foreach (var b in _navButtons) b.Selected = b.Key == key;
+            _nav.SelectedKey = key;
+            if (key is MenuLayout.HomeKey or Codes.Features.Approval or Codes.Features.Dashboard) UpdateBadges();
             UpdateStatus();
         }
         catch (Exception ex)
@@ -413,6 +446,7 @@ public sealed class MainForm : Form
     /// </summary>
     public static ViewBase? CreateView(Session session, string key) => key switch
     {
+        MenuLayout.HomeKey           => new BusinessMenuView(session),
         Codes.Features.Dashboard     => new DashboardView(session),
         Codes.Features.ExpenseList   => new ExpenseListView(session),
         Codes.Features.GeneralList   => new GeneralRequestListView(session),

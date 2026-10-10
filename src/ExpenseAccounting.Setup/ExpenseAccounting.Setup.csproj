@@ -1,0 +1,40 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- インストーラー本体。
+       Windows 10 / 11 に最初から入っている .NET Framework 4.8 で動かすことで、
+       導入先に何も無くても起動できるようにする (アプリ本体はランタイム同梱で payload.zip に入れる)。
+       payload.zip は installer\build-setup.ps1 が作り、ここに埋め込む。 -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net48</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <AssemblyName>WorkflowKikan_Setup</AssemblyName>
+    <RootNamespace>ExpenseAccounting.Setup</RootNamespace>
+    <ApplicationIcon>..\ExpenseAccounting.App\app.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <AssemblyTitle>ワークフロー型基幹システム セットアップ</AssemblyTitle>
+    <Product>ワークフロー型基幹システム</Product>
+    <Version>2.5.0</Version>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <DebugType>none</DebugType>
+    <!-- net48 の WinForms では nullable 属性が足りず警告が出るため抑える -->
+    <NoWarn>$(NoWarn);CS8632</NoWarn>
+  </PropertyGroup>
+
+  <PropertyGroup>
+    <PayloadPath Condition="'$(PayloadPath)' == ''">$(MSBuildProjectDirectory)\..\..\obj\setup\payload.zip</PayloadPath>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Reference Include="System.IO.Compression" />
+    <Reference Include="System.IO.Compression.FileSystem" />
+  </ItemGroup>
+
+  <!-- 配布物が無いときもビルドは通す (起動すると「配布物が含まれていません」と出る) -->
+  <ItemGroup Condition="Exists('$(PayloadPath)')">
+    <EmbeddedResource Include="$(PayloadPath)" LogicalName="payload.zip" />
+  </ItemGroup>
+
+</Project>
