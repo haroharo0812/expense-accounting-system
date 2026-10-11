@@ -101,6 +101,8 @@ public sealed class PayrollView : ViewBase
 
         bottom.Controls.Add(flow);
         bottom.Controls.Add(right);
+        // 狭い窓ではボタンと件数の表示が重なっていた (C# 版の不具合を修正)。並びきらなければ表示を下の行へ回す
+        G7Responsive.WrapInfo(bottom, flow, right, 520, 48, 42);
         return bottom;
     }
 
@@ -349,7 +351,8 @@ public sealed class PayrollCreateForm : Form
         Text = "対象年月の作成";
         StartPosition = FormStartPosition.CenterParent;
         Ui.ApplyIcon(this);
-        Size = new Size(560, 280);
+        // 560×280 では「名称」の行が窓の外に出ていた (C# 版の不具合を修正)。収まる高さにする
+        Size = new Size(560, 330);
         FormBorderStyle = FormBorderStyle.FixedDialog;
         MaximizeBox = false;
         MinimizeBox = false;
@@ -462,7 +465,8 @@ public sealed class PayrollInputForm : Form
         Text = $"勤怠の入力 - {detail.EmployeeName}";
         StartPosition = FormStartPosition.CenterParent;
         Ui.ApplyIcon(this);
-        Size = new Size(560, 290);
+        // 560×290 では「備考」の行が窓の外に出ていた (C# 版の不具合を修正)。収まる高さにする
+        Size = new Size(560, 330);
         FormBorderStyle = FormBorderStyle.FixedDialog;
         MaximizeBox = false;
         MinimizeBox = false;

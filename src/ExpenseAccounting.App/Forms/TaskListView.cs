@@ -10,10 +10,10 @@ namespace ExpenseAccounting.App.Forms;
 public sealed class TaskListView : ViewBase
 {
     private readonly DataGridView _grid = Ui.Grid();
-    private readonly ComboBox _scope = Ui.Combo(160);
-    private readonly ComboBox _status = Ui.Combo(130);
-    private readonly ComboBox _priority = Ui.Combo(110);
-    private readonly TextBox _keyword = Ui.Text(180);
+    private readonly ComboBox _scope = Ui.Combo(140);
+    private readonly ComboBox _status = Ui.Combo(110);
+    private readonly ComboBox _priority = Ui.Combo(90);
+    private readonly TextBox _keyword = Ui.Text(130);
     private readonly CheckBox _openOnly = new() { Text = "未完了のみ", AutoSize = true, Font = Ui.FontBase, Checked = true };
     private readonly CheckBox _overdueOnly = new() { Text = "期限超過のみ", AutoSize = true, Font = Ui.FontBase };
     private readonly Label _summary = new() { Font = Ui.FontBold, ForeColor = Ui.PrimaryDark, AutoSize = true };
@@ -33,35 +33,36 @@ public sealed class TaskListView : ViewBase
             e.Graphics.DrawRectangle(pen, 0, 0, ((Panel)s!).Width - 1, ((Panel)s!).Height - 1);
         };
 
+        // 最小の窓 (中の画面の幅 約 890) に収まるよう、入力欄を少し狭め、2 つのチェックを縦に並べた (C# 版の不具合を修正)
         var x = 14;
         Add(filter, Ui.Caption("表示"), x, 14); x += 40;
         _scope.Items.AddRange(new object[] { "自分の担当", "自分が依頼", "自部門", "すべて" });
         _scope.SelectedIndex = 0;
         _scope.SelectedIndexChanged += (_, _) => ReloadData();
-        Add(filter, _scope, x, 10); x += 172;
+        Add(filter, _scope, x, 10); x += 152;
 
         Add(filter, Ui.Caption("状態"), x, 14); x += 40;
         _status.Items.AddRange(new object[] { "すべて", "新規", "担当割当", "対応中", "確認待ち", "完了", "終了", "取消" });
         _status.SelectedIndex = 0;
         _status.SelectedIndexChanged += (_, _) => ReloadData();
-        Add(filter, _status, x, 10); x += 142;
+        Add(filter, _status, x, 10); x += 122;
 
         Add(filter, Ui.Caption("優先度"), x, 14); x += 52;
         _priority.Items.AddRange(new object[] { "すべて", "緊急", "高", "通常", "低" });
         _priority.SelectedIndex = 0;
         _priority.SelectedIndexChanged += (_, _) => ReloadData();
-        Add(filter, _priority, x, 10); x += 122;
+        Add(filter, _priority, x, 10); x += 102;
 
         Add(filter, Ui.Caption("キーワード"), x, 14); x += 70;
         _keyword.PlaceholderText = "件名・番号";
         _keyword.KeyDown += (_, e) => { if (e.KeyCode == Keys.Enter) ReloadData(); };
-        Add(filter, _keyword, x, 10); x += 192;
+        Add(filter, _keyword, x, 10); x += 142;
 
         _openOnly.CheckedChanged += (_, _) => ReloadData();
-        Add(filter, _openOnly, x, 14); x += 108;
+        Add(filter, _openOnly, x, 6);
 
         _overdueOnly.CheckedChanged += (_, _) => ReloadData();
-        Add(filter, _overdueOnly, x, 14);
+        Add(filter, _overdueOnly, x, 30);
 
         var card = Ui.Card();
         card.Dock = DockStyle.Fill;
@@ -116,6 +117,8 @@ public sealed class TaskListView : ViewBase
 
         bottom.Controls.Add(flow);
         bottom.Controls.Add(right);
+        // 狭い窓ではボタンと件数の表示が重なっていた (C# 版の不具合を修正)。並びきらなければ表示を下の行へ回す
+        G7Responsive.WrapInfo(bottom, flow, right, 620, 64, 54);
 
         Controls.Add(card);
         Controls.Add(bottom);

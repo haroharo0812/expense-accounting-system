@@ -11,10 +11,10 @@ public sealed class EmployeeListView : ViewBase
 {
     private readonly DataGridView _grid = Ui.Grid();
     private readonly DataGridView _history = Ui.Grid();
-    private readonly ComboBox _dept = Ui.Combo(160);
-    private readonly ComboBox _status = Ui.Combo(120);
-    private readonly ComboBox _type = Ui.Combo(140);
-    private readonly TextBox _keyword = Ui.Text(180);
+    private readonly ComboBox _dept = Ui.Combo(140);
+    private readonly ComboBox _status = Ui.Combo(110);
+    private readonly ComboBox _type = Ui.Combo(130);
+    private readonly TextBox _keyword = Ui.Text(140);
     private readonly Label _summary = new() { Font = Ui.FontBase, ForeColor = Ui.TextSub, AutoSize = true };
 
     private List<Employee> _rows = new();
@@ -75,28 +75,29 @@ public sealed class EmployeeListView : ViewBase
             x += width;
         }
 
+        // 最小の窓 (中の画面の幅 約 890) に収まるよう、入力欄を少し狭めた (C# 版の不具合を修正)
         Add(Ui.Caption("所属"), 40);
         _dept.FormattingEnabled = true;
         _dept.SelectedIndexChanged += (_, _) => ReloadData();
-        Add(_dept, 174);
+        Add(_dept, 154);
 
         Add(Ui.Caption("在籍"), 40);
         _status.FormattingEnabled = true;
         _status.Items.AddRange(new object[] { "在籍", "休職", "退職", "すべて" });
         _status.SelectedIndex = 0;
         _status.SelectedIndexChanged += (_, _) => ReloadData();
-        Add(_status, 134);
+        Add(_status, 124);
 
         Add(Ui.Caption("雇用区分"), 68);
         _type.FormattingEnabled = true;
         _type.Items.AddRange(new object[] { "すべて", "正社員", "契約社員", "パート・アルバイト", "役員" });
         _type.SelectedIndex = 0;
         _type.SelectedIndexChanged += (_, _) => ReloadData();
-        Add(_type, 154);
+        Add(_type, 144);
 
         Add(Ui.Caption("検索"), 40);
         _keyword.KeyDown += (_, e) => { if (e.KeyCode == Keys.Enter) ReloadData(); };
-        Add(_keyword, 190);
+        Add(_keyword, 150);
 
         var search = Ui.NormalButton("絞り込み", 90);
         search.Click += (_, _) => ReloadData();
@@ -130,6 +131,8 @@ public sealed class EmployeeListView : ViewBase
 
         bottom.Controls.Add(flow);
         bottom.Controls.Add(right);
+        // 狭い窓ではボタンと件数の表示が重なっていた (C# 版の不具合を修正)。並びきらなければ表示を下の行へ回す
+        G7Responsive.WrapInfo(bottom, flow, right, 460, 48, 36);
         return bottom;
     }
 

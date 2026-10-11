@@ -1,4 +1,4 @@
-using ExpenseAccounting.Core.Models;
+﻿using ExpenseAccounting.Core.Models;
 using ExpenseAccounting.Core.Services;
 
 namespace ExpenseAccounting.App.Forms;
@@ -88,11 +88,17 @@ public sealed class BulletinView : ViewBase
         var detailCard = Ui.Card("本文");
         detailCard.Dock = DockStyle.Fill;
 
-        var detailHeader = new Panel { Dock = DockStyle.Top, Height = 66, BackColor = Color.White };
-        _detailTitle.Location = new Point(6, 6);
-        _detailInfo.Location = new Point(6, 38);
-        detailHeader.Controls.Add(_detailTitle);
+        // 情報の行 (分類・期間・宛先・作成者) は 1 行で、本文欄が狭いと右が切れていた (C# 版の不具合を修正)。
+        // 欄の幅で折り返すようにする (高さも 2 行分に広げた)
+        var detailHeader = new Panel { Dock = DockStyle.Top, Height = 76, BackColor = Color.White, Padding = new Padding(6, 6, 0, 0) };
+        _detailTitle.AutoSize = false;
+        _detailTitle.AutoEllipsis = true;
+        _detailTitle.Dock = DockStyle.Top;
+        _detailTitle.Height = 32;
+        _detailInfo.AutoSize = false;
+        _detailInfo.Dock = DockStyle.Fill;
         detailHeader.Controls.Add(_detailInfo);
+        detailHeader.Controls.Add(_detailTitle);
 
         detailCard.Controls.Add(_body);
         detailCard.Controls.Add(detailHeader);
@@ -129,6 +135,8 @@ public sealed class BulletinView : ViewBase
 
         bottom.Controls.Add(flow);
         bottom.Controls.Add(right);
+        // 狭い窓ではボタンと件数の表示が重なっていた (C# 版の不具合を修正)。並びきらなければ表示を下の行へ回す
+        G7Responsive.WrapInfo(bottom, flow, right, 400, 48, 34);
 
         Controls.Add(layout);
         Controls.Add(bottom);
@@ -464,6 +472,11 @@ public sealed class BulletinEditForm : Form
             keyCol.Items.Add($"個人:{u.UserId} {u.UserName}");
 
         _targets.Columns.AddRange(typeCol, keyCol, Ui.Col("Note", "説明", 380));
+        // C# 版の不具合を修正: Ui.Grid() の ReadOnly = true のままで、宛先の行を追加・編集できなかった。
+        // 種別と宛先は編集できるようにする (説明は自動で入るので読み取り専用のまま。
+        // 表全体の ReadOnly を外すと列の ReadOnly も外れるため、列の設定より先に外す)。
+        _targets.ReadOnly = false;
+        _targets.SelectionMode = DataGridViewSelectionMode.CellSelect;
         _targets.Columns["Note"]!.ReadOnly = true;
         _targets.AllowUserToAddRows = true;
         _targets.AllowUserToDeleteRows = true;
