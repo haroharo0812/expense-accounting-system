@@ -45,6 +45,8 @@ public sealed class TrialBalanceView : ViewBase
         search.Location = new Point(x, 9);
         search.Click += (_, _) => Build();
         filter.Controls.Add(search);
+        /* 幅が足りないときは条件を次の行へ送る (今までは右へはみ出していた) */
+        G2Layout.WrapFilter(filter, 2, 4, 2, 1, 1, 1);
 
         var card = Ui.Card();
         card.Dock = DockStyle.Fill;
@@ -85,6 +87,8 @@ public sealed class TrialBalanceView : ViewBase
 
         bottom.Controls.Add(flow);
         bottom.Controls.Add(right);
+        /* 幅が足りないときは集計の文字をボタンの下の行へ回す (今まではボタンと重なっていた) */
+        G2Layout.WrapBottom(bottom, flow, right, 34);
 
         Controls.Add(card);
         Controls.Add(bottom);
@@ -182,6 +186,8 @@ public sealed class TrialBalanceView : ViewBase
         // 合計行
         var total = _grid.Rows.Add("", "合計", "", tDrOpen, tCrOpen, tDrPer, tCrPer,
             tDrOpen + tDrPer, tCrOpen + tCrPer, tDrBal, tCrBal);
+        // C# 版の不具合を修正: 合計行に印を付け、帳票 (印刷・Excel) の合計で二重に足さないようにする
+        _grid.Rows[total].Tag = ReportOutput.SummaryRow;
         _grid.Rows[total].DefaultCellStyle.Font = Ui.FontBold;
         _grid.Rows[total].DefaultCellStyle.BackColor = Ui.PrimaryLight;
         _grid.Rows[total].DefaultCellStyle.SelectionBackColor = Ui.PrimaryLight;
@@ -201,27 +207,37 @@ public sealed class TrialBalanceView : ViewBase
     /// </summary>
     private void OpenDrillDown()
     {
-        if (_grid.CurrentRow?.Tag is not string code) return;
-        if (_year.SelectedItem is not FiscalYear fy) return;
+        using var f = CreateDrillDown();
+        f?.ShowDialog(this);
+    }
+
+    /// <summary>明細の画面を作る (開かない。画面のテストからも呼ぶ)。選んでいなければ null。</summary>
+    private DetailDrillForm? CreateDrillDown()
+    {
+        if (_grid.CurrentRow?.Tag is not string code) return null;
+        if (_year.SelectedItem is not FiscalYear fy) return null;
         if (_fromPeriod.SelectedItem is not FiscalPeriod from
-            || _toPeriod.SelectedItem is not FiscalPeriod to) return;
+            || _toPeriod.SelectedItem is not FiscalPeriod to) return null;
 
         var row = _rows.FirstOrDefault(r => r.AccountCode == code);
-        if (row is null) return;
+        if (row is null) return null;
 
-        using var f = new DetailDrillForm(Session, new DetailFilter
+        return new DetailDrillForm(Session, new DetailFilter
         {
             FiscalYear = fy.Year,
             FromPeriod = from.PeriodNo,
             ToPeriod = to.PeriodNo,
             AccountCode = code,
             DeptCode = (_dept.SelectedItem as Department)?.DeptCode,
+            /* C# 版の不具合を修正: 試算表は転記済みの仕訳だけを集計するのに、明細は未転記の仕訳も出していたため
+               「集計との差」が出ていた。明細も転記済みに絞る */
+            Status = Codes.JnlPosted,
         },
         $"{row.AccountCode} {row.AccountName}",
         /* 仕訳明細は借方を正・貸方を負で返すため、集計側も同じ向きにそろえる */
-        row.PeriodDebit - row.PeriodCredit);
-
-        f.ShowDialog(this);
+        row.PeriodDebit - row.PeriodCredit,
+        /* C# 版の不具合を修正: 「決算振替を含む」を外しているときは、明細からも損益振替の仕訳を除く (集計と同じ条件) */
+        _includeTransfer.Checked);
     }
 
     private void OpenLedger()
@@ -237,7 +253,8 @@ public sealed class TrialBalanceView : ViewBase
     private string FilterNote()
     {
         var dept = _dept.SelectedItem is Department d ? d.DeptName : "全部門";
-        return $"{_year.SelectedItem} 年度　{_fromPeriod.Text} 〜 {_toPeriod.Text}　{dept}"
+        // C# 版の不具合を修正: 年度の ToString (「2026年度 (期間)」) に「年度」を重ねて付けていたので、年だけにする
+        return $"{(_year.SelectedItem as FiscalYear)?.Year} 年度　{_fromPeriod.Text} 〜 {_toPeriod.Text}　{dept}"
              + (_includeTransfer.Checked ? "　決算振替を含む" : "");
     }
 

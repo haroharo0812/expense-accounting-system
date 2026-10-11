@@ -153,6 +153,10 @@ public sealed class ProjectBudgetForm : Form
         right.Controls.Add(_profit);
         bottom.Controls.Add(right);
 
+        // C# 版の不具合を修正: 右の合計 (幅 660) がボタンの並びに重なり「閉じる」が隠れていた。
+        // 両方が収まらない幅では、合計をボタンの下の段へ回す。
+        G6Layout.WrapRight(bottom, flow, right, 660, 60);
+
         return bottom;
     }
 

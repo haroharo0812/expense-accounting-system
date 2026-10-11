@@ -1,4 +1,4 @@
-using ExpenseAccounting.Core.Models;
+﻿using ExpenseAccounting.Core.Models;
 using ExpenseAccounting.Core.Services;
 
 namespace ExpenseAccounting.App.Forms;
@@ -21,6 +21,8 @@ public sealed class BiExportView : ViewBase
 
     public BiExportView(Session session) : base(session)
     {
+        _summary.SizeChanged += (_, _) => PerformLayout();   // 文字が変わったら並べ直す (狭い画面の折り返し)
+        _target.SizeChanged += (_, _) => PerformLayout();   // 文字が変わったら並べ直す (狭い画面の折り返し)
         var header = Ui.PageHeader("分析用データのコピー",
             "分析に使うテーブルとビューを、別のインスタンスへ写します。コピー先は毎回作り直します。");
 
@@ -75,6 +77,8 @@ public sealed class BiExportView : ViewBase
         panel.Controls.Add(_target);
 
         var yearLabel = Ui.Caption("対象年度");
+        _yearLabel = yearLabel;
+        _filter = panel;
         yearLabel.Location = new Point(12, 40);
         panel.Controls.Add(yearLabel);
 
@@ -112,7 +116,39 @@ public sealed class BiExportView : ViewBase
 
         bottom.Controls.Add(flow);
         bottom.Controls.Add(right);
+        _bottom = bottom;
+        _buttons = flow;
+        _right = right;
         return bottom;
+    }
+
+    private Panel? _filter;
+    private Label? _yearLabel;
+    private Panel? _bottom;
+    private Control? _buttons;
+    private Panel? _right;
+
+    /// <summary>
+    /// 狭い画面への対応 (C# 版の不具合を修正: コピー先の説明を 1 行で出していて、対象が多いと右端で切れていた)。
+    /// コピー先の説明は幅に合わせて折り返し、直近の実行の説明はボタンの下の段へ回す。
+    /// </summary>
+    protected override void OnLayout(LayoutEventArgs e)
+    {
+        if (_filter is not null && _yearLabel is not null && _bottom is not null && _right is not null && _buttons is not null)
+        {
+            var width = ClientSize.Width - Padding.Horizontal;
+            var room = Math.Max(200, width - 80 - 14);
+            if (_target.MaximumSize.Width != room) _target.MaximumSize = new Size(room, 0);
+            var extra = Math.Max(0, _target.Height - _yearLabel.Height);
+            RowWrap.Move(_yearLabel, 12, 40 + extra);
+            RowWrap.Move(_year, 80, 36 + extra);
+            RowWrap.Move(_progress, 230, 42 + extra);
+            RowWrap.Height(_filter, 70 + extra);
+
+            var narrow = RowWrap.Stack(_bottom, _right, 620, _summary.Width, _buttons, 48, 32, width);
+            RowWrap.Move(_summary, 0, narrow ? 6 : 16);
+        }
+        base.OnLayout(e);
     }
 
     public override void ReloadData()
@@ -148,6 +184,7 @@ public sealed class BiExportView : ViewBase
             ? "まだコピーを実行していません。「コピーを実行」を押します。"
             : $"直近の実行 : {_rows[0].StartedAt:yyyy/MM/dd HH:mm} {_rows[0].StatusName} "
               + $"({_rows[0].TableCount} 件 / {_rows[0].RowCountTotal:N0} 行 / {_rows[0].ElapsedText})";
+        PerformLayout();
 
         LoadTables();
     }

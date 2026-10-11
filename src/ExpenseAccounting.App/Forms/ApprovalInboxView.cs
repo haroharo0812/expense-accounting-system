@@ -1,3 +1,4 @@
+using ExpenseAccounting.App.Controls;
 using ExpenseAccounting.Core.Models;
 
 namespace ExpenseAccounting.App.Forms;
@@ -41,7 +42,8 @@ public sealed class ApprovalInboxView : ViewBase
         _tabs.TabPages.Add(_generalPage);
         _tabs.SelectedIndexChanged += (_, _) => UpdateSummary();
 
-        var bottom = new Panel { Dock = DockStyle.Bottom, Height = 48, BackColor = Ui.Surface, Padding = new Padding(0, 10, 0, 0) };
+        // C# 版の不具合を修正: 狭い画面ではボタン列が右の件数表示と重なることがあった。幅が足りなければ折り返す。
+        var bottom = WrapRow.Create(DockStyle.Bottom, Ui.Surface, new Padding(0, 10, 0, 0));
 
         var detail = Ui.PrimaryButton("内容を確認して承認", 160);
         detail.Click += (_, _) => OpenCurrent();
@@ -52,15 +54,9 @@ public sealed class ApprovalInboxView : ViewBase
         var refresh = Ui.NormalButton("再読込", 90);
         refresh.Click += (_, _) => ReloadData();
 
-        var flow = new FlowLayoutPanel { Dock = DockStyle.Left, AutoSize = true, WrapContents = false, BackColor = Ui.Surface };
-        flow.Controls.AddRange(new Control[] { detail, bulk, refresh });
-
-        _summary.Location = new Point(0, 16);
-        var right = new Panel { Dock = DockStyle.Right, Width = 360, BackColor = Ui.Surface };
-        right.Controls.Add(_summary);
-
-        bottom.Controls.Add(flow);
-        bottom.Controls.Add(right);
+        bottom.Controls.AddRange(new Control[] { detail, bulk, refresh });
+        _summary.Margin = new Padding(24, 12, 3, 3);
+        bottom.Controls.Add(_summary);
 
         Controls.Add(_tabs);
         Controls.Add(bottom);

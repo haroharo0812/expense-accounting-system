@@ -22,6 +22,9 @@ public sealed class SalesPlanView : ViewBase
     private readonly Label _summary = new() { Font = Ui.FontBase, ForeColor = Ui.TextSub, AutoSize = true };
     private readonly Label _netNote = new() { Font = Ui.FontSub, ForeColor = Ui.TextSub, AutoSize = true };
 
+    private readonly Panel _planCard;
+    private readonly Panel _netCard;
+
     private List<SalesPlan> _planList = new();
     private SalesPlan? _current;
 
@@ -50,15 +53,10 @@ public sealed class SalesPlanView : ViewBase
         var reload = Ui.NormalButton("最新にする", 110);
         reload.Click += (_, _) => ReloadData();
 
-        var bar = new Panel { Dock = DockStyle.Top, Height = 48, BackColor = Color.White, Padding = new Padding(0, 8, 0, 0) };
-        var flow = new FlowLayoutPanel { Dock = DockStyle.Left, AutoSize = true, WrapContents = false, BackColor = Color.White };
-        flow.Controls.AddRange(new Control[] { add, edit, fix, release, delete, reload });
-        bar.Controls.Add(flow);
-
-        var right = new Panel { Dock = DockStyle.Right, Width = 360, BackColor = Color.White };
-        _summary.Location = new Point(0, 12);
-        right.Controls.Add(_summary);
-        bar.Controls.Add(right);
+        // 集計はボタン列の続きに並べ、幅が足りなければ次の行へ折り返す (右端に固定すると狭い窓で重なる)
+        var bar = G5bLayout.WrapBar(DockStyle.Top, Color.White, new Padding(0, 8, 0, 4));
+        _summary.Margin = new Padding(12, 12, 4, 0);
+        bar.Controls.AddRange(new Control[] { add, edit, fix, release, delete, reload, _summary });
 
         /*--- 計画の一覧 ---*/
         _plans.Columns.AddRange(
@@ -74,10 +72,10 @@ public sealed class SalesPlanView : ViewBase
             Ui.Col("Created", "作成者", 110));
         _plans.SelectionChanged += (_, _) => ShowSelected();
 
-        var planCard = Ui.Card("販売計画");
-        planCard.Dock = DockStyle.Top;
-        planCard.Height = 240;
-        planCard.Controls.Add(_plans);
+        _planCard = Ui.Card("販売計画");
+        _planCard.Dock = DockStyle.Top;
+        _planCard.Height = 240;
+        _planCard.Controls.Add(_plans);
 
         /*--- 明細 ---*/
         _lines.Columns.AddRange(
@@ -109,18 +107,26 @@ public sealed class SalesPlanView : ViewBase
             Ui.Col("Net", "作る数", 100, rightAlign: true, format: "#,##0.###"),
             Ui.Col("Reason", "計算の内訳", 320));
 
-        var netCard = Ui.Card("正味所要量 (この数で生産計画を作ります)");
-        netCard.Dock = DockStyle.Bottom;
-        netCard.Height = 240;
+        _netCard = Ui.Card("正味所要量 (この数で生産計画を作ります)");
+        _netCard.Dock = DockStyle.Bottom;
+        _netCard.Height = 240;
         _netNote.Dock = DockStyle.Bottom;
-        netCard.Controls.Add(_net);
-        netCard.Controls.Add(_netNote);
+        _netCard.Controls.Add(_net);
+        _netCard.Controls.Add(_netNote);
 
         Controls.Add(lineCard);
-        Controls.Add(netCard);
-        Controls.Add(planCard);
+        Controls.Add(_netCard);
+        Controls.Add(_planCard);
         Controls.Add(bar);
         Controls.Add(header);
+    }
+
+
+    /// <summary>窓が狭い・低いときだけ、カードの幅・高さを配分し直す (広いときは今までと同じ)。</summary>
+    protected override void OnLayout(LayoutEventArgs e)
+    {
+        if (_planCard is not null) G5bLayout.FitHeights(this, 140, new Control[] { _planCard, _netCard }, new[] { 240, 240 });
+        base.OnLayout(e);
     }
 
     /*================================================================

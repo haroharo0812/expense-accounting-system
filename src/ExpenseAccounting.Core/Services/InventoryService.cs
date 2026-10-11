@@ -132,12 +132,10 @@ ORDER BY m.MoveDate DESC, m.MoveId DESC;",
             var amount = decimal.Round(diff * current.UnitCost, 0, MidpointRounding.AwayFromZero);
             var balance = actualQuantity;
 
-            Database.Execute(con, tx, @"
-UPDATE dbo.t_inventory
-SET Quantity = @Qty, Amount = @Amount, UpdatedAt = SYSDATETIME()
-WHERE ProductCode = @Code AND StockState = @State;",
-                ("@Code", productCode), ("@State", stockState), ("@Qty", actualQuantity),
-                ("@Amount", decimal.Round(actualQuantity * current.UnitCost, 0, MidpointRounding.AwayFromZero)));
+            // C# 版の不具合を修正: UPDATE だけだったため、まだ在庫の行が無い商品 (帳簿 0) を棚卸で増やすと
+            // 入出庫の履歴だけが残り、在庫の行ができなかった。入庫と同じく、無ければ作る。
+            UpsertStock(con, tx, productCode, stockState, actualQuantity, current.UnitCost,
+                decimal.Round(actualQuantity * current.UnitCost, 0, MidpointRounding.AwayFromZero));
 
             InsertMove(con, tx, actor, moveDate, productCode, stockState, Codes.MoveAdjust,
                 diff, current.UnitCost, amount, balance, "MANUAL", null, reason.Trim());

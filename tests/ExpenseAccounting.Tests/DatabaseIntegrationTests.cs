@@ -11,8 +11,7 @@ namespace ExpenseAccounting.Tests;
 /// </summary>
 public class DatabaseIntegrationTests
 {
-    private const string ConnectionString =
-        @"Server=.\SQLEXPRESS;Database=ExpenseAccountingDb;Integrated Security=True;TrustServerCertificate=True;Encrypt=False;Connect Timeout=5;";
+    private static readonly string ConnectionString = TestDatabases.ConnectionString;
 
     private static readonly Lazy<Database?> Db = new(() =>
     {

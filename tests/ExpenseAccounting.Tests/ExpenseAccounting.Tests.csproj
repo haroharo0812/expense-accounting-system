@@ -23,10 +23,9 @@
     <ProjectReference Include="..\..\src\ExpenseAccounting.Core\ExpenseAccounting.Core.csproj" />
   </ItemGroup>
 
-  <!-- WinForms 版のメニュー構成と、インストーラー (.NET Framework 4.8) の処理部分は
+  <!-- インストーラー (.NET Framework 4.8) の処理部分は
        プロジェクトを参照せず、ソースを読み込んでここでコンパイルする。 -->
   <ItemGroup>
-    <Compile Include="..\..\src\ExpenseAccounting.App\Navigation\MenuLayout.cs" Link="Linked\MenuLayout.cs" />
     <Compile Include="..\..\src\ExpenseAccounting.Setup\Engine\*.cs" Link="Linked\Setup\%(Filename)%(Extension)" />
   </ItemGroup>
 

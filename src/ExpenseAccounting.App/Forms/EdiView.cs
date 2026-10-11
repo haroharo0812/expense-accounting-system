@@ -1,4 +1,4 @@
-using ExpenseAccounting.Core.Models;
+﻿using ExpenseAccounting.Core.Models;
 
 namespace ExpenseAccounting.App.Forms;
 
@@ -66,8 +66,6 @@ public sealed class EdiView : ViewBase
         _interfaces.CellDoubleClick += (_, e) => { if (e.RowIndex >= 0) EditInterface(); };
         card.Controls.Add(_interfaces);
 
-        var bottom = new Panel { Dock = DockStyle.Bottom, Height = 48, BackColor = Ui.Surface, Padding = new Padding(0, 10, 0, 0) };
-
         var newBtn = Ui.PrimaryButton("連携を追加", 120);
         newBtn.Click += (_, _) => NewInterface();
 
@@ -83,15 +81,8 @@ public sealed class EdiView : ViewBase
         var deleteBtn = Ui.NormalButton("削除", 80);
         deleteBtn.Click += (_, _) => DeleteInterface();
 
-        var flow = new FlowLayoutPanel { Dock = DockStyle.Left, AutoSize = true, WrapContents = false, BackColor = Ui.Surface };
-        flow.Controls.AddRange(new Control[] { newBtn, editBtn, runBtn, runDueBtn, deleteBtn });
-
-        _interfaceSummary.Location = new Point(0, 16);
-        var right = new Panel { Dock = DockStyle.Right, Width = 420, BackColor = Ui.Surface };
-        right.Controls.Add(_interfaceSummary);
-
-        bottom.Controls.Add(flow);
-        bottom.Controls.Add(right);
+        // C# 版の不具合を修正: 狭い画面で説明がボタンと重なって切れていた。ボタンに続けて並べ、入りきらなければ次の段へ
+        var bottom = G4Layout.BottomBar(Ui.Surface, _interfaceSummary, newBtn, editBtn, runBtn, runDueBtn, deleteBtn);
 
         page.Controls.Add(card);
         page.Controls.Add(bottom);
@@ -117,7 +108,9 @@ public sealed class EdiView : ViewBase
         void Add(Control c, int px, int py) { c.Location = new Point(px, py); filter.Controls.Add(c); }
 
         Add(Ui.Caption("連携"), x, 14); x += 40;
-        Add(_logInterface, x, 10); x += 232;
+        // C# 版の不具合を修正: メイン画面が最小のとき [検索] が右端で切れていた。連携の欄を少し詰める (220 → 160)
+        _logInterface.Width = 160;
+        Add(_logInterface, x, 10); x += 172;
 
         Add(Ui.Caption("実行日"), x, 14); x += 52;
         _from.Value = DateTime.Today.AddMonths(-1);
@@ -126,7 +119,7 @@ public sealed class EdiView : ViewBase
         _to.Value = DateTime.Today;
         Add(_to, x, 10); x += 142;
 
-        Add(_failureOnly, x, 14); x += 160;
+        Add(_failureOnly, x, 14); x += 154;
 
         var search = Ui.PrimaryButton("検索", 80);
         search.Location = new Point(x, 9);
@@ -149,8 +142,6 @@ public sealed class EdiView : ViewBase
         _jobs.CellDoubleClick += (_, e) => { if (e.RowIndex >= 0) OpenJob(); };
         card.Controls.Add(_jobs);
 
-        var bottom = new Panel { Dock = DockStyle.Bottom, Height = 48, BackColor = Ui.Surface, Padding = new Padding(0, 10, 0, 0) };
-
         var detailBtn = Ui.PrimaryButton("詳細表示", 110);
         detailBtn.Click += (_, _) => OpenJob();
 
@@ -160,15 +151,7 @@ public sealed class EdiView : ViewBase
         var csvBtn = Ui.NormalButton("CSV出力", 100);
         csvBtn.Click += (_, _) => ExportCsv();
 
-        var flow = new FlowLayoutPanel { Dock = DockStyle.Left, AutoSize = true, WrapContents = false, BackColor = Ui.Surface };
-        flow.Controls.AddRange(new Control[] { detailBtn, refreshBtn, csvBtn });
-
-        _logSummary.Location = new Point(0, 16);
-        var right = new Panel { Dock = DockStyle.Right, Width = 380, BackColor = Ui.Surface };
-        right.Controls.Add(_logSummary);
-
-        bottom.Controls.Add(flow);
-        bottom.Controls.Add(right);
+        var bottom = G4Layout.BottomBar(Ui.Surface, _logSummary, detailBtn, refreshBtn, csvBtn);
 
         page.Controls.Add(card);
         page.Controls.Add(bottom);

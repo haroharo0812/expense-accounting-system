@@ -24,6 +24,12 @@ public static class SetupEnvironment
     /// <summary>アプリ本体 (ランタイム同梱) と DB スクリプトに要る空き容量の目安。</summary>
     public const long RequiredBytes = 600L * 1024 * 1024;
 
+    /// <summary>ASP.NET 版 (ランタイム同梱) の空き容量の目安。</summary>
+    public const long AspNetBytes = 250L * 1024 * 1024;
+
+    /// <summary>ブラウザ版 (Node.js 同梱) の空き容量の目安。</summary>
+    public const long ReactBytes = 150L * 1024 * 1024;
+
     /// <summary>SQL Server を新しく入れるときに追加で要る空き容量の目安 (導入メディア込み)。</summary>
     public const long SqlServerBytes = 2500L * 1024 * 1024;
 

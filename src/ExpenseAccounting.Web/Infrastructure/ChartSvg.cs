@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using System.Net;
 using System.Text;
 using Microsoft.AspNetCore.Html;
@@ -135,13 +135,15 @@ public sealed class ChartSvg
         var (max, min) = Range();
         var unit = UnitOf(Math.Max(Math.Abs(max), Math.Abs(min)));
 
-        const double axisWidth = 74, labelHeight = 26, unitHeight = 16;
+        // C# 版の不具合を修正: 単位の欄が 16px で、いちばん上の目盛りの数字と単位が重なっていたので 24px にした
+        const double axisWidth = 74, labelHeight = 26, unitHeight = 24;
         double px = left + axisWidth, py = top + unitHeight;
         double pw = w - axisWidth - 10, ph = h - labelHeight - unitHeight;
         if (pw <= 0 || ph <= 0) return;
 
         // 縦軸
-        const int steps = 5;
+        // 目盛りは 5 本。C# 版の不具合を修正: グラフが低いと数字が重なっていたので、1 本あたり 24px 取れる数まで減らす
+        var steps = Math.Max(1, Math.Min(5, (int)(ph / 24)));
         for (var i = 0; i <= steps; i++)
         {
             var value = min + (max - min) * i / steps;
@@ -150,7 +152,7 @@ public sealed class ChartSvg
             Text(sb, px - 6, y + 4, (value / unit.Divisor).ToString("#,0.#", CultureInfo.InvariantCulture), TextSub, SubPx, anchor: "end");
         }
         Line(sb, px, py, px, py + ph, Border, 1);
-        Text(sb, px - 70, py - 4, $"({unit.Name}{ValueSuffix})", TextSub, SubPx);
+        Text(sb, px - 70, py - 12, $"({unit.Name}{ValueSuffix})", TextSub, SubPx);
 
         if (min < 0m && max > 0m)
         {
@@ -159,11 +161,11 @@ public sealed class ChartSvg
         }
 
         var slot = pw / count;
-        var bars = _series.Count(s => !s.AsLine);
+        var bars = _series.Count(s => !IsLine(s));
         var barWidth = bars == 0 ? 0 : Math.Min(slot * 0.7 / bars, 46);
 
         var barIndex = 0;
-        foreach (var s in _series.Where(s => !s.AsLine))
+        foreach (var s in _series.Where(s => !IsLine(s)))
         {
             for (var i = 0; i < s.Values.Count; i++)
             {
@@ -186,7 +188,7 @@ public sealed class ChartSvg
             barIndex++;
         }
 
-        foreach (var s in _series.Where(s => s.AsLine))
+        foreach (var s in _series.Where(s => IsLine(s)))
         {
             var pts = s.Values.Select((v, i) => (X: px + slot * i + slot / 2, Y: ValueToY(v, py, ph, max, min))).ToList();
             if (pts.Count >= 2)
@@ -196,7 +198,12 @@ public sealed class ChartSvg
                     $"<circle cx=\"{F(pts[i].X)}\" cy=\"{F(pts[i].Y)}\" r=\"3.5\" fill=\"{s.Color}\"><title>{Esc(Label(i))} {Esc(s.Name)}: {s.Values[i]:#,0}{Esc(ValueSuffix)}</title></circle>");
         }
 
-        var step = Math.Max(1, (int)Math.Ceiling(60 / slot));
+        // C# 版の不具合を修正: 60px を目安に間引いていたため、会社名のような長いラベルが重なっていた。
+        // いちばん長いラベルの幅 (と 8px の間) を目安にする
+        double longestLabel = 60;
+        for (var i = 0; i < count && i < _labels.Count; i++)
+            longestLabel = Math.Max(longestLabel, MeasureText(_labels[i], SubPx) + 8);
+        var step = Math.Max(1, (int)Math.Ceiling(longestLabel / slot));
         for (var i = 0; i < count && i < _labels.Count; i += step)
             Text(sb, px + slot * i + slot / 2, py + ph + 16, _labels[i], TextSub, SubPx, anchor: "middle");
     }
@@ -212,7 +219,12 @@ public sealed class ChartSvg
         if (count == 0) return;
 
         var (max, min) = Range();
-        const double labelWidth = 110;
+        // C# 版の不具合を修正: 項目名の欄を 110px に固定していたため、長い名前は左端で切れていた。
+        // 欄の幅を中身に合わせ (最小 110px、最大は幅の 35%)、それでも入らない名前は末尾を「…」にする
+        double longest = 0;
+        for (var i = 0; i < count && i < _labels.Count; i++)
+            longest = Math.Max(longest, MeasureText(_labels[i], FontPx));
+        var labelWidth = Math.Max(110, Math.Min(longest + 16, w * 0.35));
         double px = left + labelWidth, py = top, pw = w - labelWidth - 80, ph = h - 20;
         if (pw <= 0 || ph <= 0) return;
 
@@ -231,7 +243,7 @@ public sealed class ChartSvg
                 $"<rect x=\"{F(Math.Min(zeroX, x1))}\" y=\"{F(y)}\" width=\"{F(Math.Max(1, Math.Abs(x1 - zeroX)))}\" height=\"{F(barHeight)}\" fill=\"{color}\"><title>{Esc(Label(i))}: {s.Values[i]:#,0}{Esc(ValueSuffix)}</title></rect>");
 
             if (i < _labels.Count)
-                Text(sb, left + labelWidth - 8, y + barHeight / 2 + 4, _labels[i], TextMain, FontPx, anchor: "end");
+                Text(sb, left + labelWidth - 8, y + barHeight / 2 + 4, Ellipsize(_labels[i], FontPx, labelWidth - 12), TextMain, FontPx, anchor: "end");
 
             if (ShowValues)
             {
@@ -301,7 +313,7 @@ public sealed class ChartSvg
         var x = left + 74;
         foreach (var s in _series)
         {
-            if (s.AsLine)
+            if (IsLine(s))
             {
                 Line(sb, x, y + 7, x + 16, y + 7, s.Color, 2.5);
                 sb.Append($"<circle cx=\"{F(x + 8)}\" cy=\"{F(y + 7)}\" r=\"3.5\" fill=\"{s.Color}\"/>");
@@ -313,6 +325,21 @@ public sealed class ChartSvg
             Text(sb, x + 20, y + 12, s.Name, TextSub, SubPx);
             x += 24 + MeasureText(s.Name, SubPx);
         }
+    }
+
+    /// <summary>
+    /// 線で描く系列か。C# 版の不具合を修正: 種類を Line にしても、系列ごとに AsLine を付けないと
+    /// 棒で描かれていた。種類が Line なら、すべての系列を線で描く。
+    /// </summary>
+    private bool IsLine(ChartSeries s) => s.AsLine || Kind == ChartKind.Line;
+
+    /// <summary>幅に入らない文字は末尾を「…」にする。</summary>
+    private static string Ellipsize(string text, double px, double width)
+    {
+        if (MeasureText(text, px) <= width) return text;
+        var s = text;
+        while (s.Length > 1 && MeasureText(s + "…", px) > width) s = s[..^1];
+        return s + "…";
     }
 
     private string Label(int i) => i < _labels.Count ? _labels[i] : "";

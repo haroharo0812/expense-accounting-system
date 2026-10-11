@@ -32,10 +32,12 @@ internal sealed class SetupForm : Form
     private static readonly Font FontTitle = new Font("Yu Gothic UI", 15f, FontStyle.Bold);
     private static readonly Font FontSub = new Font("Yu Gothic UI", 9f);
 
-    private static readonly string[] StepNames = { "ようこそ", "設定", "環境の確認", "インストール", "完了" };
+    private static readonly string[] StepNames = { "ようこそ", "入れるもの", "設定", "環境の確認", "インストール", "完了" };
+
+    private const int PageWelcome = 0, PageComponents = 1, PageSettings = 2, PageChecks = 3, PageInstall = 4, PageFinish = 5;
 
     private readonly SetupOptions _options;
-    private readonly Panel[] _pages = new Panel[5];
+    private readonly Panel[] _pages = new Panel[6];
     private readonly Panel _side = new Panel { Dock = DockStyle.Left, Width = 220 };
     private readonly Label _title = new Label { AutoSize = false, Font = FontTitle, ForeColor = NavyLight, Height = 34, Dock = DockStyle.Top };
     private readonly Label _subtitle = new Label { AutoSize = false, Font = FontBase, ForeColor = TextSub, Height = 40, Dock = DockStyle.Top };
@@ -52,6 +54,12 @@ internal sealed class SetupForm : Form
     private readonly CheckBox _startMenu = MakeCheck("スタートメニューに登録する");
     private readonly CheckBox _installSql = MakeCheck("SQL Server が無ければ SQL Server 2022 Express を導入する (無償・管理者の確認あり)");
     private readonly CheckBox _reinit = MakeCheck("作成済みのデータベースを作り直す (既存のデータはすべて消えます)");
+
+    /*--- 入れるもの ---*/
+    private readonly CheckBox _forms = MakeCheck("Windows フォーム版 (必須)");
+    private readonly CheckBox _aspnet = MakeCheck("ASP.NET 版");
+    private readonly CheckBox _react = MakeCheck("ブラウザ版 (React + Node.js)");
+    private readonly CheckBox _odbc = MakeCheck("ODBC Driver for SQL Server が無ければ導入する (winget・管理者の確認あり)");
 
     /*--- 環境の確認 ---*/
     private readonly TableLayoutPanel _checks = new TableLayoutPanel { Dock = DockStyle.Top, AutoSize = true, ColumnCount = 3 };
@@ -71,7 +79,7 @@ internal sealed class SetupForm : Form
 
     /*--- 完了 ---*/
     private readonly Label _resultTitle = new Label { Dock = DockStyle.Top, Height = 34, Font = new Font("Yu Gothic UI", 13f, FontStyle.Bold) };
-    private readonly Label _resultBody = new Label { Dock = DockStyle.Top, Height = 230, Font = FontBase, ForeColor = TextMain };
+    private readonly Label _resultBody = new Label { Dock = DockStyle.Top, Height = 270, Font = FontBase, ForeColor = TextMain };
     private readonly CheckBox _launch = MakeCheck("今すぐ起動する");
 
     public SetupForm(SetupOptions options)
@@ -86,18 +94,19 @@ internal sealed class SetupForm : Form
         StartPosition = FormStartPosition.CenterScreen;
         AutoScaleMode = AutoScaleMode.Dpi;
         AutoScaleDimensions = new SizeF(96f, 96f);
-        ClientSize = new Size(800, 540);
+        ClientSize = new Size(820, 580);
         try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { /* 既定のまま */ }
 
         BuildSide();
         var body = new Panel { Dock = DockStyle.Fill, Padding = new Padding(28, 22, 28, 0), BackColor = Color.White };
         var content = new Panel { Dock = DockStyle.Fill, Padding = new Padding(0, 6, 0, 0) };
 
-        _pages[0] = BuildWelcome();
-        _pages[1] = BuildSettings();
-        _pages[2] = BuildChecks();
-        _pages[3] = BuildProgress();
-        _pages[4] = BuildFinish();
+        _pages[PageWelcome] = BuildWelcome();
+        _pages[PageComponents] = BuildComponents();
+        _pages[PageSettings] = BuildSettings();
+        _pages[PageChecks] = BuildChecks();
+        _pages[PageInstall] = BuildProgress();
+        _pages[PageFinish] = BuildFinish();
         foreach (var p in _pages)
         {
             p.Dock = DockStyle.Fill;
@@ -118,7 +127,7 @@ internal sealed class SetupForm : Form
         _cancel.Click += (_, _) => Close();
         AcceptButton = _next;
 
-        ShowPage(0);
+        ShowPage(PageWelcome);
     }
 
     /*================================================================
@@ -252,7 +261,8 @@ internal sealed class SetupForm : Form
         var p = new Panel();
         var items = new[]
         {
-            ("アプリケーション本体", ".NET ランタイムを同梱しています。このPCに .NET を入れる必要はありません。"),
+            ("アプリケーション 3 種", "Windows フォーム版・ASP.NET 版・ブラウザ版 (React)。同じデータベースを使います。"
+                + "\n.NET ランタイムと Node.js を同梱しているため、このPCに入れる必要はありません。"),
             ("データベース", "統制データベースと、グループ会社 3 社ぶんのデータベースを SQL Server に作成します。"),
             ("SQL Server 2022 Express", "未導入の場合だけ、Microsoft の配布元から取得して導入します (無償)。"),
             ("ショートカット", "デスクトップとスタートメニューに登録し、「アプリと機能」から削除できるようにします。"),
@@ -269,10 +279,50 @@ internal sealed class SetupForm : Form
             list.Controls.Add(cell);
         }
 
-        p.Controls.Add(Para("管理者権限は SQL Server を新しく導入するとき、または停止中のサービスを開始するときだけ求められます。"
+        p.Controls.Add(Para("管理者権限は SQL Server・ODBC Driver を新しく導入するとき、または停止中のサービスを開始するときだけ求められます。"
                             + "インストール先は利用者のフォルダ (%LOCALAPPDATA%) のため、通常は昇格なしで完了します。", 60, TextSub, FontSub));
         p.Controls.Add(list);
         p.Controls.Add(Para("このセットアップは、次の作業をまとめて行います。", 30, TextMain, FontBold));
+        return p;
+    }
+
+    private Panel BuildComponents()
+    {
+        var p = new Panel();
+        var grid = new TableLayoutPanel { Dock = DockStyle.Top, AutoSize = true, ColumnCount = 1 };
+
+        Control Note(string text) => new Label
+        {
+            Text = text, Font = FontSub, ForeColor = TextSub, AutoSize = true,
+            MaximumSize = new Size(520, 0), Margin = new Padding(22, 0, 0, 12),
+        };
+
+        grid.Controls.Add(new Label { Text = "どれも同じデータベースを読み書きします。使い方に合わせて選んでください。", Font = FontBase, AutoSize = true, Margin = new Padding(0, 0, 0, 12) });
+
+        _forms.Checked = true;
+        _forms.Enabled = false;
+        grid.Controls.Add(_forms);
+        grid.Controls.Add(Note("このPCで動くアプリ。データベースを作る道具 (DB 初期化ツール) もここに入るため、いつも入れます。"));
+
+        grid.Controls.Add(_aspnet);
+        grid.Controls.Add(Note("ブラウザで使う版 (" + SetupEngine.AspNetUrl + ")。ショートカットからサーバーを起動すると、ブラウザが開きます。"
+                               + ".NET ランタイム同梱。"));
+
+        grid.Controls.Add(_react);
+        grid.Controls.Add(Note("React + Node.js で作ったブラウザ版 (" + SetupEngine.ReactUrl + ")。Node.js と部品・画面は組み立て済みで同梱。"
+                               + "SQL Server へは ODBC Driver で繋ぐため、無ければ下の指定で導入します。"));
+
+        _odbc.Margin = new Padding(22, 0, 0, 4);
+        grid.Controls.Add(_odbc);
+
+        _react.CheckedChanged += (_, _) => _odbc.Enabled = _react.Checked;
+
+        p.Controls.Add(grid);
+
+        _aspnet.Checked = _options.InstallAspNet;
+        _react.Checked = _options.InstallReact;
+        _odbc.Checked = _options.InstallOdbc;
+        _odbc.Enabled = _react.Checked;
         return p;
     }
 
@@ -363,34 +413,38 @@ internal sealed class SetupForm : Form
 
         switch (index)
         {
-            case 0:
+            case PageWelcome:
                 _title.Text = SetupEngine.AppName + " のセットアップへようこそ";
                 _subtitle.Text = "申請・承認から会計・決算、工事・製造までを扱う基幹システムを、このPCに導入します。";
                 break;
-            case 1:
+            case PageComponents:
+                _title.Text = "入れるもの";
+                _subtitle.Text = "Windows フォーム版に加えて、ブラウザで使う 2 つの版を選べます。";
+                break;
+            case PageSettings:
                 _title.Text = "インストールの設定";
                 _subtitle.Text = "インストール先と、データベースの作り方を選んでください。";
                 break;
-            case 2:
+            case PageChecks:
                 _title.Text = "環境の確認";
                 _subtitle.Text = "このPCの状態を確認しました。問題が無ければ [インストール] を押してください。";
                 RunChecks();
                 break;
-            case 3:
+            case PageInstall:
                 _title.Text = "インストールしています";
                 _subtitle.Text = "完了するまでお待ちください。SQL Server を導入する場合は 10 分ほどかかります。";
                 break;
-            case 4:
+            case PageFinish:
                 _title.Text = "セットアップの完了";
                 _subtitle.Text = "";
                 break;
         }
 
-        _back.Visible = index is 1 or 2;
-        _next.Text = index switch { 2 => "インストール", 4 => "完了", _ => "次へ >" };
-        _next.Enabled = !(index == 2 && _checksBlocking) && index != 3;
-        _cancel.Visible = index != 4;
-        _cancel.Enabled = index != 3;
+        _back.Visible = index is PageComponents or PageSettings or PageChecks;
+        _next.Text = index switch { PageChecks => "インストール", PageFinish => "完了", _ => "次へ >" };
+        _next.Enabled = !(index == PageChecks && _checksBlocking) && index != PageInstall;
+        _cancel.Visible = index != PageFinish;
+        _cancel.Enabled = index != PageInstall;
         _side.Invalidate();
     }
 
@@ -404,7 +458,14 @@ internal sealed class SetupForm : Form
     {
         switch (_page)
         {
-            case 1:
+            case PageComponents:
+                _options.InstallAspNet = _aspnet.Checked;
+                _options.InstallReact = _react.Checked;
+                _options.InstallOdbc = _odbc.Checked;
+                Go(PageSettings);
+                return;
+
+            case PageSettings:
                 ReadSettings();
                 var error = _options.Validate();
                 if (error is not null)
@@ -416,19 +477,19 @@ internal sealed class SetupForm : Form
                     MessageBox.Show(this, "作成済みのデータベースを作り直します。\n入力済みのデータはすべて消えます。よろしいですか?",
                         Text, MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes)
                     return;
-                Go(2);
+                Go(PageChecks);
                 return;
 
-            case 2:
+            case PageChecks:
                 if (SetupEngine.IsAppRunning(_options.InstallDir) &&
-                    MessageBox.Show(this, "インストール先のアプリが起動しています。終了してから更新します。よろしいですか?",
+                    MessageBox.Show(this, "インストール先のアプリ (またはブラウザ版・ASP.NET 版のサーバー) が起動しています。終了してから更新します。よろしいですか?",
                         Text, MessageBoxButtons.OKCancel, MessageBoxIcon.Question) != DialogResult.OK)
                     return;
-                Go(3);
+                Go(PageInstall);
                 StartInstall();
                 return;
 
-            case 4:
+            case PageFinish:
                 if (_launch.Visible && _launch.Checked) SetupEngine.LaunchApp(_options.InstallDir);
                 Close();
                 return;
@@ -503,9 +564,25 @@ internal sealed class SetupForm : Form
             else
                 Row(Warn, "!", "SQL Server", "状態を確認できませんでした。そのまま接続を試みます。");
 
+            // ブラウザ版 : Node.js は同梱、ODBC Driver は PC に要る
+            if (_options.InstallReact)
+            {
+                var odbc = SetupEngine.FindOdbcDriver();
+                if (odbc is not null)
+                    Row(Ok, "✓", "ODBC Driver", odbc + " (ブラウザ版が使います)");
+                else if (_options.InstallOdbc)
+                    Row(Warn, "!", "ODBC Driver", "見つかりません。winget で ODBC Driver 18 for SQL Server を導入します (管理者の確認・使用許諾への同意を含みます)。"
+                                                  + "SQL Server を新しく入れる場合は、そのとき一緒に入ることもあります。");
+                else
+                    Row(Warn, "!", "ODBC Driver", "見つかりません。ブラウザ版はデータベースに繋げません (後から入れられます)。");
+            }
+
             // 空き容量
             var free = SetupEnvironment.GetFreeBytes(_options.InstallDir);
-            var need = SetupEnvironment.RequiredBytes + (needSql && _options.InstallSqlServer ? SetupEnvironment.SqlServerBytes : 0);
+            var need = SetupEnvironment.RequiredBytes
+                       + (_options.InstallAspNet ? SetupEnvironment.AspNetBytes : 0)
+                       + (_options.InstallReact ? SetupEnvironment.ReactBytes : 0)
+                       + (needSql && _options.InstallSqlServer ? SetupEnvironment.SqlServerBytes : 0);
             if (free < 0)
                 Row(Warn, "!", "空き容量", "確認できませんでした。");
             else if (free >= need)
@@ -574,7 +651,10 @@ internal sealed class SetupForm : Form
             case SetupOutcome.Succeeded:
                 head = "インストールが完了しました";
                 color = Ok;
-                body = "デスクトップまたはスタートメニューの「" + SetupEngine.AppName + "」から起動できます。\n\n"
+                body = "デスクトップまたはスタートメニューの「" + SetupEngine.AppName + "」から起動できます。\n"
+                     + (_options.InstallAspNet ? "  ASP.NET 版 : 「" + SetupEngine.AspNetLinkName + "」→ " + SetupEngine.AspNetUrl + "\n" : "")
+                     + (_options.InstallReact ? "  ブラウザ版 : 「" + SetupEngine.ReactLinkName + "」→ " + SetupEngine.ReactUrl + "\n" : "")
+                     + "\n"
                      + "初期のログイン (デモデータを入れた場合)\n"
                      + "    admin   / Admin#2026   システム管理者\n"
                      + "    keiri   / Pass#2026    経理\n"
@@ -606,6 +686,7 @@ internal sealed class SetupForm : Form
         _resultBody.Text = body;
         _launch.Visible = _outcome == SetupOutcome.Succeeded || _outcome == SetupOutcome.Partial;
         _launch.Checked = _outcome == SetupOutcome.Succeeded;
+        _launch.Text = "今すぐ Windows フォーム版を起動する";
     }
 
     protected override void OnFormClosing(FormClosingEventArgs e)
@@ -618,7 +699,7 @@ internal sealed class SetupForm : Form
             return;
         }
 
-        if (_page < 3 && e.CloseReason == CloseReason.UserClosing &&
+        if (_page < PageInstall && e.CloseReason == CloseReason.UserClosing &&
             MessageBox.Show(this, "セットアップを終了しますか?", Text, MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
         {
             e.Cancel = true;

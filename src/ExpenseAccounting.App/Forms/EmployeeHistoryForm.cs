@@ -1,4 +1,4 @@
-using ExpenseAccounting.Core.Models;
+﻿using ExpenseAccounting.Core.Models;
 
 namespace ExpenseAccounting.App.Forms;
 
@@ -27,15 +27,18 @@ public sealed class EmployeeHistoryForm : Form
         Text = $"人事異動の登録 - {employee.DisplayName}";
         StartPosition = FormStartPosition.CenterParent;
         Ui.ApplyIcon(this);
-        Size = new Size(640, 380);
+        // 640×380 では「説明」の行が窓の外に出ていた (C# 版の不具合を修正)。収まる高さにする
+        Size = new Size(640, 430);
         FormBorderStyle = FormBorderStyle.FixedDialog;
         MaximizeBox = false;
         MinimizeBox = false;
         BackColor = Ui.Surface;
         Font = Ui.FontBase;
 
-        Controls.Add(BuildBottom());
+        // C# 版の不具合を修正: 下のボタン行を本体 (Fill) より先に加えていたため、本体が窓の下まで広がって
+        // 「登録」「閉じる」のボタンが隠れていた。Fill を先に加える (後から加えた Dock が外側に並ぶ)
         Controls.Add(BuildBody());
+        Controls.Add(BuildBottom());
         Controls.Add(Ui.PageHeader("人事異動",
             "発令日と種別を選んで記録します。異動後の所属・役職は必要なときだけ指定します。"));
 

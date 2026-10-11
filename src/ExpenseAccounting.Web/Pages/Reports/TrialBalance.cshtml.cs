@@ -123,6 +123,7 @@ public sealed class TrialBalanceModel : KikanPageModel
         var total = Grid.Add(null, "", "合計", "", tDrOpen, tCrOpen, tDrPer, tCrPer,
             tDrOpen + tDrPer, tCrOpen + tCrPer, tDrBal, tCrBal);
         total.RowClass = "total";
+        total.IsSummary = true;
 
         Balanced = tDrBal == tCrBal;
         Summary = Balanced
@@ -140,7 +141,8 @@ public sealed class TrialBalanceModel : KikanPageModel
     public string FilterNote()
     {
         var dept = SelectedDept is { } d ? d.DeptName : "全部門";
-        return $"{SelectedYear} 年度　{FromPeriod?.DisplayName} 〜 {ToPeriod?.DisplayName}　{dept}"
+        // C# 版の不具合を修正: 年度の ToString (「2026年度 (期間)」) に「年度」を重ねて付けていたので、年だけにする
+        return $"{SelectedYear?.Year} 年度　{FromPeriod?.DisplayName} 〜 {ToPeriod?.DisplayName}　{dept}"
              + (IncludeTransfer ? "　決算振替を含む" : "");
     }
 
@@ -188,6 +190,10 @@ public sealed class TrialBalanceModel : KikanPageModel
             ["DeptCode"] = SelectedDept?.DeptCode,
             ["Title"] = $"{row.AccountCode} {row.AccountName}",
             ["Expected"] = expected.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            /* C# 版の不具合を修正: 明細も「決算振替を含む」の条件を集計と揃える */
+            ["IncludeTransfer"] = IncludeTransfer ? "true" : "false",
+            /* C# 版の不具合を修正: 試算表は転記済みの仕訳だけを集計するので、明細も転記済みに絞る */
+            ["Status"] = Codes.JnlPosted,
             ["returnUrl"] = SelfUrlWithout("id"),
         }.Where(kv => kv.Value is not null));
         return Redirect("/Reports/DetailDrill" + query.ToUriComponent());

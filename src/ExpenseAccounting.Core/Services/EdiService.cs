@@ -1,4 +1,4 @@
-using System.Text;
+﻿using System.Text;
 using Microsoft.Data.SqlClient;
 using ExpenseAccounting.Core.Data;
 using ExpenseAccounting.Core.Models;
@@ -400,11 +400,16 @@ VALUES (@C, @T, @S, @Status, @U);",
             ("@C", def.InterfaceCode), ("@T", trigger), ("@S", job.StartedAt),
             ("@Status", EdiCodes.StatusRunning), ("@U", runBy?.UserId)));
 
-        var actor = runBy ?? _master.GetUser(def.RunAsUserId)
-            ?? throw new BusinessException("実行する利用者が見つかりません。");
+        var actor = runBy ?? _master.GetUser(def.RunAsUserId);
 
         try
         {
+            // C# 版の不具合を修正: 以前はジョブログを「実行中」で入れたあと、ここで例外を投げて抜けていた。
+            // ジョブが実行中のまま残り、連携も 30 分間「実行中」扱いで止まり、予定分のまとめ実行も中断していた。
+            // 失敗として記録し、通知まで行う。
+            if (actor is null)
+                throw new BusinessException("実行する利用者が見つかりません。");
+
             if (def.Unsupported() is { } reason)
                 throw new BusinessException(reason);
 

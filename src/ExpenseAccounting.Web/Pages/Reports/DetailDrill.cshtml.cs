@@ -27,10 +27,19 @@ public sealed class DetailDrillModel : KikanPageModel
     [BindProperty(SupportsGet = true)] public DateTime? To { get; set; }
     [BindProperty(SupportsGet = true)] public string? AccountCode { get; set; }
     [BindProperty(SupportsGet = true)] public string? DeptCode { get; set; }
+
+    /// <summary>伝票の状態で絞る (試算表からは転記済み POSTED。集計と同じ仕訳だけを出すため)。</summary>
+    [BindProperty(SupportsGet = true)] public string? Status { get; set; }
     [BindProperty(SupportsGet = true)] public string? Title { get; set; }
 
     /// <summary>集計側の数字。渡すと突き合わせを表示する。</summary>
     [BindProperty(SupportsGet = true)] public decimal? Expected { get; set; }
+
+    /// <summary>
+    /// 損益振替 (TRANSFER) の仕訳を含めるか。集計 (試算表の「決算振替を含む」) と揃える。
+    /// 指定が無ければ含める (次期繰越 (CARRY) は集計と同じく常に除く)。
+    /// </summary>
+    [BindProperty(SupportsGet = true)] public bool IncludeTransfer { get; set; } = true;
 
     /// <summary>すべての伝票を見る (経費・請求・発注も含む)。</summary>
     [BindProperty(SupportsGet = true)] public bool ShowAll { get; set; }
@@ -60,6 +69,7 @@ public sealed class DetailDrillModel : KikanPageModel
         To = To,
         AccountCode = string.IsNullOrEmpty(AccountCode) ? null : AccountCode,
         DeptCode = string.IsNullOrEmpty(DeptCode) ? null : DeptCode,
+        Status = string.IsNullOrEmpty(Status) ? null : Status,
         /* 「すべての伝票」を選ぶと、経費や請求の明細まで広げる */
         Sources = ShowAll ? new List<string>() : new List<string> { Codes.SrcJournal },
     };
@@ -73,7 +83,7 @@ public sealed class DetailDrillModel : KikanPageModel
         try
         {
             var filter = Filter();
-            var result = S.DetailSearch.DrillDown(filter);
+            var result = S.DetailSearch.DrillDown(filter, IncludeTransfer);
 
             _rows = result.Rows;
             var back = CurrentUrl;

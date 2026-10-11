@@ -1,5 +1,5 @@
 using System.Drawing.Drawing2D;
-using ExpenseAccounting.App.Navigation;
+using ExpenseAccounting.Core.Navigation;
 
 namespace ExpenseAccounting.App.Controls;
 

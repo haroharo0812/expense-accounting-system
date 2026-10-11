@@ -60,7 +60,8 @@ public sealed class ProjectEditForm : Form
 
     private Panel BuildHeader()
     {
-        var top = new Panel { Dock = DockStyle.Top, Height = 258, BackColor = Color.White, Padding = new Padding(14, 10, 14, 10) };
+        // C# 版の不具合を修正: 高さ 258 では最後の「備考」行 (y=268) が切れていたので、収まる高さにする
+        var top = new Panel { Dock = DockStyle.Top, Height = 304, BackColor = Color.White, Padding = new Padding(14, 10, 14, 10) };
         top.Paint += (s, e) =>
         {
             using var pen = new Pen(Ui.Border);
@@ -149,6 +150,8 @@ public sealed class ProjectEditForm : Form
             new DataGridViewCheckBoxColumn { Name = "Sponsor", HeaderText = "幹事", Width = 60 },
             Ui.Col("Remarks", "備考", 240));
 
+        // C# 版の不具合を修正: Ui.Grid() の ReadOnly = true のままで、JV の構成員を入力できなかった。
+        _jvGrid.ReadOnly = false;
         _jvGrid.AllowUserToAddRows = true;
         _jvGrid.AllowUserToDeleteRows = true;
         _jvGrid.EditMode = DataGridViewEditMode.EditOnKeystrokeOrF2;

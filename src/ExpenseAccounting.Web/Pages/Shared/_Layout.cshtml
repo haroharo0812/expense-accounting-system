@@ -1,45 +1,13 @@
+@using ExpenseAccounting.Core.Navigation
 @inject KikanSession S
 @{
     var loggedIn = S.IsLoggedIn;
     var path = Context.Request.Path.Value ?? "";
     var title = ViewData["Title"] as string ?? "";
-    var active = ViewData["Feature"] as string;
 
-    List<Feature> features = new();
-    string? navError = null;
-    if (loggedIn)
-    {
-        try
-        {
-            var visible = S.VisibleFeatures;
-            features = S.Features.ListFeatures()
-                .Where(f => visible.Contains(f.FeatureKey) && FeatureRoutes.PathOf(f.FeatureKey) is not null)
-                .OrderBy(f => f.DisplayOrder)
-                .ToList();
-        }
-        catch (Exception ex)
-        {
-            navError = ex.Message;
-        }
-    }
-
-    /* 機能キーが指定されていない画面は、URL の一致でメニューの選択を決める */
-    if (active is null)
-    {
-        active = features
-            .Select(f => (f.FeatureKey, Path: FeatureRoutes.PathOf(f.FeatureKey)!))
-            .Where(x => path.Equals(x.Path, StringComparison.OrdinalIgnoreCase)
-                     || path.StartsWith(x.Path + "/", StringComparison.OrdinalIgnoreCase))
-            .OrderByDescending(x => x.Path.Length)
-            .Select(x => x.FeatureKey)
-            .FirstOrDefault();
-    }
-
-    var sections = features
-        .GroupBy(f => f.CategoryName)
-        .Select(g => (Title: g.Key, Items: g.OrderBy(x => x.DisplayOrder).ToList()))
-        .OrderBy(x => x.Items.Min(i => i.DisplayOrder))
-        .ToList();
+    /* メニューは WinForms 版と同じ区分・同じ並び (Core の MenuLayout)。画面ごとに組み立て直す */
+    var menu = loggedIn ? ShellMenu.Build(S) : null;
+    var active = ViewData["Feature"] as string ?? menu?.ActiveKey(path);
 }
 <!DOCTYPE html>
 <html lang="ja">
@@ -49,50 +17,84 @@
     <title>@(string.IsNullOrEmpty(title) ? "" : title + " - ")ワークフロー型基幹システム</title>
     <link rel="icon" href="~/favicon.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/shell.css" asp-append-version="true" />
+    @* 細い表示を描画前に当てて、開くたびに幅が揺れないようにする *@
+    <script>try { if (localStorage.getItem('ks.compact') === '1') document.documentElement.classList.add('ks-compact'); } catch { }</script>
     @await RenderSectionAsync("Head", required: false)
 </head>
 <body>
-@if (loggedIn)
+@if (loggedIn && menu is not null)
 {
     var u = S.CurrentUser;
-    <header class="topbar">
-        <a class="brand" href="/Dashboard">ワークフロー型基幹システム</a>
-        <span class="company-tag">@S.CompanyName</span>
-        <div class="topbar-right">
-            <span class="user-label">@u.UserName (@u.DeptName / @u.RoleName)</span>
-            <a class="top-btn" href="/ChangePassword">パスワード変更</a>
-            <form method="post" action="/Logout" class="inline" data-confirm="ログアウトしますか?">
-                @Html.AntiForgeryToken()
-                <button type="submit" class="top-btn">ログアウト</button>
-            </form>
-        </div>
+    var company = S.CurrentCompany is { } c ? c.CompanyName + (c.IsParent ? "  (親会社)" : "") : S.CompanyName;
+    <header class="ks-top">
+        <button type="button" class="ks-burger" data-ks-compact title="メニューの幅を切り替えます (アイコンだけの表示)">@ShellMenu.Glyph(MenuLayout.Glyphs.Menu)</button>
+        <a class="ks-logo" href="/Menu">
+            <span class="ks-logo-mark">@ShellMenu.Glyph(MenuLayout.Glyphs.Accept)</span>
+            <span class="ks-title">ワークフロー型基幹システム</span>
+        </a>
+        @if (!string.IsNullOrEmpty(company))
+        {
+            <span class="ks-chip">@ShellMenu.Glyph(MenuLayout.Glyphs.Building)@company</span>
+        }
+        <span class="ks-spacer"></span>
+        <span class="ks-user">
+            <span class="ks-avatar">@(u.UserName.Length > 0 ? u.UserName[..1] : "?")</span>
+            <span class="ks-user-text"><b>@u.UserName</b><small>@u.DeptName / @u.RoleName</small></span>
+        </span>
+        <a class="ks-btn" href="/ChangePassword">@ShellMenu.Glyph(MenuLayout.Glyphs.Key)パスワード変更</a>
+        <form method="post" action="/Logout" data-confirm="ログアウトしますか?">
+            @Html.AntiForgeryToken()
+            <button type="submit" class="ks-btn">@ShellMenu.Glyph(MenuLayout.Glyphs.Logout)ログアウト</button>
+        </form>
     </header>
-    <div class="shell">
-        <nav class="sidenav">
-            @if (navError is not null)
+    <div class="ks-body">
+        <nav class="ks-nav" aria-label="メニュー">
+            @if (menu.Error is not null)
             {
-                <div class="nav-empty">メニューを読めませんでした。<br />@navError</div>
+                <div class="ks-nav-empty">メニューを読めませんでした。<br />@menu.Error</div>
             }
-            else if (features.Count == 0)
+            else if (menu.IsEmpty)
             {
-                <div class="nav-empty">表示できる機能がありません。<br />システム管理者に連絡してください。</div>
+                <div class="ks-nav-empty">表示できる機能がありません。<br />システム管理者に連絡してください。</div>
             }
-            @foreach (var (sectionTitle, items) in sections)
+            @foreach (var g in menu.Groups)
             {
-                <div class="nav-header">@sectionTitle</div>
-                @foreach (var f in items)
-                {
-                    <a class="nav-item @(f.FeatureKey == active ? "selected" : "")"
-                       href="@FeatureRoutes.PathOf(f.FeatureKey)" title="@f.Description">@f.FeatureName</a>
-                }
+                <section class="ks-group" data-group="@g.Id" style="--accent:@ShellMenu.Css(g)">
+                    <button type="button" class="ks-group-head" data-ks-group="@g.Id">
+                        @ShellMenu.Glyph(g.Glyph)<span>@g.Title</span><span class="ks-ico ks-chev" aria-hidden="true">&#xE70D;</span>
+                    </button>
+                    <div class="ks-group-body">
+                        @foreach (var lane in g.Lanes)
+                        {
+                            if (g.Lanes.Count > 1)
+                            {
+                                <div class="ks-lane">@lane.Title</div>
+                            }
+                            foreach (var item in lane.Items)
+                            {
+                                var name = menu.NameOf(item.Key);
+                                var badge = menu.BadgeOf(item.Key);
+                                <a class="ks-item @(item.Key == active ? "selected" : "")" href="@FeatureRoutes.PathOf(item.Key)"
+                                   title="@(menu.DescriptionOf(item.Key) ?? name)" data-name="@name">
+                                    @ShellMenu.Glyph(item.Glyph)<span class="ks-label">@name</span>
+                                    @if (badge > 0)
+                                    {
+                                        <span class="ks-badge">@(badge > 99 ? "99+" : badge.ToString())</span>
+                                    }
+                                </a>
+                            }
+                        }
+                    </div>
+                </section>
             }
         </nav>
-        <main class="content">
+        <main class="ks-main content">
             <partial name="_Flash" />
             @RenderBody()
         </main>
     </div>
-    <footer class="statusbar">@StatusBar.Text(S)</footer>
+    <footer class="ks-status">@StatusBar.Text(S)</footer>
 }
 else
 {

@@ -415,7 +415,17 @@ SELECT (SELECT COUNT(*) FROM dbo.t_sales_quotation_line WHERE ProductCode = @C)
                 throw new BusinessException(
                     $"この商品は {string.Join(", ", parents)} の構成品として使われています。先に構成から外してください。");
 
-            Database.Execute(con, tx, "DELETE FROM dbo.m_product WHERE ProductCode = @C;", ("@C", productCode));
+            try
+            {
+                Database.Execute(con, tx, "DELETE FROM dbo.m_product WHERE ProductCode = @C;", ("@C", productCode));
+            }
+            catch (SqlException ex) when (ex.Number == 547)
+            {
+                // C# 版の不具合を修正: 製造ロット・在庫・店舗在庫・生産計画などで使われている商品は外部キーで消せず、
+                // SQL のエラー (547) がそのまま出ていた。業務のメッセージにして、無効にするよう促す。
+                throw new BusinessException(
+                    "この商品は製造ロット・在庫・計画などの記録で使われているため削除できません。使わない場合は「無効」にしてください。");
+            }
             AuditService.Log(con, tx, actor, "PRODUCT_DELETED", "PRODUCT", productCode, null);
         });
     }

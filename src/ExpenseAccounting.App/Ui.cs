@@ -326,6 +326,31 @@ public static class Ui
                 Location = new Point(2, 34),
             };
             p.Controls.Add(d);
+
+            // 狭い窓では説明文を折り返し、そのぶん見出しを高くする (広ければ 1 行のまま)。
+            // 高さは、画面側で変えた値 (header.Height = 56 など) を 1 行のときの高さとして保つ。
+            int? designed = null;
+            var lineHeight = TextRenderer.MeasureText("あ", FontSub).Height;
+            void Fit()
+            {
+                if (p.Width <= 0) return;
+                designed ??= p.Height;
+                var avail = Math.Max(50, p.ClientSize.Width - d.Left - 4);
+                var one = TextRenderer.MeasureText(description, FontSub);
+                if (one.Width <= avail)
+                {
+                    d.AutoSize = true;
+                    if (p.Height != designed) p.Height = designed.Value;
+                    return;
+                }
+                var wrapped = TextRenderer.MeasureText(description, FontSub, new Size(avail, int.MaxValue),
+                    TextFormatFlags.WordBreak | TextFormatFlags.TextBoxControl);
+                d.AutoSize = false;
+                d.Size = new Size(avail, wrapped.Height);
+                var need = designed.Value + Math.Max(0, wrapped.Height - lineHeight);
+                if (p.Height != need) p.Height = need;
+            }
+            p.Resize += (_, _) => Fit();
         }
         return p;
     }
@@ -334,24 +359,57 @@ public static class Ui
      * メッセージ
      *==============================================================*/
 
+    /*--- 自動テスト用 : メッセージを画面に出さずに記録する ---*/
+
+    /// <summary>true ならメッセージ画面を出さずに <see cref="TestMessages"/> に記録する (画面の自動テスト用)。</summary>
+    public static bool TestMode { get; set; }
+
+    /// <summary>テスト中に出たメッセージ ("種類|タイトル|本文")。</summary>
+    public static List<string> TestMessages { get; } = new();
+
+    /// <summary>テスト中の確認 (はい/いいえ) の答え。</summary>
+    public static bool TestConfirmAnswer { get; set; } = true;
+
+    private static bool Record(string kind, string title, string message)
+    {
+        if (!TestMode) return false;
+        lock (TestMessages) TestMessages.Add($"{kind}|{title}|{message}");
+        return true;
+    }
+
     public static void Info(IWin32Window? owner, string message, string title = "情報")
-        => MessageBox.Show(owner, message, title, MessageBoxButtons.OK, MessageBoxIcon.Information);
+    {
+        if (Record("INFO", title, message)) return;
+        MessageBox.Show(owner, message, title, MessageBoxButtons.OK, MessageBoxIcon.Information);
+    }
 
     public static void Warn(IWin32Window? owner, string message, string title = "確認")
-        => MessageBox.Show(owner, message, title, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+    {
+        if (Record("WARN", title, message)) return;
+        MessageBox.Show(owner, message, title, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+    }
 
     public static void Error(IWin32Window? owner, string message, string title = "エラー")
-        => MessageBox.Show(owner, message, title, MessageBoxButtons.OK, MessageBoxIcon.Error);
+    {
+        if (Record("ERROR", title, message)) return;
+        MessageBox.Show(owner, message, title, MessageBoxButtons.OK, MessageBoxIcon.Error);
+    }
 
     public static bool Confirm(IWin32Window? owner, string message, string title = "確認")
-        => MessageBox.Show(owner, message, title, MessageBoxButtons.YesNo, MessageBoxIcon.Question,
+    {
+        if (Record("CONFIRM", title, message)) return TestConfirmAnswer;
+        return MessageBox.Show(owner, message, title, MessageBoxButtons.YesNo, MessageBoxIcon.Question,
             MessageBoxDefaultButton.Button2) == DialogResult.Yes;
+    }
 
     /// <summary>
     /// 業務例外は内容をそのまま、想定外の例外は種別を添えて表示する。
     /// </summary>
     public static void ShowException(IWin32Window? owner, Exception ex)
     {
+        if (Record(ex is BusinessException ? "BUSINESS" : "EXCEPTION", ex.GetType().Name,
+                ex is BusinessException ? ex.Message : ex.ToString())) return;
+
         if (ex is BusinessException)
         {
             MessageBox.Show(owner, ex.Message, "処理できません", MessageBoxButtons.OK, MessageBoxIcon.Warning);

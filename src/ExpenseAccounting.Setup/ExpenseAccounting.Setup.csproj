@@ -16,7 +16,7 @@
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <AssemblyTitle>ワークフロー型基幹システム セットアップ</AssemblyTitle>
     <Product>ワークフロー型基幹システム</Product>
-    <Version>2.5.0</Version>
+    <Version>2.6.0</Version>
     <GenerateDocumentationFile>false</GenerateDocumentationFile>
     <DebugType>none</DebugType>
     <!-- net48 の WinForms では nullable 属性が足りず警告が出るため抑える -->

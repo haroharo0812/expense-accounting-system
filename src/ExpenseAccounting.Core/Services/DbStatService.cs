@@ -504,7 +504,10 @@ SELECT SnapshotId, TableName, RowCnt, DataKb, IndexKb, TotalKb, Reads, Writes, L
         var from = GetSnapshot(fromId) ?? throw new BusinessException("比べるもとの記録が見つかりません。");
         var to = GetSnapshot(toId) ?? throw new BusinessException("比べる先の記録が見つかりません。");
 
-        if (from.TakenAt > to.TakenAt) (from, to) = (to, from);
+        /* C# 版の不具合を修正: 記録の時刻は秒までなので、同じ秒に取った 2 つは前後が決まらず、
+           逆の順に比べてしまうことがあった。同じ時刻なら番号の小さいほうを前とする (一覧の並びと同じ) */
+        if (from.TakenAt > to.TakenAt || (from.TakenAt == to.TakenAt && from.SnapshotId > to.SnapshotId))
+            (from, to) = (to, from);
 
         var features = FeatureNames();
         var before = from.Tables.ToDictionary(t => t.TableName, StringComparer.OrdinalIgnoreCase);

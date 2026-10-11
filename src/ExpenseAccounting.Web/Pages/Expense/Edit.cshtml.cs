@@ -213,6 +213,9 @@ public sealed class EditModel : KikanPageModel
         catch (Exception ex)
         {
             ViewData["Error"] = Describe(ex);
+            // C# 版の不具合を修正: 下書きの保存は済んで申請 (Submit) だけ失敗したとき、画面の Id が 0 のままだったため、
+            // 直してもう一度押すと同じ内容の下書きがもう 1 件できていた。保存できた申請の番号と RowVer を画面に戻す。
+            if (Req.RequestId != 0) FromModel(Req);
             return Page();
         }
 

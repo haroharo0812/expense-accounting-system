@@ -184,6 +184,142 @@ public class SetupEngineTests : IDisposable
     }
 
     /*================================================================
+     * 3 つの版 (コンポーネント)
+     *==============================================================*/
+
+    [Theory]
+    [InlineData("core/ExpenseAccounting.App.exe", "core", @"ExpenseAccounting.App.exe")]
+    [InlineData("core/db/01_schema.sql", "core", @"db\01_schema.sql")]
+    [InlineData("aspnet/ExpenseAccounting.Web.exe", "aspnet", @"aspnet\ExpenseAccounting.Web.exe")]
+    [InlineData("react/server/src/index.js", "react", @"react\server\src\index.js")]
+    [InlineData(@"react\node\node.exe", "react", @"react\node\node.exe")]
+    [InlineData("README.md", "core", "README.md")]                     // フォルダ分けする前の配布物
+    [InlineData("db/01_schema.sql", "core", @"db\01_schema.sql")]
+    public void 配布物の項目をコンポーネントとインストール先に振り分ける(string entry, string component, string relative)
+    {
+        var (c, r) = SetupEngine.MapEntry(entry);
+        Assert.Equal(component, c);
+        Assert.Equal(relative, r);
+    }
+
+    [Fact]
+    public void 選んだ版だけを展開する()
+    {
+        var zip = Zip(("core/ExpenseAccounting.App.exe", "forms"), ("aspnet/ExpenseAccounting.Web.exe", "web"),
+                      ("react/server/src/index.js", "node"), ("react/node/node.exe", "node.exe"));
+
+        new SetupEngine(new SetupOptions { InstallDir = _dir, InstallAspNet = false, InstallReact = true }, zip)
+            .ExtractPayload(_dir, CancellationToken.None);
+
+        Assert.True(File.Exists(Path.Combine(_dir, "ExpenseAccounting.App.exe")));
+        Assert.False(Directory.Exists(Path.Combine(_dir, "aspnet")));
+        Assert.Equal("node", File.ReadAllText(Path.Combine(_dir, "react", "server", "src", "index.js")));
+        Assert.True(File.Exists(Path.Combine(_dir, "react", "node", "node.exe")));
+    }
+
+    [Fact]
+    public void 各版の設定ファイルは引き継ぐ()
+    {
+        Directory.CreateDirectory(Path.Combine(_dir, "aspnet"));
+        Directory.CreateDirectory(Path.Combine(_dir, "react", "server"));
+        File.WriteAllText(Path.Combine(_dir, "aspnet", "appsettings.json"), "利用者の ASP.NET 版の設定");
+        File.WriteAllText(Path.Combine(_dir, "react", "server", "config.json"), "利用者のブラウザ版の設定");
+
+        new SetupEngine(new SetupOptions { InstallDir = _dir },
+                Zip(("aspnet/appsettings.json", "雛形"), ("aspnet/ExpenseAccounting.Web.exe", "web"), ("react/server/config.json", "雛形")))
+            .ExtractPayload(_dir, CancellationToken.None);
+
+        Assert.Equal("利用者の ASP.NET 版の設定", File.ReadAllText(Path.Combine(_dir, "aspnet", "appsettings.json")));
+        Assert.Equal("利用者のブラウザ版の設定", File.ReadAllText(Path.Combine(_dir, "react", "server", "config.json")));
+        Assert.Equal("web", File.ReadAllText(Path.Combine(_dir, "aspnet", "ExpenseAccounting.Web.exe")));
+    }
+
+    [Fact]
+    public void 版を選ぶ引数とショートカット()
+    {
+        var o = SetupOptions.Parse(new[] { "--no-aspnet", "--no-odbc" });
+        Assert.False(o.InstallAspNet);
+        Assert.True(o.InstallReact);
+        Assert.False(o.InstallOdbc);
+        Assert.Equal(new[] { "Windows フォーム版", "ブラウザ版 (React + Node.js)" }, SetupEngine.ComponentNames(o));
+
+        var all = SetupEngine.ShortcutTargets(@"C:\WK", new SetupOptions());
+        Assert.Equal(new[] { SetupEngine.AppName, SetupEngine.AspNetLinkName, SetupEngine.ReactLinkName }, all.Select(t => t.Name));
+        Assert.Equal(@"C:\WK\ExpenseAccounting.App.exe", all[0].Target);
+        Assert.Equal(@"C:\WK\aspnet\start.cmd", all[1].Target);
+        Assert.Equal(@"C:\WK\react", all[2].WorkDir);
+        Assert.Single(SetupEngine.ShortcutTargets(@"C:\WK", new SetupOptions { InstallAspNet = false, InstallReact = false }));
+    }
+
+    [Fact]
+    public void ASPNET版の雛形の接続先を差し替える()
+    {
+        Directory.CreateDirectory(Path.Combine(_dir, "aspnet"));
+        var path = Path.Combine(_dir, "aspnet", "appsettings.json");
+        File.Copy(Path.Combine(RepoRoot, "installer", "templates", "aspnet.appsettings.json"), path);
+
+        Assert.False(SetupEngine.ApplyAspNetServer(_dir, @".\SQLEXPRESS"));
+        Assert.True(SetupEngine.ApplyAspNetServer(_dir, @"SRV01\PROD"));
+
+        using var doc = System.Text.Json.JsonDocument.Parse(File.ReadAllText(path));
+        Assert.StartsWith(@"Server=SRV01\PROD;Database=ExpenseAccountingDb;",
+            doc.RootElement.GetProperty("kikan").GetProperty("connectionString").GetString());
+    }
+
+    [Fact]
+    public void ブラウザ版の設定は別のインスタンスのときだけ書く()
+    {
+        Directory.CreateDirectory(Path.Combine(_dir, "react", "server"));
+        Assert.False(SetupEngine.EnsureReactConfig(_dir, @".\SQLEXPRESS"));
+        Assert.True(SetupEngine.EnsureReactConfig(_dir, @"SRV01\PROD"));
+
+        using var doc = System.Text.Json.JsonDocument.Parse(File.ReadAllText(Path.Combine(_dir, "react", "server", "config.json")));
+        Assert.Equal(@"SRV01\PROD", doc.RootElement.GetProperty("sqlServer").GetString());
+        Assert.False(SetupEngine.EnsureReactConfig(_dir, @"OTHER\X"));
+    }
+
+    [Theory]
+    [InlineData("ODBC Driver 17 for SQL Server", true)]
+    [InlineData("ODBC Driver 18 for SQL Server", true)]
+    [InlineData("SQL Server", false)]
+    [InlineData("ODBC Driver 13 for SQL Server", false)]
+    [InlineData("Microsoft Access Driver (*.mdb, *.accdb)", false)]
+    public void ブラウザ版が使えるODBCドライバー(string name, bool usable)
+    {
+        Assert.Equal(usable, SetupEngine.IsUsableOdbcDriver(name));
+    }
+
+    [Fact]
+    public void 配布するASPNET版の設定にシークレットを入れない()
+    {
+        var json = File.ReadAllText(Path.Combine(RepoRoot, "installer", "templates", "aspnet.appsettings.json"));
+        using var doc = System.Text.Json.JsonDocument.Parse(json);
+        var kikan = doc.RootElement.GetProperty("kikan");
+        Assert.False(kikan.GetProperty("entraId").GetProperty("enabled").GetBoolean());
+        Assert.Equal("", kikan.GetProperty("entraId").GetProperty("tenantId").GetString());
+        Assert.Equal("", doc.RootElement.GetProperty("web").GetProperty("entraClientSecret").GetString());
+        Assert.Equal("", kikan.GetProperty("smtp").GetProperty("password").GetString());
+        Assert.DoesNotMatch(@"8Q~", json);
+
+        var script = File.ReadAllText(Path.Combine(RepoRoot, "installer", "build-setup.ps1"));
+        Assert.Contains("aspnet.appsettings.json", script);
+        Assert.Contains("'keys'", script);
+        Assert.Contains("config.json", script);
+    }
+
+    [Fact]
+    public void 起動用のcmdはCRLFでUTF8に切り替えてから日本語を出す()
+    {
+        foreach (var name in new[] { "aspnet.start.cmd", "react.start.cmd" })
+        {
+            var bytes = File.ReadAllBytes(Path.Combine(RepoRoot, "installer", "templates", name));
+            var text = Encoding.UTF8.GetString(bytes);
+            Assert.DoesNotContain("\n", text.Replace("\r\n", ""));
+            Assert.True(text.IndexOf("chcp 65001", StringComparison.Ordinal) < text.IndexOf("title", StringComparison.Ordinal), name);
+        }
+    }
+
+    /*================================================================
      * 設定ファイル
      *==============================================================*/
 
@@ -262,8 +398,8 @@ public class SetupEngineTests : IDisposable
     {
         var script = File.ReadAllText(Path.Combine(RepoRoot, "installer", "build-setup.ps1"));
         Assert.Contains("appsettings.json", script);
-        Assert.Contains("Remove-Item $settings", script);
-        Assert.Contains("$_.Name -ne '_setup'", script);
+        Assert.Contains("Remove-Item $coreSettings", script);
+        Assert.Contains("@('_setup')", script);
         Assert.Contains("uninstall.ps1", script);
     }
 

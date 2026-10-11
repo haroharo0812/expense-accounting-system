@@ -21,6 +21,7 @@ public sealed class ProductionPlanView : ViewBase
 
     private List<ProductionPlan> _rows = new();
     private ProductionPlan? _current;
+    private readonly Panel? _left;
 
     public ProductionPlanView(Session session) : base(session)
     {
@@ -38,10 +39,12 @@ public sealed class ProductionPlanView : ViewBase
         _list.SelectionChanged += (_, _) => ShowDetail();
         _list.CellDoubleClick += (_, e) => { if (e.RowIndex >= 0) Edit(); };
 
+        // 窓が狭いときは左の一覧を縮めて、右の明細が潰れないようにする (広いときは 920 のまま)
         var left = Ui.Card("生産計画");
         left.Dock = DockStyle.Left;
         left.Width = 920;
         left.Controls.Add(_list);
+        _left = left;
 
         _lines.Columns.AddRange(
             Ui.Col("Product", "品目", 130),
@@ -62,6 +65,13 @@ public sealed class ProductionPlanView : ViewBase
         Controls.Add(BuildBottom());
         Controls.Add(BuildFilter());
         Controls.Add(header);
+    }
+
+    /// <summary>窓が狭い・低いときだけ、カードの幅・高さを配分し直す (広いときは今までと同じ)。</summary>
+    protected override void OnLayout(LayoutEventArgs e)
+    {
+        if (_left is not null) G5bLayout.FitWidth(this, _left, 920, 330);
+        base.OnLayout(e);
     }
 
     private Panel BuildFilter()
@@ -446,7 +456,7 @@ public sealed class MrpView : ViewBase
     private readonly CheckBox _shortageOnly = new() { Text = "手配が要るものだけ", Font = Ui.FontBase, AutoSize = true, Checked = true };
     private readonly CheckBox _distributed = new() { Text = "分散処理で流す", Font = Ui.FontBase, AutoSize = true };
     private readonly Label _summary = new() { Font = Ui.FontBase, ForeColor = Ui.TextSub, AutoSize = true };
-    private readonly Label _progress = new() { Font = Ui.FontSub, ForeColor = Ui.TextSub, AutoSize = false, Width = 500, Height = 18 };
+    private readonly Label _progress = new() { Font = Ui.FontSub, ForeColor = Ui.TextSub, AutoSize = false, Width = 420, Height = 18 };   // 500 だと最小の窓で右端からはみ出していた
 
     private List<ProductionPlan> _plans = new();
     private List<MrpRun> _runRows = new();
@@ -733,6 +743,8 @@ public sealed class WorkcenterLoadView : ViewBase
 
     private List<ProductionPlan> _plans = new();
     private List<WorkcenterLoadSummary> _rows = new();
+    private readonly Panel? _left;
+    private readonly Panel? _chartCard;
 
     public WorkcenterLoadView(Session session) : base(session)
     {
@@ -749,10 +761,12 @@ public sealed class WorkcenterLoadView : ViewBase
             Ui.Col("Over", "超過日数", 90, rightAlign: true));
         _summaryGrid.SelectionChanged += (_, _) => ShowDays();
 
+        // 窓が狭いときは左の合計を縮めて、右の内訳が潰れないようにする (広いときは 800 のまま)
         var left = Ui.Card("作業区ごとの合計");
         left.Dock = DockStyle.Left;
         left.Width = 800;
         left.Controls.Add(_summaryGrid);
+        _left = left;
 
         _days.Columns.AddRange(
             Ui.Col("Date", "日付", 110),
@@ -766,10 +780,12 @@ public sealed class WorkcenterLoadView : ViewBase
         right.Dock = DockStyle.Fill;
         right.Controls.Add(_days);
 
+        // 窓が低いときはグラフを縮めて、上の表が見えるようにする (高いときは 280 のまま)
         var chartCard = Ui.Card("負荷の山積み");
         chartCard.Dock = DockStyle.Bottom;
         chartCard.Height = 280;
         chartCard.Controls.Add(_chart);
+        _chartCard = chartCard;
 
         Controls.Add(right);
         Controls.Add(left);
@@ -777,6 +793,14 @@ public sealed class WorkcenterLoadView : ViewBase
         Controls.Add(chartCard);
         Controls.Add(BuildFilter());
         Controls.Add(header);
+    }
+
+    /// <summary>窓が狭い・低いときだけ、カードの幅・高さを配分し直す (広いときは今までと同じ)。</summary>
+    protected override void OnLayout(LayoutEventArgs e)
+    {
+        if (_left is not null) G5bLayout.FitWidth(this, _left, 800, 330);
+        if (_chartCard is not null) G5bLayout.FitHeights(this, 170, new Control[] { _chartCard }, new[] { 280 });
+        base.OnLayout(e);
     }
 
     private Panel BuildFilter()

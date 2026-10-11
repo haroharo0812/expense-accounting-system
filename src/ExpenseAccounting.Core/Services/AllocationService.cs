@@ -254,13 +254,42 @@ SELECT 1 FROM dbo.t_allocation WHERE RuleCode = @Rule AND PeriodYm = @Period AND
             var journalId = JournalService.CreateInternal(con, tx, actor, journal);
             if (postJournal) JournalService.PostInternal(con, tx, actor, journalId);
 
-            var id = Database.Scalar(con, tx, @"
+            // C# 版の不具合を修正: t_allocation には (RuleCode, PeriodYm) の一意制約 UQ_t_allocation があるため、
+            // 取り消した月に同じ配賦基準で再実行すると INSERT が一意制約違反で失敗していた。
+            // スキーマは変えずに、取り消し済みの行があればその行を新しい内容で使い直す
+            // (取り消した仕訳と赤伝は t_journal に残り、監査ログにも記録する)。
+            var canceledId = Database.QueryFirst(con, tx, @"
+SELECT AllocationId FROM dbo.t_allocation WITH (UPDLOCK)
+WHERE RuleCode = @Rule AND PeriodYm = @Period AND Status = @Canceled;",
+                r => (int?)r.GetInt32(0),
+                ("@Rule", allocation.RuleCode), ("@Period", allocation.PeriodYm),
+                ("@Canceled", Codes.AllocCanceled));
+
+            object? id;
+            if (canceledId is { } reuseId)
+            {
+                Database.Execute(con, tx, "DELETE FROM dbo.t_allocation_line WHERE AllocationId = @Id;", ("@Id", reuseId));
+                Database.Execute(con, tx, @"
+UPDATE dbo.t_allocation
+SET SourceAmount = @Amount, ProjectCount = @Count, JournalId = @Journal, Status = @Status,
+    CreatedAt = SYSDATETIME(), CreatedByUserId = @User
+WHERE AllocationId = @Id;",
+                    ("@Id", reuseId), ("@Amount", allocation.SourceAmount), ("@Count", allocation.Lines.Count),
+                    ("@Journal", journalId), ("@Status", Codes.AllocPosted), ("@User", actor.UserId));
+                AuditService.Log(con, tx, actor, "ALLOCATION_REEXECUTED", "ALLOCATION", reuseId.ToString(),
+                    $"{rule.RuleName} {allocation.PeriodText} : 取消済みの配賦を使い直して再実行");
+                id = reuseId;
+            }
+            else
+            {
+                id = Database.Scalar(con, tx, @"
 INSERT INTO dbo.t_allocation (RuleCode, PeriodYm, SourceAmount, ProjectCount, JournalId, Status, CreatedByUserId)
 OUTPUT INSERTED.AllocationId
 VALUES (@Rule, @Period, @Amount, @Count, @Journal, @Status, @User);",
-                ("@Rule", allocation.RuleCode), ("@Period", allocation.PeriodYm),
-                ("@Amount", allocation.SourceAmount), ("@Count", allocation.Lines.Count),
-                ("@Journal", journalId), ("@Status", Codes.AllocPosted), ("@User", actor.UserId));
+                    ("@Rule", allocation.RuleCode), ("@Period", allocation.PeriodYm),
+                    ("@Amount", allocation.SourceAmount), ("@Count", allocation.Lines.Count),
+                    ("@Journal", journalId), ("@Status", Codes.AllocPosted), ("@User", actor.UserId));
+            }
 
             allocation.AllocationId = Convert.ToInt32(id);
             allocation.JournalId = journalId;

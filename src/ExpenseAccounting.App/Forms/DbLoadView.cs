@@ -43,6 +43,8 @@ public sealed class DbLoadView : ViewBase
         Dock = DockStyle.Top, Height = 34, Padding = new Padding(2, 6, 2, 0),
     };
 
+    private readonly Panel _top = new() { Dock = DockStyle.Top, Height = 250, BackColor = Ui.Surface };
+
     private DbLoadResult _result = new();
 
     /// <summary>
@@ -92,6 +94,7 @@ public sealed class DbLoadView : ViewBase
         right.Controls.Add(_summary);
         right.Controls.Add(_since);
         bar.Controls.Add(right);
+        _relayouts.Add(G9bLayout.ResponsiveBar(bar, flow, right, 48, 420, 46));
 
         /*--- 機能ごとのまとめ ---*/
         _features.Columns.AddRange(
@@ -129,7 +132,7 @@ public sealed class DbLoadView : ViewBase
         chartCard.Width = 460;
         chartCard.Controls.Add(_chart);
 
-        var top = new Panel { Dock = DockStyle.Top, Height = 250, BackColor = Ui.Surface };
+        var top = _top;
         top.Controls.Add(featureCard);
         top.Controls.Add(chartCard);
 
@@ -160,7 +163,28 @@ public sealed class DbLoadView : ViewBase
         Controls.Add(bar);
         Controls.Add(header);
 
+        Resize += (_, _) => Relayout();
+
         ApplyColumns();
+    }
+
+
+    /*--- 幅・高さに合わせた組み替え ---*/
+
+    private readonly List<Action<int>> _relayouts = new();
+
+    /// <summary>
+    /// 幅・高さに合わせて組み替える。
+    /// C# 版の不具合を修正: 以前は狭い画面 (メイン画面の最小 1180×720) で、右の集計が最後のボタンに重なり、
+    /// 下の一覧が見えなくなっていた。
+    /// </summary>
+    private void Relayout()
+    {
+        var w = ClientSize.Width - Padding.Horizontal;
+        var h = ClientSize.Height - Padding.Vertical;
+        if (w <= 0 || h <= 0) return;
+        foreach (var r in _relayouts) r(w);
+        _top.Height = G9bLayout.Scale(h, 578, 220, 828, 250);
     }
 
     private static Label Label(string text) => new()

@@ -37,6 +37,10 @@ public sealed class VoucherEntryForm : Form
     private readonly Journal _journal;
     private readonly bool _readOnly;
 
+    /// <summary>開いた時点の明細 (税額をそのまま使うため) と、消費税の計算方法。</summary>
+    private readonly List<JournalLine> _loadedLines;
+    private readonly string _loadedTaxCalcMode;
+
     private readonly List<CodeItem> _accounts;
     private readonly List<CodeItem> _departments;
     private readonly List<CodeItem> _partners;
@@ -70,6 +74,8 @@ public sealed class VoucherEntryForm : Form
         _session = session;
         _journal = journal;
         _readOnly = readOnly;
+        _loadedLines = journal.Lines.Select(l => l.Clone()).ToList();
+        _loadedTaxCalcMode = journal.TaxCalcMode;
 
         _accounts = session.Master.ListAccounts(activeOnly: true, includeSummary: true)
             .Where(a => !a.IsControl).Select(CodeItem.From).ToList();
@@ -205,6 +211,8 @@ public sealed class VoucherEntryForm : Form
                 Font = Ui.FontBold,
                 ForeColor = Ui.PrimaryDark,
                 TextAlign = align,
+                // 隣の見出しと文字がくっつかないよう左右に 3px 空ける (「貸方金額」と「税区分」など)
+                Padding = new Padding(3, 0, 3, 0),
             });
         }
         _rowHost.Controls.Add(head);
@@ -482,6 +490,9 @@ public sealed class VoucherEntryForm : Form
 
         try
         {
+            // C# 版の不具合を修正: 明細の税額が 0 のまま計算していたため、税額全体が調整額になっていた。
+            // 明細単位 (金額 × 税率 の切り捨て) の税額を基準に、伝票単位との差を求める
+            _session.Journal.ResetLineTax(journal);
             var result = _session.Journal.PreviewVoucherTax(journal);
 
             if (result.Groups.Count == 0)
@@ -764,11 +775,9 @@ public sealed class VoucherEntryForm : Form
         _journal.Recalculate();
 
         // 伝票単位を選んでいる場合は、保存する明細に対してもう一度計算し直す
-        if (_journal.TaxCalcMode == TaxCodes.CalcVoucher)
-        {
-            var result = _session.Journal.ApplyVoucherTax(_journal);
-            _journal.TaxAdjustment = result.Adjustment;
-        }
+        // C# 版の不具合を修正: 明細の消費税額を 0 で保存していた。明細の税額を入れ (開いたときと同じ明細は元の税額)、
+        // 伝票単位なら明細単位の税額との差だけを調整額にする
+        _session.Journal.PrepareVoucherTax(_journal, _loadedLines, _loadedTaxCalcMode);
 
         try
         {

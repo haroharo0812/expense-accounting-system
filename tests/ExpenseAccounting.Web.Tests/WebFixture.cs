@@ -67,7 +67,7 @@ public sealed class WebFixture : IDisposable
         }));
 
         var body = await res.Content.ReadAsStringAsync();
-        return (res.StatusCode == HttpStatusCode.Redirect && res.Headers.Location?.OriginalString == "/Dashboard", body);
+        return (res.StatusCode == HttpStatusCode.Redirect && res.Headers.Location?.OriginalString == "/Menu", body);
     }
 
     public static string Token(string html) =>

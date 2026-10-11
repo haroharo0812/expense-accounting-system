@@ -1,4 +1,4 @@
-using System.Text.Encodings.Web;
+﻿using System.Text.Encodings.Web;
 using System.Text.Unicode;
 using ExpenseAccounting.Core.Data;
 using ExpenseAccounting.Web.Infrastructure;
@@ -124,7 +124,7 @@ app.UseRouting();
 app.UseAuthentication();
 app.UseAuthorization();
 
-app.MapGet("/", () => Results.Redirect("/Dashboard"));
+app.MapGet("/", () => Results.Redirect("/Menu"));
 app.MapRazorPages();
 
 /* Entra ID へのサインイン開始 (会社は先に選んでおく) */

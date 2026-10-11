@@ -11,6 +11,9 @@ public static class FeatureRoutes
 {
     public static readonly IReadOnlyDictionary<string, string> Paths = new Dictionary<string, string>
     {
+        /*--- 業務メニュー (ログイン直後の画面。m_feature には無く、誰でも開ける) ---*/
+        [ExpenseAccounting.Core.Navigation.MenuLayout.HomeKey] = "/Menu",
+
         [Codes.Features.Dashboard] = "/Dashboard",
         [Codes.Features.Board] = "/Board",
         [Codes.Features.ExpenseList] = "/Expense",

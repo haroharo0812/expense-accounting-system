@@ -1,4 +1,4 @@
-using ExpenseAccounting.Core.Models;
+﻿using ExpenseAccounting.Core.Models;
 
 namespace ExpenseAccounting.App.Forms;
 
@@ -148,7 +148,9 @@ public sealed class BudgetEditForm : Form
 
         if (_year.Items.Count == 0) _year.Items.Add(DateTime.Today.Year);
 
-        foreach (var d in _session.Master.ListDepartments()) _dept.Items.Add(d);
+        // C# 版の不具合を修正: 全社共通 (*) が選択肢に無く、全社共通の予算を開くと先頭の部門に変わり、
+        // 保存するとその部門の予算になってしまっていた。全社共通も選べるようにする
+        foreach (var d in _session.Master.ListDepartments(includeCommon: true)) _dept.Items.Add(d);
 
         // 予算に載せるのは損益に出る科目だけ (資産・負債は予算の対象にしない)
         _accounts = _session.Master.ListAccounts()

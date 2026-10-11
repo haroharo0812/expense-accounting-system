@@ -19,8 +19,10 @@ public sealed class KeishinView : ViewBase
     private readonly DataGridView _roster = Ui.Grid();
     private readonly DataGridView _projects = Ui.Grid();
     private readonly DataGridView _rules = Ui.Grid();
-    private readonly Label _scores = new() { Font = Ui.FontBase, AutoSize = false, Width = 1200, Height = 56 };
-    private readonly Label _warning = new() { Font = Ui.FontSub, ForeColor = Ui.Warning, AutoSize = false, Width = 1200, Height = 32 };
+    // C# 版の不具合を修正: 評点は位置指定なし (0, 0) に幅 1200 で置いていたため、カードの見出し「評点」を覆っていた。
+    // 注意書きも幅 1200 固定で、狭い窓では切れていた。どちらも入れ物いっぱいに置き、幅で折り返す。
+    private readonly Label _scores = new() { Font = Ui.FontBase, AutoSize = false, Dock = DockStyle.Fill };
+    private readonly Label _warning = new() { Font = Ui.FontSub, ForeColor = Ui.Warning, AutoSize = false, Dock = DockStyle.Fill };
     private readonly Label _summary = new() { Font = Ui.FontBase, ForeColor = Ui.TextSub, AutoSize = true };
 
     private List<Keishin> _rows = new();
@@ -44,6 +46,14 @@ public sealed class KeishinView : ViewBase
         left.Dock = DockStyle.Left;
         left.Width = 760;
         left.Controls.Add(_list);
+        // 狭い窓では一覧の幅を半分までにして、右の内訳が潰れないようにする (右に 500 以上残る広い窓では今までと同じ 760)
+        Layout += (_, _) =>
+        {
+            var inner = DisplayRectangle.Width;
+            if (inner <= 0) return;
+            var w = inner >= 1260 ? 760 : Math.Max(360, inner / 2);
+            if (left.Width != w) left.Width = w;
+        };
 
         /*--- 明細タブ ---*/
         _works.Columns.AddRange(
@@ -164,7 +174,7 @@ public sealed class KeishinView : ViewBase
         {
             b.Location = new Point(x, 4);
             bottom.Controls.Add(b);
-            x += b.Width + 8;
+            x += b.Width + 6;   // 以前は 8。最小幅 (890) でも「削除」まで収まるよう少し詰める
         }
 
         _summary.Location = new Point(0, 44);

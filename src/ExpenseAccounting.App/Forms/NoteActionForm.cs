@@ -128,14 +128,21 @@ public sealed class NoteActionForm : Form
         Add(card, Ui.Caption("備考"), x, y + 4);
         Add(card, _remarks, x + 110, y);
 
+        /* C# 版の不具合を修正: カードの高さが 190 で固定のため、項目が 5 つになるファクタリングでは
+           備考がカードの下で切れていた。項目の数に合わせて伸ばし、ボタンと画面も下げる。 */
+        var cardHeight = Math.Max(190, y + 26 + 14);
+        card.Height = cardHeight;
+        var buttonY = 88 + cardHeight + 10;
+        ClientSize = new Size(620, buttonY + 42);
+
         Controls.Add(card);
 
         var ok = Ui.PrimaryButton("実行", 110);
-        ok.Location = new Point(374, 288);
+        ok.Location = new Point(374, buttonY);
         ok.Click += (_, _) => Execute();
 
         var cancel = Ui.NormalButton("やめる", 110);
-        cancel.Location = new Point(492, 288);
+        cancel.Location = new Point(492, buttonY);
         cancel.Click += (_, _) => DialogResult = DialogResult.Cancel;
 
         Controls.Add(ok);

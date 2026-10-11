@@ -19,7 +19,8 @@ public sealed class ClosingView : ViewBase
     private readonly Label _yearInfo = new()
     {
         Font = Ui.FontBase, ForeColor = Ui.TextMain, AutoSize = false,
-        Width = 900, Height = 60,
+        // 説明は 4 行。高さ 60 では 4 行目が欠けていたので、上の欄 (高さ 120) に収まる 70 にする
+        Width = 900, Height = 70,
     };
 
     /*--- 期首残高 ---*/

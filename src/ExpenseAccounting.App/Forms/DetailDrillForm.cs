@@ -17,6 +17,9 @@ public sealed class DetailDrillForm : Form
     private readonly DetailFilter _filter;
     private readonly decimal? _expected;
 
+    /// <summary>損益振替 (TRANSFER) の仕訳を含めるか。集計 (試算表の「決算振替を含む」) と揃える。</summary>
+    private readonly bool _includeTransfer;
+
     private readonly DataGridView _grid = Ui.Grid();
     private readonly Label _foot = new()
     {
@@ -35,11 +38,16 @@ public sealed class DetailDrillForm : Form
     private List<DetailRow> _rows = new();
 
     /// <param name="expected">集計側の数字。渡すと突き合わせを表示する。</param>
-    public DetailDrillForm(Session session, DetailFilter filter, string title, decimal? expected = null)
+    /// <param name="includeTransfer">
+    /// 損益振替 (TRANSFER) の仕訳を含めるか。集計側の条件と同じにする (次期繰越 (CARRY) は集計と同じく常に除く)。
+    /// </param>
+    public DetailDrillForm(Session session, DetailFilter filter, string title, decimal? expected = null,
+                           bool includeTransfer = true)
     {
         _session = session;
         _filter = filter;
         _expected = expected;
+        _includeTransfer = includeTransfer;
 
         Text = $"明細 : {title}";
         StartPosition = FormStartPosition.CenterParent;
@@ -119,7 +127,7 @@ public sealed class DetailDrillForm : Form
                 : new List<string> { Codes.SrcJournal };
 
             DetailResult result = new();
-            Ui.Busy(this, () => result = _session.DetailSearch.DrillDown(_filter));
+            Ui.Busy(this, () => result = _session.DetailSearch.DrillDown(_filter, _includeTransfer));
 
             _rows = result.Rows;
             _grid.Rows.Clear();

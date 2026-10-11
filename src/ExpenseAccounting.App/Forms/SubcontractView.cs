@@ -93,7 +93,9 @@ public sealed class SubcontractView : ViewBase
 
     private Panel BuildBottom()
     {
-        var bottom = new Panel { Dock = DockStyle.Bottom, Height = 48, BackColor = Ui.Surface, Padding = new Padding(0, 10, 0, 0) };
+        // 集計を最後のボタンの右に固定していたため、最小の窓で右端から切れていた。
+        // ボタンと集計を折り返す列にする (並びと間隔は今までと同じ)
+        var bottom = G5bLayout.WrapBar(DockStyle.Bottom, Ui.Surface, new Padding(0, 7, 0, 3));
 
         var add = Ui.PrimaryButton("新規作成", 100);
         add.Click += (_, _) => Edit(isNew: true);
@@ -113,15 +115,13 @@ public sealed class SubcontractView : ViewBase
         var cancel = Ui.DangerButton("取消", 90);
         cancel.Click += (_, _) => Cancel();
 
-        var x = 0;
         foreach (var b in new[] { add, edit, place, supply, receive, cancel })
         {
-            b.Location = new Point(x, 6);
+            b.Margin = new Padding(0, 3, 8, 3);
             bottom.Controls.Add(b);
-            x += b.Width + 8;
         }
 
-        _summary.Location = new Point(x + 12, 14);
+        _summary.Margin = new Padding(12, 11, 0, 3);
         bottom.Controls.Add(_summary);
         return bottom;
     }

@@ -1,4 +1,4 @@
-using ExpenseAccounting.App.Controls;
+﻿using ExpenseAccounting.App.Controls;
 using ExpenseAccounting.Core.Models;
 
 namespace ExpenseAccounting.App.Forms;
@@ -28,6 +28,7 @@ public sealed class BiDashboardView : ViewBase
 
     public BiDashboardView(Session session) : base(session)
     {
+        _kpiNote.SizeChanged += (_, _) => PerformLayout();   // 文字が変わったら並べ直す (狭い画面の折り返し)
         var header = Ui.PageHeader("経営ダッシュボード",
             "売上・利益・予実・部門別の採算をグラフで見ます。"
             + "出す指標とグラフの形は [表示設定] で変えられます。");
@@ -73,6 +74,22 @@ public sealed class BiDashboardView : ViewBase
         Add(settings, 110);
 
         return panel;
+    }
+
+    /// <summary>
+    /// 狭い画面への対応 (C# 版の不具合を修正: KPI の注記を x=700 に固定していて、狭いと切れていた)。
+    /// 入りきらないときは、注記を売上高の下の段へ回す。
+    /// </summary>
+    protected override void OnLayout(LayoutEventArgs e)
+    {
+        if (_kpi is not null)
+        {
+            var width = ClientSize.Width - Padding.Horizontal;
+            var narrow = 700 + _kpiNote.Width + 16 > width;
+            RowWrap.Move(_kpiNote, narrow ? 16 : 700, narrow ? 72 : 32);
+            RowWrap.Height(_kpi, narrow ? 98 : 78);
+        }
+        base.OnLayout(e);
     }
 
     private Panel BuildKpi()
@@ -168,6 +185,7 @@ public sealed class BiDashboardView : ViewBase
             ? "この年度の収益予算が登録されていません。"
             : $"売上予算 {budgetRevenue:N0} 円 に対する達成率 {rate:0.0}%　"
               + $"限界利益率 {total.MarginalRate:0.0}%";
+        PerformLayout();
     }
 
     private void DrawBoard(

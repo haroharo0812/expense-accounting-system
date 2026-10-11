@@ -77,11 +77,14 @@ public sealed class JournalizeView : ViewBase
         var refreshBtn = Ui.NormalButton("再読込", 90);
         refreshBtn.Click += (_, _) => ReloadData();
 
-        var flow = new FlowLayoutPanel { Dock = DockStyle.Left, AutoSize = true, WrapContents = false, BackColor = Ui.Surface };
+        // 幅が足りないときはボタンを折り返し、集計欄の幅を 300 → 240 にする
+        // (今までは最小の窓でボタンが集計欄に重なっていた)
+        var flow = new FlowLayoutPanel { BackColor = Ui.Surface };
+        G1bLayoutFit.WrapButtons(bottom, flow, 48, 10);
         flow.Controls.AddRange(new Control[] { previewBtn, journalizeBtn, allBtn, detailBtn, refreshBtn });
 
         _summary.Location = new Point(0, 16);
-        var right = new Panel { Dock = DockStyle.Right, Width = 300, BackColor = Ui.Surface };
+        var right = new Panel { Dock = DockStyle.Right, Width = 240, BackColor = Ui.Surface };
         right.Controls.Add(_summary);
 
         bottom.Controls.Add(flow);

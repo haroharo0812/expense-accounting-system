@@ -118,7 +118,8 @@ public sealed class GeneralRequestDetailForm : Form
 
         var taskCard = Ui.Card("承認ルート");
         taskCard.Dock = DockStyle.Top;
-        taskCard.Height = 210;
+        // C# 版の不具合を修正: 210 / 230 では、最小の大きさのとき処理履歴のカードが見えなくなっていた
+        taskCard.Height = 170;
         _tasks.Columns.AddRange(
             Ui.Col("StepNo", "段階", 44, rightAlign: true),
             Ui.Col("StepName", "承認ステップ", 120),
@@ -128,7 +129,7 @@ public sealed class GeneralRequestDetailForm : Form
 
         var evidenceCard = Ui.Card("証憑・添付資料");
         evidenceCard.Dock = DockStyle.Top;
-        evidenceCard.Height = 230;
+        evidenceCard.Height = 196;
         evidenceCard.Margin = new Padding(0, 10, 0, 0);
         evidenceCard.Controls.Add(_evidence);
 

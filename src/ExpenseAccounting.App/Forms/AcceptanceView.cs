@@ -120,6 +120,10 @@ public sealed class AcceptanceView : ViewBase
 
         _summary.Location = new Point(x + 12, 14);
         bottom.Controls.Add(_summary);
+        // 狭い窓では集計をボタンの下の段へ回す (幅は集計の文字が収まる大きさ)
+        _summary.AutoSize = false;
+        _summary.Size = new Size(440, 22);
+        G6Layout.WrapRow(bottom, new Control[] { _summary }, 0, 30);
         return bottom;
     }
 

@@ -1,4 +1,4 @@
-using ExpenseAccounting.Core.Data;
+﻿using ExpenseAccounting.Core.Data;
 using ExpenseAccounting.Core.Services;
 
 namespace ExpenseAccounting.Tests;
@@ -87,9 +87,7 @@ public sealed class CompanyProvisionTests
 /// </summary>
 public sealed class CompanyProvisionDatabaseTests
 {
-    private const string ControlConnection =
-        @"Server=.\SQLEXPRESS;Database=ExpenseAccountingCtlDb;Integrated Security=True;"
-        + "TrustServerCertificate=True;Encrypt=False;Connect Timeout=5;";
+    private static readonly string ControlConnection = TestDatabases.ControlConnectionString;
 
     private static readonly Lazy<Database?> Control = new(() =>
     {

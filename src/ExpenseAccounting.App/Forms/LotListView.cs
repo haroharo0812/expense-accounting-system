@@ -98,6 +98,11 @@ public sealed class LotListView : ViewBase
         bottom.Controls.Add(flow);
         bottom.Controls.Add(right);
 
+        // 狭い窓 (メイン画面が最小のとき) でボタンと右の表示が重ならないよう、並びきらなければ 2 行にする
+        G5aLayout.StackBottom(bottom, flow, right, 48, 26, 16);
+        // 検索条件が右端に収まらないときは 2 行目へ回す
+        G5aLayout.WrapFilter(filter);
+
         Controls.Add(card);
         Controls.Add(bottom);
         Controls.Add(filter);

@@ -45,6 +45,8 @@ public sealed class LedgerView : ViewBase
         search.Location = new Point(x, 9);
         search.Click += (_, _) => Build();
         filter.Controls.Add(search);
+        /* 幅が足りないときは条件を次の行へ送る (今までは右へはみ出していた) */
+        G2Layout.WrapFilter(filter, 2, 2, 4, 2, 1);
 
         var card = Ui.Card();
         card.Dock = DockStyle.Fill;
@@ -81,6 +83,8 @@ public sealed class LedgerView : ViewBase
 
         bottom.Controls.Add(flow);
         bottom.Controls.Add(right);
+        /* 幅が足りないときは集計の文字をボタンの下の行へ回す (今まではボタンと重なっていた) */
+        G2Layout.WrapBottom(bottom, flow, right, 34);
 
         Controls.Add(card);
         Controls.Add(bottom);
@@ -211,7 +215,8 @@ public sealed class LedgerView : ViewBase
     private string FilterNote()
     {
         var dept = _dept.SelectedItem is Department d ? d.DeptName : "全部門";
-        return $"{_account.Text}　{_year.SelectedItem} 年度　{_fromPeriod.Text} 〜 {_toPeriod.Text}　{dept}";
+        // C# 版の不具合を修正: 年度の ToString (「2026年度 (期間)」) に「年度」を重ねて付けていたので、年だけにする
+        return $"{_account.Text}　{(_year.SelectedItem as FiscalYear)?.Year} 年度　{_fromPeriod.Text} 〜 {_toPeriod.Text}　{dept}";
     }
 
     private void ExportCsv()

@@ -548,7 +548,10 @@ WHERE d.PayrollId = @Id;",
 
             // 健康保険・厚生年金は労使折半なので、会社負担は本人負担と同額とみなす
             var companyShare = rows.Sum(x => x.Health + x.Pension);
-            var withheld = rows.Sum(x => x.Health + x.Pension + x.EmpIns + x.Tax + x.ResTax);
+            // C# 版の不具合を修正: 健保・厚年・雇用・所得税・住民税だけを預り金にしていたため、
+            // その他控除 (OTHERDED) があると「差引支給額 = 総支給額 − 控除合計」との差だけ貸借が合わず、確定できなかった。
+            // 控除合計 (その他控除を含む) をすべて預り金に計上する。
+            var withheld = rows.Sum(x => x.Deduction);
             var net = rows.Sum(x => x.Net);
 
             var journal = new Journal

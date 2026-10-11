@@ -1,4 +1,4 @@
-using ExpenseAccounting.Core.Models;
+﻿using ExpenseAccounting.Core.Models;
 
 namespace ExpenseAccounting.App.Forms;
 
@@ -66,9 +66,11 @@ public sealed class EmployeeEditForm : Form
         BackColor = Ui.Surface;
         Font = Ui.FontBase;
 
+        // C# 版の不具合を修正: 固定の手当とボタン行を本体 (Fill) より先に加えていたため、本体が窓の下まで広がって
+        // 固定の手当の表とボタンが隠れていた。Fill を先に加える (後から加えた Dock が外側に並ぶ)
+        Controls.Add(BuildBody());
         Controls.Add(BuildPays());
         Controls.Add(BuildBottom());
-        Controls.Add(BuildBody());
         Controls.Add(Ui.PageHeader("社員情報",
             "所属・役職・基本給を変更すると、人事異動の履歴が自動で残ります。"));
 
@@ -157,6 +159,9 @@ public sealed class EmployeeEditForm : Form
             itemCol,
             Ui.Col("Amount", "金額", 110, rightAlign: true),
             Ui.Col("Remarks", "備考", 400));
+        // C# 版の不具合を修正: Ui.Grid() の ReadOnly = true のままで、固定の手当を追加・編集できなかった。
+        _pays.ReadOnly = false;
+        _pays.SelectionMode = DataGridViewSelectionMode.CellSelect;
         _pays.AllowUserToAddRows = true;
         _pays.AllowUserToDeleteRows = true;
         _pays.EditMode = DataGridViewEditMode.EditOnKeystrokeOrF2;

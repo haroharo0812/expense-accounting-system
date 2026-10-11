@@ -1,4 +1,4 @@
-using ExpenseAccounting.App.Controls;
+﻿using ExpenseAccounting.App.Controls;
 using ExpenseAccounting.Core.Models;
 
 namespace ExpenseAccounting.App.Forms;
@@ -25,6 +25,7 @@ public sealed class VarianceView : ViewBase
 
     public VarianceView(Session session) : base(session)
     {
+        _summary.SizeChanged += (_, _) => PerformLayout();   // 文字が変わったら並べ直す (狭い画面の折り返し)
         var header = Ui.PageHeader("予実対比",
             "予算と実績を並べます。望ましくない方向に 10% 以上ずれた行には色が付きます。");
 
@@ -43,6 +44,7 @@ public sealed class VarianceView : ViewBase
         card.Controls.Add(_grid);
 
         var chartCard = Ui.Card("月次の推移 (予算 vs 実績)");
+        _chartCard = chartCard;
         chartCard.Dock = DockStyle.Bottom;
         chartCard.Height = 300;
         chartCard.Controls.Add(_chart);
@@ -57,19 +59,25 @@ public sealed class VarianceView : ViewBase
     private Panel BuildFilter()
     {
         var panel = new Panel { Dock = DockStyle.Top, Height = 46, BackColor = Ui.Surface };
+        _filter = panel;
 
+        // 狭い画面では、見出しと入力欄のまとまりごとに次の段へ折り返す (OnLayout)
         var x = 0;
         void Add(Control c, int width)
         {
             c.Location = new Point(x, c is CheckBox ? 14 : 10);
             panel.Controls.Add(c);
             x += width;
+            _filterGroups[^1].Add(new RowWrap.Item(c, width, c is CheckBox ? 14 : 10));
         }
+        void Group() => _filterGroups.Add(new List<RowWrap.Item>());
 
+        Group();
         Add(Ui.Caption("年度"), 40);
         _year.SelectedIndexChanged += (_, _) => ReloadData();
         Add(_year, 114);
 
+        Group();
         Add(Ui.Caption("期間"), 40);
         _from.SelectedIndexChanged += (_, _) => ReloadData();
         Add(_from, 120);
@@ -77,13 +85,16 @@ public sealed class VarianceView : ViewBase
         _to.SelectedIndexChanged += (_, _) => ReloadData();
         Add(_to, 124);
 
+        Group();
         Add(Ui.Caption("部門"), 40);
         _dept.SelectedIndexChanged += (_, _) => ReloadData();
         Add(_dept, 174);
 
+        Group();
         _byDept.CheckedChanged += (_, _) => ReloadData();
         Add(_byDept, 130);
 
+        Group();
         _attentionOnly.CheckedChanged += (_, _) => ReloadData();
         Add(_attentionOnly, 110);
 
@@ -109,7 +120,37 @@ public sealed class VarianceView : ViewBase
 
         bottom.Controls.Add(flow);
         bottom.Controls.Add(right);
+        _bottom = bottom;
+        _buttons = flow;
+        _right = right;
         return bottom;
+    }
+
+    private Panel? _filter;
+    private readonly List<List<RowWrap.Item>> _filterGroups = new();
+    private Panel? _bottom;
+    private Control? _buttons;
+    private Panel? _right;
+    private Panel? _chartCard;
+
+    /// <summary>
+    /// 狭い画面への対応 (C# 版の不具合を修正: 1440 幅前提の固定配置で、狭いと右端が切れて重なっていた)。
+    /// 条件の行はまとまりごとに折り返し、合計の説明はボタンの下の段へ回し、
+    /// グラフは表と高さを分け合う (最大は今までと同じ 300)。
+    /// </summary>
+    protected override void OnLayout(LayoutEventArgs e)
+    {
+        if (_filter is not null && _bottom is not null && _right is not null && _buttons is not null && _chartCard is not null)
+        {
+            var width = ClientSize.Width - Padding.Horizontal;
+            var lines = RowWrap.Place(0, 0, width, 36, 0, _filterGroups);
+            RowWrap.Height(_filter, 10 + lines * 36);
+            var narrow = RowWrap.Stack(_bottom, _right, 900, _summary.Width, _buttons, 48, 32, width);
+            RowWrap.Move(_summary, 0, narrow ? 6 : 16);
+            var rest = ClientSize.Height - Padding.Vertical - 62 - _filter.Height - _bottom.Height;
+            RowWrap.Height(_chartCard, RowWrap.Share(rest, 160, 300));
+        }
+        base.OnLayout(e);
     }
 
     public override void ReloadData()

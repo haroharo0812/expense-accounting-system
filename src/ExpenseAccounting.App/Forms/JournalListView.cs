@@ -45,7 +45,9 @@ public sealed class JournalListView : ViewBase
         _type.SelectedIndex = 0;
         Add(filter, _type, x, 10); x += 142;
 
-        Add(filter, Ui.Caption("キーワード"), x, 14); x += 70;
+        var kwCaption = Ui.Caption("キーワード");
+        var kwX = x;
+        Add(filter, kwCaption, x, 14); x += 70;
         _keyword.PlaceholderText = "摘要・仕訳番号";
         Add(filter, _keyword, x, 10); x += 190;
 
@@ -53,6 +55,17 @@ public sealed class JournalListView : ViewBase
         search.Location = new Point(x, 9);
         search.Click += (_, _) => ReloadData();
         filter.Controls.Add(search);
+
+        // 幅が足りないときは、キーワードと検索ボタンを 2 段目へ (今までは 1 段のまま右が切れていた)
+        var oneRowWidth = x + 80 + 14;
+        filter.Resize += (_, _) =>
+        {
+            var two = filter.Width < oneRowWidth;
+            kwCaption.Location = new Point(two ? 14 : kwX, two ? 48 : 14);
+            _keyword.Location = new Point(two ? 14 + 70 : kwX + 70, two ? 44 : 10);
+            search.Location = new Point(two ? 14 + 260 : kwX + 260, two ? 43 : 9);
+            filter.Height = two ? 92 : 58;
+        };
 
         /*--- 一覧 ---*/
         var split = new SplitContainer
@@ -63,6 +76,7 @@ public sealed class JournalListView : ViewBase
             BackColor = Ui.Surface,
             SplitterWidth = 8,
         };
+        G1bLayoutFit.FitSplitter(split, 340, 150);
 
         var listCard = Ui.Card("仕訳");
         listCard.Dock = DockStyle.Fill;
@@ -84,7 +98,7 @@ public sealed class JournalListView : ViewBase
         detailCard.Dock = DockStyle.Fill;
         _detail.Columns.AddRange(
             Ui.Col("LineNo", "No", 40, rightAlign: true),
-            Ui.Col("DrCr", "貸借", 50),
+            Ui.Col("DrCr", "貸借", 60),
             Ui.Col("Account", "勘定科目", 190),
             Ui.Col("Dept", "部門", 110),
             Ui.Col("Partner", "取引先", 150),
@@ -128,7 +142,9 @@ public sealed class JournalListView : ViewBase
         var csvBtn = Ui.NormalButton("CSV出力", 100);
         csvBtn.Click += (_, _) => ExportCsv();
 
-        var flow = new FlowLayoutPanel { Dock = DockStyle.Left, AutoSize = true, WrapContents = false, BackColor = Ui.Surface };
+        // 幅が足りないときはボタンを折り返す (今までは 1 行で右の集計欄に重なっていた)
+        var flow = new FlowLayoutPanel { BackColor = Ui.Surface };
+        G1bLayoutFit.WrapButtons(bottom, flow, 48, 10);
         flow.Controls.AddRange(new Control[]
         {
             newBtn, newVoucherBtn, openBtn, voucherBtn, postBtn, postAllBtn, reverseBtn, deleteBtn, csvBtn,

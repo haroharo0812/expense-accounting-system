@@ -32,13 +32,29 @@ public sealed class AuditLogView : ViewBase
         Add(filter, Ui.Caption("イベント"), x, 14); x += 62;
         Add(filter, _eventType, x, 10); x += 232;
 
-        Add(filter, Ui.Caption("ログインID"), x, 14); x += 70;
+        var loginCaption = Ui.Caption("ログインID");
+        var loginX = x;
+        Add(filter, loginCaption, x, 14); x += 70;
         Add(filter, _loginId, x, 10); x += 152;
 
         var search = Ui.PrimaryButton("検索", 80);
         search.Location = new Point(x, 9);
         search.Click += (_, _) => Build();
         filter.Controls.Add(search);
+
+        /* 狭い画面では [検索] が右にはみ出して押せなかった。
+           1 段に収まらないときは、ログインID と [検索] を 2 段目に移す */
+        var oneRowWidth = x + search.Width + 14;
+        _relayouts.Add(width =>
+        {
+            var one = width >= oneRowWidth;
+            var lx = one ? loginX : 14;
+            var dy = one ? 0 : 38;
+            loginCaption.Location = new Point(lx, 14 + dy);
+            _loginId.Location = new Point(lx + 70, 10 + dy);
+            search.Location = new Point(lx + 222, 9 + dy);
+            filter.Height = one ? 58 : 96;
+        });
 
         var card = Ui.Card();
         card.Dock = DockStyle.Fill;
@@ -67,6 +83,27 @@ public sealed class AuditLogView : ViewBase
         Controls.Add(bottom);
         Controls.Add(filter);
         Controls.Add(header);
+
+        Resize += (_, _) => Relayout();
+    }
+
+
+    /*--- 幅・高さに合わせた組み替え ---*/
+
+    private readonly List<Action<int>> _relayouts = new();
+
+    /// <summary>
+    /// 幅・高さに合わせて組み替える。
+    /// C# 版の不具合を修正: 以前は狭い画面 (メイン画面の最小 1180×720) で、右の集計が最後のボタンに重なり、
+    /// 下の一覧が見えなくなっていた。
+    /// </summary>
+    private void Relayout()
+    {
+        var w = ClientSize.Width - Padding.Horizontal;
+        var h = ClientSize.Height - Padding.Vertical;
+        if (w <= 0 || h <= 0) return;
+        foreach (var r in _relayouts) r(w);
+
     }
 
     private static void Add(Control parent, Control child, int x, int y)

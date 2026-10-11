@@ -1,0 +1,32 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- WinForms の画面を実際に開いて確かめるテスト。
+       KIKAN_CS_TESTDB を指定すると本番の複製 DB で動く (TestDatabases.cs を共有)。 -->
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
+    <PackageReference Include="xunit" Version="2.9.3" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="3.1.4" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\ExpenseAccounting.App\ExpenseAccounting.App.csproj" />
+    <ProjectReference Include="..\..\src\ExpenseAccounting.Core\ExpenseAccounting.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="..\ExpenseAccounting.Tests\TestDatabases.cs" Link="TestDatabases.cs" />
+  </ItemGroup>
+
+</Project>

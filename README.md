@@ -35,42 +35,64 @@ C# (WinForms) + SQL Server による、申請ワークフローを起点とし�
 
 ### 2-0. セットアップ EXE 1 つで導入する (配布向け・推奨)
 
-**`package\WorkflowKikan_Setup_v2.5.exe` をダブルクリック** すると、ウィザードが開きます。
-EXE 1 つ (約 61MB) に、アプリ本体 (.NET ランタイム同梱)・DB スクリプト・ドキュメント・アンインストーラーが入っています。
+**`package\WorkflowKikan_Setup_v2.6.exe` をダブルクリック** すると、ウィザードが開きます。
+EXE 1 つ (約 148MB) に **3 つの版** が入っています。どれも同じデータベースを読み書きします。
+
+| 版 | 起動 | 同梱しているもの |
+| --- | --- | --- |
+| Windows フォーム版 (必須) | デスクトップの「ワークフロー型基幹システム」 | .NET ランタイム・DB 初期化ツール・DB スクリプト・ドキュメント |
+| ASP.NET 版 (選択) | 「ワークフロー型基幹システム (ASP.NET版)」→ http://localhost:5190/ | .NET ランタイム |
+| ブラウザ版 React + Node.js (選択) | 「ワークフロー型基幹システム (ブラウザ版)」→ http://localhost:5180/ | Node.js (node.exe)・部品・組み立て済みの画面 |
+
 インストーラー自体は Windows 10 / 11 に最初から入っている .NET Framework 4.8 で動くため、
-**導入先に .NET も SQL Server も無い状態から** 入れられます。
+**導入先に .NET も Node.js も SQL Server も無い状態から** 入れられます。
+ブラウザ版だけは SQL Server へ ODBC で繋ぐため **ODBC Driver for SQL Server (17 以上)** が要ります
+(無ければ winget で ODBC Driver 18 を導入します。SQL Server を新しく入れると一緒に入ることもあります)。
 
 ```
-  ようこそ → 設定 → 環境の確認 → インストール → 完了
+  ようこそ → 入れるもの → 設定 → 環境の確認 → インストール → 完了
 
+  入れるもの   ASP.NET 版 / ブラウザ版 / ODBC Driver の導入 (Windows フォーム版はいつも入る)
   設定         インストール先 / SQL Server のインスタンス / デモデータ / ショートカット / DB の作り直し
-  環境の確認   Windows・SQL Server の状態・空き容量・既存のインストールを表示
-  インストール 1. 展開 (既存の appsettings.json は引き継ぐ)
-               2. SQL Server : 無ければ SQL Server 2022 Express を導入、停止中なら開始 (この 2 つだけ管理者の確認)
-               3. データベース : 未作成なら作成 (統制 + 会社ごと)。作成済みはそのまま使う
-               4. ショートカット : デスクトップ・スタートメニュー
-               5. 「設定 → アプリ」に登録 (ここからアンインストールできる)
+  環境の確認   Windows・SQL Server・ODBC Driver の状態・空き容量・既存のインストールを表示
+  インストール 1. 展開 (core → 直下、aspnet\ / react\ はそれぞれのフォルダへ。既存の設定ファイルは引き継ぐ)
+               2. SQL Server : 無ければ SQL Server 2022 Express を導入、停止中なら開始 (管理者の確認)
+               3. ODBC Driver : ブラウザ版を入れるときだけ確認し、無ければ winget で導入 (管理者の確認)
+               4. データベース : 未作成なら作成 (統制 + 会社ごと)。作成済みはそのまま使う
+               5. ショートカット : 3 つの版それぞれをデスクトップ・スタートメニューへ
+               6. 「設定 → アプリ」に登録 (ここからアンインストールできる)
 ```
+
+ASP.NET 版・ブラウザ版のショートカットは、サーバーを起動してからブラウザを開きます (黒い画面を閉じるとサーバーが止まります)。
+既に起動していればブラウザだけ開きます。ブラウザ版は初回の起動時に Windows のファイアウォールの確認が出ることがあります
+(このPCのブラウザから使うだけなら許可しなくても動きます)。
 
 画面を出さずに入れる場合 (終了コード 0=完了 / 2=一部未完了 / 1=失敗 / 9=引数の誤り、ログは `%TEMP%\WorkflowKikan_Setup.log`):
 
 ```
-WorkflowKikan_Setup_v2.5.exe /S --demo
+WorkflowKikan_Setup_v2.6.exe /S --demo
 ```
 
 | オプション | 説明 |
 | --- | --- |
 | `/S` | 画面を出さずに進める |
 | `--dir <パス>` | インストール先 (既定 `%LOCALAPPDATA%\Programs\WorkflowKikan`。Program Files は不可) |
-| `--server <インスタンス>` | 別の SQL Server を使う (既定 `.\SQLEXPRESS`)。このときだけ appsettings.json に接続先を書く |
+| `--server <インスタンス>` | 別の SQL Server を使う (既定 `.\SQLEXPRESS`)。このときだけ 3 つの版の設定ファイルに接続先を書く |
 | `--demo` / `--no-demo` | デモデータを投入する / しない (既定は投入) |
 | `--reinit` | 作成済みのデータベースを作り直す (**既存データは消えます**) |
+| `--no-aspnet` / `--no-react` | ASP.NET 版 / ブラウザ版 を入れない |
+| `--no-odbc` | ODBC Driver が無くても導入しない |
 | `--no-sql` | SQL Server が無くても導入しない |
 | `--no-shortcut` | ショートカットを作らない |
-| `--launch` | 終わったら起動する |
+| `--launch` | 終わったら Windows フォーム版を起動する |
 
-**EXE の作り直し** は `build-setup.cmd` (発行 → payload.zip → インストーラーに埋め込み → `package` へ出力)。
-開発機の `appsettings.json` (Entra ID の設定など) と `db\_setup` (SQL Server の導入メディア) は入れません。
+**EXE の作り直し** は `build-setup.cmd`。ブラウザ版は隣のフォルダの `workflow-kikan-web` から取ります
+(別の場所なら `installer\build-setup.ps1 -ReactRepo <パス>`、入れないなら `-NoReact`)。
+発行 → ブラウザ版の画面の組み立て・本番用部品の取得 → payload.zip → インストーラーに埋め込み → `package` へ出力。
+**開発機の設定は配りません** (Windows フォーム版・ASP.NET 版の `appsettings.json`、ブラウザ版の `config.json`。
+Entra ID のクライアント シークレットが入っているため)。ASP.NET 版には Entra ID を無効にした雛形
+(`installer\templates\aspnet.appsettings.json`) を置き、作成の最後にシークレットらしい文字列が紛れていないかを検査します。
+`db\_setup` (SQL Server の導入メディア) と ASP.NET 版の `keys` (データ保護の鍵) も入れません。
 
 ### 2-1. インストーラーで導入する (開発フォルダから)
 
@@ -209,9 +231,9 @@ dotnet run --project src\ExpenseAccounting.DbSetup -- --demo
 
 ## 4. 主な機能
 
-### 画面の構成 (WinForms 版)
+### 画面の構成 (3 つの版で共通)
 
-ログインすると **業務メニュー** が開きます。使える機能を区分ごとのカードに並べ、
+ログインすると **業務メニュー** が開きます (Windows フォーム版・ASP.NET 版 `/Menu`・ブラウザ版 `/menu` で同じ構成・同じ見た目)。使える機能を区分ごとのカードに並べ、
 業務の流れがあるものは左から順に番号と矢印でつないでいます。左のメニューも同じ区分・同じ順です
 (見出しを押すと折りたたみ、左上の ☰ でアイコンだけの細い表示に切り替わります)。
 
@@ -224,7 +246,9 @@ dotnet run --project src\ExpenseAccounting.DbSetup -- --demo
 | 検索・BI分析 | 検索・帳票 : 明細検索 / 元帳 / 試算表 / 決算書 / 経費集計 / 帳票レイアウト<br>BI : 予算 → 予実対比 → 管理会計 → 経営ダッシュボード → 分析用データ |
 | グループ / 管理 / システム | 従来どおり (グループは親会社のときだけ) |
 
-並びは `src\ExpenseAccounting.App\Navigation\MenuLayout.cs` で決めています。
+並びは `src\ExpenseAccounting.Core\Navigation\MenuLayout.cs` (Windows フォーム版・ASP.NET 版で共有) で決めています。
+ブラウザ版は同じ内容を `web/src/menuLayout.js` に持ち、ブラウザ版のテストで C# 版と突き合わせます。
+ASP.NET 版とブラウザ版の見た目は同じ CSS (`wwwroot/css/shell.css` と `web/src/shell.css`) です。
 `m_feature` の区分名は Web 版と共有しているため変えていません。どの機能を出すかは従来どおり
 `m_feature` のロール既定と利用者ごとの表示設定で決まり、`MenuLayout` に載っていない機能を足した場合は「その他」に出ます。
 

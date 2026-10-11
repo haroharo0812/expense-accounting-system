@@ -155,8 +155,11 @@ public sealed class LotEditForm : Form
         flow.Controls.AddRange(new Control[] { save, release, issue, complete, finish, close });
         bottom.Controls.Add(flow);
 
+        // C# 版の不具合を修正: 幅 620 では既定の画面幅 (1180) でボタンの列と重なり「完成入庫」「閉じる」が隠れていた。
+        // ボタンの右に収まる幅にし、原価の文字が長いときは折り返す。
         _cost.Location = new Point(0, 16);
-        var right = new Panel { Dock = DockStyle.Right, Width = 620, BackColor = Ui.Surface };
+        _cost.MaximumSize = new Size(470, 0);
+        var right = new Panel { Dock = DockStyle.Right, Width = 480, BackColor = Ui.Surface };
         right.Controls.Add(_cost);
         bottom.Controls.Add(right);
 

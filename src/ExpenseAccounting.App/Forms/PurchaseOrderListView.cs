@@ -23,37 +23,32 @@ public sealed class PurchaseOrderListView : ViewBase
         var header = Ui.PageHeader("発注管理",
             "承認済みの申請と採用した見積をもとに発注し、検収した時点で費用を計上します。検収で作られた債務は支払管理に引き継がれます。");
 
-        var filter = new Panel { Dock = DockStyle.Top, Height = 58, BackColor = Color.White, Padding = new Padding(12, 8, 12, 8) };
+        // C# 版の不具合を修正: 検索条件を座標で並べていたため、狭い窓で右側の部品が隠れた。
+        // 幅に合わせて折り返して並べる (広い窓では以前と同じく 1 行)。
+        var filter = G3Layout.WrapRow(DockStyle.Top, Color.White, new Padding(12, 8, 12, 8));
         filter.Paint += (s, e) =>
         {
             using var pen = new Pen(Ui.Border);
-            e.Graphics.DrawRectangle(pen, 0, 0, ((Panel)s!).Width - 1, ((Panel)s!).Height - 1);
+            e.Graphics.DrawRectangle(pen, 0, 0, ((Control)s!).Width - 1, ((Control)s!).Height - 1);
         };
 
-        var x = 14;
-        Add(filter, Ui.Caption("状態"), x, 14); x += 40;
         _status.Items.AddRange(new object[] { "すべて", "未発注", "発注済", "検収済", "取消" });
         _status.SelectedIndex = 0;
-        Add(filter, _status, x, 10); x += 142;
-
-        Add(filter, Ui.Caption("発注先"), x, 14); x += 52;
-        Add(filter, _partner, x, 10); x += 212;
-
-        Add(filter, Ui.Caption("発注日"), x, 14); x += 52;
         _from.Value = new DateTime(DateTime.Today.Year, 1, 1);
-        Add(filter, _from, x, 10); x += 138;
-        Add(filter, Ui.Value("〜"), x, 14); x += 22;
         _to.Value = DateTime.Today.AddMonths(3);
-        Add(filter, _to, x, 10); x += 142;
-
-        Add(filter, Ui.Caption("キーワード"), x, 14); x += 70;
         _keyword.PlaceholderText = "件名・発注番号";
-        Add(filter, _keyword, x, 10); x += 190;
 
         var search = Ui.PrimaryButton("検索", 80);
-        search.Location = new Point(x, 9);
         search.Click += (_, _) => ReloadData();
-        filter.Controls.Add(search);
+
+        filter.Controls.AddRange(new Control[]
+        {
+            G3Layout.Group(Ui.Caption("状態"), _status),
+            G3Layout.Group(Ui.Caption("発注先"), _partner),
+            G3Layout.Group(Ui.Caption("発注日"), _from, Ui.Value("〜"), _to),
+            G3Layout.Group(Ui.Caption("キーワード"), _keyword),
+            G3Layout.Group(search),
+        });
 
         var card = Ui.Card();
         card.Dock = DockStyle.Fill;
@@ -65,15 +60,13 @@ public sealed class PurchaseOrderListView : ViewBase
             Ui.Col("Delivery", "納期", 88),
             Ui.MoneyCol("Amount", "税込金額", 110),
             Ui.Col("Dept", "負担部門", 92),
-            Ui.Col("Request", "根拠の申請", 118),
-            Ui.Col("Quotation", "見積", 118),
+            Ui.Col("Request", "根拠の申請", 132),
+            Ui.Col("Quotation", "見積", 132),
             Ui.Col("Received", "検収日", 88),
             Ui.Col("Journal", "仕訳", 128),
             Ui.Col("Status", "状態", 70));
         _grid.CellDoubleClick += (_, e) => { if (e.RowIndex >= 0) Edit(); };
         card.Controls.Add(_grid);
-
-        var bottom = new Panel { Dock = DockStyle.Bottom, Height = 48, BackColor = Ui.Surface, Padding = new Padding(0, 10, 0, 0) };
 
         var newBtn = Ui.PrimaryButton("発注を作成", 110);
         newBtn.Click += (_, _) => NewOrder();
@@ -102,18 +95,12 @@ public sealed class PurchaseOrderListView : ViewBase
         var csvBtn = Ui.NormalButton("CSV出力", 100);
         csvBtn.Click += (_, _) => ExportCsv();
 
-        var flow = new FlowLayoutPanel { Dock = DockStyle.Left, AutoSize = true, WrapContents = false, BackColor = Ui.Surface };
-        flow.Controls.AddRange(new Control[]
-        {
-            newBtn, editBtn, placeBtn, withdrawBtn, receiveBtn, cancelReceiptBtn, cancelBtn, deleteBtn, csvBtn,
-        });
-
-        _summary.Location = new Point(0, 16);
-        var right = new Panel { Dock = DockStyle.Right, Width = 330, BackColor = Ui.Surface };
-        right.Controls.Add(_summary);
-
-        bottom.Controls.Add(flow);
-        bottom.Controls.Add(right);
+        // C# 版の不具合を修正: ボタン列 (左) と集計 (右) を左右にドッキングしていたため、狭い窓で重なった。
+        // 幅に合わせて折り返して並べる (広い窓では 1 行で、集計はボタン列の右に続く)。
+        var bottom = G3Layout.WrapRow(DockStyle.Bottom, Ui.Surface, new Padding(0, 7, 0, 0));
+        bottom.Controls.AddRange(new Control[] { newBtn, editBtn, placeBtn, withdrawBtn, receiveBtn, cancelReceiptBtn, cancelBtn, deleteBtn, csvBtn });
+        _summary.Margin = new Padding(16, 11, 0, 0);
+        bottom.Controls.Add(_summary);
 
         Controls.Add(card);
         Controls.Add(bottom);

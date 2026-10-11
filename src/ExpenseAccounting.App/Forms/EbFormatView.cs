@@ -44,9 +44,8 @@ public sealed class EbFormatView : ViewBase
         Controls.Add(header);
     }
 
-    private Panel BuildBottom()
+    private Control BuildBottom()
     {
-        var panel = new Panel { Dock = DockStyle.Bottom, Height = 48, BackColor = Ui.Surface, Padding = new Padding(0, 10, 0, 0) };
 
         var add = Ui.PrimaryButton("新規作成", 100);
         add.Click += (_, _) => Edit(isNew: true);
@@ -60,16 +59,8 @@ public sealed class EbFormatView : ViewBase
         var del = Ui.NormalButton("削除", 90);
         del.Click += (_, _) => Delete();
 
-        var flow = new FlowLayoutPanel { Dock = DockStyle.Left, AutoSize = true, WrapContents = false, BackColor = Ui.Surface };
-        flow.Controls.AddRange(new Control[] { add, edit, copy, del });
-
-        _summary.Location = new Point(0, 16);
-        var right = new Panel { Dock = DockStyle.Right, Width = 520, BackColor = Ui.Surface };
-        right.Controls.Add(_summary);
-
-        panel.Controls.Add(flow);
-        panel.Controls.Add(right);
-        return panel;
+        // C# 版の不具合を修正: 狭い画面で説明がボタンに重なっていた。ボタンに続けて並べ、入りきらなければ次の段へ
+        return G4Layout.BottomBar(Ui.Surface, _summary, add, edit, copy, del);
     }
 
     public override void ReloadData()
@@ -79,21 +70,22 @@ public sealed class EbFormatView : ViewBase
         _formats.Rows.Clear();
         foreach (var f in _rows)
         {
-            Ui.AddRow(_formats,
+            var ri = Ui.AddRow(_formats,
                 f.FormatCode, f.FormatName,
                 EbCodes.FileFormatName(f.FileFormat), f.FileEncoding,
                 f.IsFixedLength ? EbCodes.LengthUnitName(f.LengthUnit) : "—",
                 f.Fields.Count, f.DateFormat,
                 f.IsDefault ? "○" : "", f.IsActive ? "○" : "",
                 f.Description);
+            _formats.Rows[ri].Tag = f;
         }
 
         _summary.Text = $"{_rows.Count} 形式　既定 : "
                       + (_rows.FirstOrDefault(f => f.IsDefault)?.FormatName ?? "(未設定)");
     }
 
-    private EbFormat? Selected =>
-        _formats.CurrentRow is { Index: >= 0 } row && row.Index < _rows.Count ? _rows[row.Index] : null;
+    // C# 版の不具合を修正: 見出しで並べ替えると別の形式を指していた。行の Tag で引く。
+    private EbFormat? Selected => _formats.CurrentRow?.Tag as EbFormat;
 
     private void Edit(bool isNew = false)
     {
@@ -175,7 +167,8 @@ public sealed class EbFormatEditForm : Form
 
     private readonly TextBox _code = Ui.Text(160);
     private readonly TextBox _name = Ui.Text(280);
-    private readonly TextBox _description = Ui.Text(520);
+    // C# 版の不具合を修正: 520 幅ではダイアログ (1180) の右端からはみ出していた
+    private readonly TextBox _description = Ui.Text(410);
     private readonly ComboBox _fileFormat = Ui.Combo(140);
     private readonly ComboBox _encoding = Ui.Combo(140);
     private readonly ComboBox _lengthUnit = Ui.Combo(120);
@@ -269,7 +262,7 @@ public sealed class EbFormatEditForm : Form
         _code.Enabled = _isNew;
         Put("形式コード", _code, 170);
         Put("形式名", _name, 290, 60);
-        Put("説明", _description, 530, 50);
+        Put("説明", _description, 410, 50);
 
         /*--- 2 行目 ---*/
         NewLine();
@@ -289,8 +282,6 @@ public sealed class EbFormatEditForm : Form
         panel.Controls.Add(_hasHeaderLine);
         x += 140;
 
-        Put("読み飛ばし 先頭", _skip, 74, 106);
-        Put("末尾", _skipFooter, 74, 40);
 
         /*--- 3 行目 : レコード区分 ---*/
         NewLine();
@@ -321,7 +312,12 @@ public sealed class EbFormatEditForm : Form
         _isActive.Location = new Point(140, y + 4);
         panel.Controls.AddRange(new Control[] { _isDefault, _isActive });
 
-        _note.Location = new Point(260, y + 4);
+        // C# 版の不具合を修正: 読み飛ばしの欄は 2 行目の右端 (ダイアログの外) にあって見えなかった。空いている 5 行目へ移す
+        x = 300;
+        Put("読み飛ばし 先頭", _skip, 74, 106);
+        Put("末尾", _skipFooter, 74, 40);
+
+        _note.Location = new Point(x + 10, y + 4);
         panel.Controls.Add(_note);
 
         return panel;

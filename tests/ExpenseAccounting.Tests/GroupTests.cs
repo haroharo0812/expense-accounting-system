@@ -1,4 +1,4 @@
-using ExpenseAccounting.Core.Data;
+﻿using ExpenseAccounting.Core.Data;
 using ExpenseAccounting.Core.Models;
 using ExpenseAccounting.Core.Services;
 
@@ -14,12 +14,11 @@ namespace ExpenseAccounting.Tests;
 /// </summary>
 public class GroupIntegrationTests
 {
-    private const string BaseConnection =
-        @"Server=.\SQLEXPRESS;Database=ExpenseAccountingDb;Integrated Security=True;TrustServerCertificate=True;Encrypt=False;Connect Timeout=5;";
+    private static readonly string BaseConnection = TestDatabases.ConnectionString;
 
     private static readonly Lazy<AppSettings?> Settings = new(() =>
     {
-        var s = new AppSettings { ConnectionString = BaseConnection, ControlDatabase = "ExpenseAccountingCtlDb" };
+        var s = new AppSettings { ConnectionString = BaseConnection, ControlDatabase = TestDatabases.ControlDatabase };
         return new Database(s.ControlConnectionString).TestConnection() is null ? s : null;
     });
 
@@ -245,6 +244,29 @@ WHERE IsActive = 1 AND StatementType IN (N'BS', N'PL') AND AccountCode <> N'9999
             var pl = Sum("PL", "REVENUE") - Sum("PL", "EXPENSE");
 
             Assert.Equal(bs, pl);
+        }
+        finally
+        {
+            consol.Delete(actor, id);
+        }
+    }
+
+    [SkippableFact]
+    public void 精算表は貸借対照表を先に並べる()
+    {
+        // C# 版の不具合を修正: OrderByDescending(StatementType) で PL が先に来ていた。コメントどおり BS → PL にした
+        Skip.IfNot(Available, "統制データベースに接続できないためスキップします。");
+        var (consol, actor, year) = ConsolServices();
+
+        var id = BuildPackage(consol, actor, year);
+        try
+        {
+            var sheet = consol.GetWorksheet(id);
+            Assert.NotEmpty(sheet);
+            Assert.Equal("BS", sheet[0].StatementType);
+            var firstPl = sheet.FindIndex(r => r.StatementType == "PL");
+            Assert.True(firstPl > 0);
+            Assert.All(sheet.Skip(firstPl), r => Assert.Equal("PL", r.StatementType));
         }
         finally
         {
