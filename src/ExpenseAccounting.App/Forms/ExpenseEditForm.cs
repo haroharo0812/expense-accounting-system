@@ -31,7 +31,8 @@ public sealed class ExpenseEditForm : Form
         ForeColor = Ui.PrimaryDark, BackColor = Ui.PrimaryLight,
         Padding = new Padding(12, 8, 12, 8), TextAlign = ContentAlignment.MiddleLeft,
     };
-    private readonly ListBox _issues = new()
+    // C# 版の不具合を修正: 長い警告が右で切れていたので、折り返して表示する一覧にする
+    private readonly WrapListBox _issues = new()
     {
         Dock = DockStyle.Fill, Font = Ui.FontSub, BorderStyle = BorderStyle.FixedSingle,
         IntegralHeight = false,
@@ -381,10 +382,13 @@ public sealed class ExpenseEditForm : Form
             _lines.CurrentCell = _lines.Rows[selectIndex].Cells[0];
 
         var nonDeductible = _request.Lines.Sum(l => l.NonDeductibleTax);
+        // C# 版の不具合を修正: 1 行に並べていたため、画面が最小の大きさのとき右端で切れていた。
+        // 件数・合計 / 消費税 / 仮払 の行に分け、行数に合わせて高さを変える。
         _totals.Text =
-            $"件数 {_request.Lines.Count} 件      税込合計 {_request.TotalAmount:N0} 円      " +
-            $"費用計上額 {_request.TotalNet:N0} 円      控除対象消費税 {_request.TotalTax:N0} 円" +
-            (nonDeductible > 0 ? $"      控除対象外消費税 {nonDeductible:N0} 円 (費用算入)" : "");
+            $"件数 {_request.Lines.Count} 件    税込合計 {_request.TotalAmount:N0} 円    " +
+            $"費用計上額 {_request.TotalNet:N0} 円\r\n" +
+            $"控除対象消費税 {_request.TotalTax:N0} 円" +
+            (nonDeductible > 0 ? $"    控除対象外消費税 {nonDeductible:N0} 円 (費用算入)" : "");
 
         if (SelectedMethod == Codes.PayAdvance && _advance.Value > 0)
         {
@@ -393,6 +397,7 @@ public sealed class ExpenseEditForm : Form
                 ? $"\r\n仮払 {_advance.Value:N0} 円 → 追加支給 {diff:N0} 円"
                 : $"\r\n仮払 {_advance.Value:N0} 円 → 返金 {-diff:N0} 円";
         }
+        _totals.Height = _totals.Text.Split("\r\n").Length > 2 ? 76 : 56;
 
         RunValidation(showMessage: false);
     }

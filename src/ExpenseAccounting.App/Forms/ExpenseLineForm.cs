@@ -152,6 +152,8 @@ public sealed class ExpenseLineForm : Form
         _date.ValueChanged += (_, _) => Recalculate();
         _hasInvoice.CheckedChanged += (_, _) => { _invoiceNo.Enabled = _hasInvoice.Checked; Recalculate(); };
         _partner.SelectedIndexChanged += (_, _) => OnPartnerChanged();
+        // C# 版の不具合を修正: 「領収書あり」を変えても下の注意書き (領収書が必要です) が更新されなかった
+        _hasReceipt.CheckedChanged += (_, _) => Recalculate();
     }
 
     private void Row(string caption, Control input, ref int y)

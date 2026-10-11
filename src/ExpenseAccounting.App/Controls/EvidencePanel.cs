@@ -71,24 +71,114 @@ public sealed class EvidencePanel : UserControl
         _verify = Ui.NormalButton("整合性チェック", 120);
         _verify.Click += (_, _) => Verify();
 
-        var buttons = new FlowLayoutPanel
+        // C# 版の不具合を修正: ボタン列の高さが 84 固定で、狭いと 3 行目が切れていた。行数に合わせて高さを伸ばす。
+        _buttons = new FlowLayoutPanel
         {
             Dock = DockStyle.Bottom,
-            Height = 84,
-            AutoSize = false,
+            AutoSize = true,
+            AutoSizeMode = AutoSizeMode.GrowAndShrink,
             WrapContents = true,
             BackColor = Color.White,
             Padding = new Padding(0, 8, 0, 0),
         };
-        buttons.Controls.AddRange(new Control[] { _add, _open, _openFolder, _remove, _lock, _unlock, _verify });
+        _buttons.Controls.AddRange(new Control[] { _add, _open, _openFolder, _remove, _lock, _unlock, _verify });
 
-        var summaryPanel = new Panel { Dock = DockStyle.Bottom, Height = 22, BackColor = Color.White };
+        _summaryPanel = new Panel { Dock = DockStyle.Bottom, Height = 22, BackColor = Color.White };
         _summary.Location = new Point(2, 3);
-        summaryPanel.Controls.Add(_summary);
+        _summaryPanel.Controls.Add(_summary);
+
+        BuildCompactBar();
 
         Controls.Add(_grid);
-        Controls.Add(summaryPanel);
-        Controls.Add(buttons);
+        Controls.Add(_summaryPanel);
+        Controls.Add(_buttons);
+        Controls.Add(_compactBar);
+
+        // C# 版の不具合を修正: ボタンの有効・無効が再読込のときしか更新されず、行を選び直しても変わらなかった
+        _grid.SelectionChanged += (_, _) => UpdateButtons();
+        _grid.CurrentCellChanged += (_, _) => UpdateButtons();
+    }
+
+    /*================================================================
+     * 小さな枠に入れたとき (高さが足りないとき) の 1 行の操作列
+     *==============================================================*/
+
+    /// <summary>一覧に最低限残す高さ (見出し + 2 行)。</summary>
+    private const int MinGridHeight = 32 + 26 * 2;
+
+    private readonly FlowLayoutPanel _buttons;
+    private readonly Panel _summaryPanel;
+    private readonly FlowLayoutPanel _compactBar = new()
+    {
+        Dock = DockStyle.Bottom, Height = 28, WrapContents = false, BackColor = Color.White,
+        Padding = new Padding(0, 2, 0, 0), Visible = false,
+    };
+    private readonly Button _compactAdd = Ui.PrimaryButton("証憑を添付", 96);
+    private readonly Button _compactOpen = Ui.NormalButton("開く", 56);
+    private readonly Button _compactMore = Ui.NormalButton("操作 ▼", 76);
+    private readonly Label _compactSummary = new() { Font = Ui.FontSub, ForeColor = Ui.TextSub, AutoSize = true };
+    private bool _compactMode;
+
+    /// <summary>1 行の操作列にまとめているか (テスト用)。</summary>
+    public bool IsCompactMode => _compactMode;
+
+    /// <summary>一覧 (テスト用)。</summary>
+    public DataGridView Grid => _grid;
+
+    private void BuildCompactBar()
+    {
+        foreach (var b in new[] { _compactAdd, _compactOpen, _compactMore })
+        {
+            b.Height = 24;
+            b.Margin = new Padding(0, 0, 4, 0);
+        }
+        _compactSummary.Margin = new Padding(6, 5, 0, 0);
+        _compactAdd.Click += (_, _) => AddEvidence();
+        _compactOpen.Click += (_, _) => OpenFile();
+        new ToolTip().SetToolTip(_compactMore, "フォルダを開く・登録解除・フォルダのロック・整合性チェック");
+        _compactMore.Click += (_, _) =>
+        {
+            var menu = new ContextMenuStrip { Font = Ui.FontBase };
+            foreach (var b in new[] { _openFolder, _remove, _lock, _unlock, _verify })
+            {
+                var target = b;
+                var item = new ToolStripMenuItem(b.Text) { Enabled = b.Enabled };
+                item.Click += (_, _) => target.PerformClick();
+                menu.Items.Add(item);
+            }
+            menu.Show(_compactMore, new Point(0, _compactMore.Height));
+        };
+        _compactBar.Controls.AddRange(new Control[] { _compactAdd, _compactOpen, _compactMore, _compactSummary });
+    }
+
+    /// <summary>
+    /// C# 版の不具合を修正: ボタン列 (84) と件数 (22) が一覧を覆い、高さ 132 程度のカードに入れると一覧が見えなかった。
+    /// 高さが足りないときは、ボタン列と件数を 1 行の操作列にまとめ、一覧はファイル名とフォルダの状態だけにする。
+    /// </summary>
+    protected override void OnLayout(LayoutEventArgs e)
+    {
+        if (Height > 0 && Width > 0 && _buttons is not null)
+        {
+            var inner = Height - Padding.Vertical;
+            var need = _buttons.GetPreferredSize(new Size(Width - Padding.Horizontal, 0)).Height + 22 + MinGridHeight;
+            var compact = inner < need;
+            if (compact != _compactMode)
+            {
+                _compactMode = compact;
+                SuspendLayout();
+                _buttons.Visible = !compact;
+                _summaryPanel.Visible = !compact;
+                _compactBar.Visible = compact;
+                foreach (var name in new[] { "Mode", "Size", "RegisteredBy", "RegisteredAt", "Path", "State" })
+                    _grid.Columns[name].Visible = !compact;
+                _grid.Columns["FileName"].AutoSizeMode = compact
+                    ? DataGridViewAutoSizeColumnMode.Fill : DataGridViewAutoSizeColumnMode.NotSet;
+                if (!compact) _grid.Columns["FileName"].Width = 220;
+                _grid.ColumnHeadersHeight = compact ? 24 : 32;
+                ResumeLayout(false);
+            }
+        }
+        base.OnLayout(e);
     }
 
     /// <summary>編集不可にする (承認済みの申請など)。</summary>
@@ -191,6 +281,7 @@ public sealed class EvidencePanel : UserControl
             : $"登録済み {registered.Count} 件" +
               (locked > 0 ? $" / フォルダロック {locked} 件" : "") +
               (_pending.Count > 0 ? $" / 添付予定 {_pending.Count} 件" : "");
+        _compactSummary.Text = _summary.Text;
 
         UpdateButtons();
     }
@@ -201,7 +292,9 @@ public sealed class EvidencePanel : UserControl
         var evidence = selected as Evidence;
 
         _add.Enabled = !ReadOnlyMode;
+        _compactAdd.Enabled = !ReadOnlyMode;
         _open.Enabled = selected is not null;
+        _compactOpen.Enabled = selected is not null;
         _openFolder.Enabled = selected is not null;
         _remove.Enabled = !ReadOnlyMode && selected is not null;
         _lock.Enabled = evidence is { IsFolderLocked: false };
