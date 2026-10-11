@@ -128,7 +128,23 @@ LEFT JOIN dbo.m_partner sp ON sp.PartnerCode = l.SupplierPartnerCode";
     public List<SalesQuotationLine> ListLines(int id) =>
         _db.Query(LineSelect + " WHERE l.SalesQuotationId = @Id ORDER BY l.[LineNo];", MapLine, ("@Id", id));
 
-    public List<SalesQuotation> Search(SalesFilter f) => _db.Query(Select + @"
+    public List<SalesQuotation> Search(SalesFilter f)
+    {
+        // C# 版の不具合を修正: 「期限切れ」(EXPIRED) の状態はどこでも書き込まれないため、この条件では常に 0 件だった。
+        // 期限切れは「有効期限を過ぎた作成中・提出済」(SalesQuotation.IsExpired) として絞り込む。
+        if (f.Status == Codes.SqExpired)
+        {
+            var all = SearchCore(new SalesFilter
+            {
+                From = f.From, To = f.To, Status = null, PartnerCode = f.PartnerCode,
+                DeptCode = f.DeptCode, CreatedByUserId = f.CreatedByUserId, Keyword = f.Keyword,
+            });
+            return all.Where(q => q.IsExpired || q.Status == Codes.SqExpired).ToList();
+        }
+        return SearchCore(f);
+    }
+
+    private List<SalesQuotation> SearchCore(SalesFilter f) => _db.Query(Select + @"
 WHERE (@From IS NULL OR q.QuoteDate >= @From)
   AND (@To IS NULL OR q.QuoteDate <= @To)
   AND (@Status IS NULL OR q.Status = @Status)
