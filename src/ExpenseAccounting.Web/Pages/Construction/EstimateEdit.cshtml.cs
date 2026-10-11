@@ -27,6 +27,12 @@ public sealed class EstimateEditModel : KikanPageModel
         public string? UnitPrice { get; set; }
         public string? Remarks { get; set; }
 
+        /* C# 版の不具合を修正: 行が引いてきた元のコード (積算科目・複合単価・単価マスタ) を画面に持たせず、
+           保存すると CompositeCode / PriceCode / CostItemCode が落ちていた。hidden で持ち回す。 */
+        public string? CostItemCode { get; set; }
+        public string? CompositeCode { get; set; }
+        public string? PriceCode { get; set; }
+
         /// <summary>計算結果 (表示用)。</summary>
         public decimal Amount { get; set; }
     }
@@ -202,6 +208,9 @@ public sealed class EstimateEditModel : KikanPageModel
             UnitPrice = l.UnitPrice == 0 ? "" : l.UnitPrice.ToString("0.##"),
             Remarks = l.Remarks,
             Amount = l.Amount,
+            CostItemCode = l.CostItemCode,
+            CompositeCode = l.CompositeCode,
+            PriceCode = l.PriceCode,
         }).ToList();
     }
 
@@ -249,6 +258,9 @@ public sealed class EstimateEditModel : KikanPageModel
                 Quantity = ParseDecimal(row.Quantity),
                 UnitPrice = ParseDecimal(row.UnitPrice),
                 Remarks = row.Remarks,
+                CostItemCode = string.IsNullOrWhiteSpace(row.CostItemCode) ? null : row.CostItemCode,
+                CompositeCode = string.IsNullOrWhiteSpace(row.CompositeCode) ? null : row.CompositeCode,
+                PriceCode = string.IsNullOrWhiteSpace(row.PriceCode) ? null : row.PriceCode,
             });
         }
 

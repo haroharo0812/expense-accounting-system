@@ -48,16 +48,21 @@ public sealed class ProjectLaborView : ViewBase
         _to.Value = DateTime.Today.AddMonths(1);
         Add(filter, _to, x, 10); x += 142;
 
-        Add(filter, Ui.Caption("工事"), x, 14); x += 40;
+        var projectCaption = Ui.Caption("工事");
+        Add(filter, projectCaption, x, 14); x += 40;
         Add(filter, _project, x, 10); x += 292;
 
-        Add(filter, Ui.Caption("作業者"), x, 14); x += 52;
+        var userCaption = Ui.Caption("作業者");
+        Add(filter, userCaption, x, 14); x += 52;
         Add(filter, _user, x, 10); x += 172;
 
         var search = Ui.PrimaryButton("検索", 80);
         search.Location = new Point(x, 9);
         search.Click += (_, _) => ReloadData();
         filter.Controls.Add(search);
+
+        // 狭い窓では「工事」から後ろを 2 段目へ回す
+        G6Layout.WrapRow(filter, new Control[] { projectCaption, _project, userCaption, _user, search }, 14, 40);
 
         var card = Ui.Card();
         card.Dock = DockStyle.Fill;
@@ -123,6 +128,9 @@ public sealed class ProjectLaborView : ViewBase
         clear.Click += (_, _) => ClearInput();
         panel.Controls.Add(clear);
 
+        // 狭い窓では「登録」「クリア」を作業内容の下の段へ回す
+        G6Layout.WrapRow(panel, new Control[] { add, clear }, 610, 36);
+
         return panel;
     }
 
@@ -150,6 +158,8 @@ public sealed class ProjectLaborView : ViewBase
 
         bottom.Controls.Add(flow);
         bottom.Controls.Add(right);
+        // 狭い窓 (メイン画面の最小幅) では集計を下へ回して、ボタンと重ならないようにする
+        G6Layout.WrapRight(bottom, flow, right, 640, 56);
         return bottom;
     }
 

@@ -41,7 +41,8 @@ public sealed class ProjectCostView : ViewBase
         _rule.FormattingEnabled = true;
         Add(filter, _rule, x, 10); x += 252;
 
-        Add(filter, Ui.Caption("対象年月"), x, 14); x += 66;
+        var periodCaption = Ui.Caption("対象年月");
+        Add(filter, periodCaption, x, 14); x += 66;
         _period.PlaceholderText = "yyyyMM";
         _period.Text = DateTime.Today.ToString("yyyyMM");
         Add(filter, _period, x, 10); x += 102;
@@ -55,6 +56,9 @@ public sealed class ProjectCostView : ViewBase
         exec.Location = new Point(x, 9);
         exec.Click += (_, _) => ExecuteAllocation();
         filter.Controls.Add(exec);
+
+        // 狭い窓では「対象年月」から後ろを 2 段目へ回す
+        G6Layout.WrapRow(filter, new Control[] { periodCaption, _period, calc, exec }, 14, 40);
 
         var card = Ui.Card("工事別の予算と実績");
         card.Dock = DockStyle.Fill;
@@ -86,6 +90,15 @@ public sealed class ProjectCostView : ViewBase
             Ui.Col("Status", "状態", 80));
         allocCard.Controls.Add(_allocGrid);
 
+        // 低い窓では配賦の表を低くして、上の工事の表が潰れないようにする (広い窓では今までと同じ 200)
+        Layout += (_, _) =>
+        {
+            var inner = DisplayRectangle.Height;
+            if (inner <= 0) return;
+            var h = Math.Min(200, Math.Max(110, inner / 4));
+            if (allocCard.Height != h) allocCard.Height = h;
+        };
+
         var bottom = new Panel { Dock = DockStyle.Bottom, Height = 64, BackColor = Ui.Surface, Padding = new Padding(0, 10, 0, 0) };
 
         var historyBtn = Ui.NormalButton("配賦履歴", 100);
@@ -108,6 +121,8 @@ public sealed class ProjectCostView : ViewBase
 
         bottom.Controls.Add(flow);
         bottom.Controls.Add(right);
+        // 狭い窓 (メイン画面の最小幅) では集計を下へ回して、ボタンと重ならないようにする
+        G6Layout.WrapRight(bottom, flow, right, 700, 56);
 
         Controls.Add(card);
         Controls.Add(bottom);

@@ -97,6 +97,8 @@ public sealed class ProjectListView : ViewBase
 
         bottom.Controls.Add(flow);
         bottom.Controls.Add(right);
+        // 狭い窓 (メイン画面の最小幅) では集計を下へ回して、ボタンと重ならないようにする
+        G6Layout.WrapRight(bottom, flow, right, 400, 40);
 
         Controls.Add(card);
         Controls.Add(bottom);

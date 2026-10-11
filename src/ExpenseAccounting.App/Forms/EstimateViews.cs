@@ -72,7 +72,8 @@ public sealed class EstimateListView : ViewBase
         _to.Value = DateTime.Today;
         Add(_to, 142);
 
-        Add(Ui.Caption("キーワード"), 70);
+        var keywordCaption = Ui.Caption("キーワード");
+        Add(keywordCaption, 70);
         _keyword.PlaceholderText = "件名・積算番号";
         Add(_keyword, 190);
 
@@ -80,6 +81,9 @@ public sealed class EstimateListView : ViewBase
         search.Location = new Point(x, 9);
         search.Click += (_, _) => ReloadData();
         panel.Controls.Add(search);
+
+        // 狭い窓では「キーワード」から後ろを 2 段目へ回す
+        G6Layout.WrapRow(panel, new Control[] { keywordCaption, _keyword, search }, 0, 36);
 
         return panel;
     }
@@ -119,6 +123,10 @@ public sealed class EstimateListView : ViewBase
 
         _summary.Location = new Point(x + 12, 14);
         bottom.Controls.Add(_summary);
+        // 狭い窓では集計をボタンの下の段へ回す (幅は集計の文字が収まる大きさ)
+        _summary.AutoSize = false;
+        _summary.Size = new Size(360, 22);
+        G6Layout.WrapRow(bottom, new Control[] { _summary }, 0, 30);
         return bottom;
     }
 
@@ -335,6 +343,12 @@ public sealed class EstimateEditForm : Form
     private List<ConstructionType> _types = new();
     private List<Project> _projects = new();
 
+    /// <summary>
+    /// 行が引いてきた元のコード (積算科目・複合単価・単価マスタ)。行の Tag に持たせる。
+    /// C# 版の不具合を修正: Collect はこれらを引き継がず、保存すると複合単価コードなどが落ちていた。
+    /// </summary>
+    private sealed record LineCodes(string? CostItemCode, string? CompositeCode, string? PriceCode);
+
     private static NumericUpDown Rate() =>
         new() { Width = 90, DecimalPlaces = 2, Maximum = 100, Minimum = 0, Font = Ui.FontBase };
 
@@ -448,7 +462,9 @@ public sealed class EstimateEditForm : Form
 
     private Panel BuildBottom()
     {
-        var bottom = new Panel { Dock = DockStyle.Bottom, Height = 124, BackColor = Ui.Surface, Padding = new Padding(16, 8, 16, 8) };
+        // C# 版の不具合を修正: 下段の幅が既定 (200) のまま右寄せ (Anchor = Right) のボタンを置いていたため、
+        // 下段が広がるとボタンが画面の外へ押し出され、「保存」「キャンセル」が見えなかった。最初から画面の幅にしておく。
+        var bottom = new Panel { Dock = DockStyle.Bottom, Height = 124, Width = ClientSize.Width, BackColor = Ui.Surface, Padding = new Padding(16, 8, 16, 8) };
 
         _totals.Location = new Point(16, 8);
         bottom.Controls.Add(_totals);
@@ -516,11 +532,12 @@ public sealed class EstimateEditForm : Form
 
         foreach (var l in _estimate.Lines.OrderBy(l => l.LineNo))
         {
-            Ui.AddRow(_grid, 
+            var i = Ui.AddRow(_grid,
                 l.ItemLevel switch { 1 => "大科目", 2 => "中科目", _ => "細目" },
                 l.ItemName, l.Spec, Codes.CostTypeName(l.CostType), l.UnitName,
                 l.Quantity == 0 ? "" : l.Quantity.ToString("0.####"),
                 l.UnitPrice == 0 ? null : l.UnitPrice, l.Amount, l.Remarks);
+            _grid.Rows[i].Tag = new LineCodes(l.CostItemCode, l.CompositeCode, l.PriceCode);
         }
 
         Recalculate();
@@ -586,6 +603,9 @@ public sealed class EstimateEditForm : Form
                 Quantity = qty,
                 UnitPrice = price,
                 Remarks = row.Cells["Remarks"].Value?.ToString(),
+                CostItemCode = (row.Tag as LineCodes)?.CostItemCode,
+                CompositeCode = (row.Tag as LineCodes)?.CompositeCode,
+                PriceCode = (row.Tag as LineCodes)?.PriceCode,
             });
         }
 
@@ -633,7 +653,8 @@ public sealed class EstimateEditForm : Form
         using var f = new UnitPricePickerForm(_session);
         if (f.ShowDialog(this) != DialogResult.OK || f.Selected is not { } p) return;
 
-        Ui.AddRow(_grid, "細目", p.PriceName, p.Spec, p.CostTypeName, p.UnitName, "1", p.Price, p.Price, "");
+        var i = Ui.AddRow(_grid, "細目", p.PriceName, p.Spec, p.CostTypeName, p.UnitName, "1", p.Price, p.Price, "");
+        _grid.Rows[i].Tag = new LineCodes(null, null, p.PriceCode);
         Recalculate();
     }
 
@@ -643,8 +664,9 @@ public sealed class EstimateEditForm : Form
         if (f.ShowDialog(this) != DialogResult.OK || f.Selected is not { } c) return;
 
         var line = _session.Estimates.ExpandComposite(c, 1m);
-        Ui.AddRow(_grid, "細目", line.ItemName, line.Spec, Codes.CostTypeName(line.CostType),
+        var i = Ui.AddRow(_grid, "細目", line.ItemName, line.Spec, Codes.CostTypeName(line.CostType),
             line.UnitName, "1", line.UnitPrice, line.Amount, line.Remarks);
+        _grid.Rows[i].Tag = new LineCodes(null, line.CompositeCode, null);
         Recalculate();
     }
 

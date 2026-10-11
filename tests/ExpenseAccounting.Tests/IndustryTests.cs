@@ -347,11 +347,14 @@ public class AcceptanceTests
         };
         Assert.Contains("5日超過", overdue.DueText);
 
+        // 日付に依存しないよう、期限前の日付は今日から数える
+        // (以前は 2026/09/30 固定で、その日を過ぎるとテストが落ちていた)
+        var due = DateTime.Today.AddDays(10);
         var inTime = new OrderAcceptance
         {
-            Status = Codes.AccWaiting, DueDate = new DateTime(2026, 9, 30),
+            Status = Codes.AccWaiting, DueDate = due,
         };
-        Assert.Equal("2026/09/30", inTime.DueText);
+        Assert.Equal(due.ToString("yyyy/MM/dd"), inTime.DueText);
 
         Assert.Equal("", new OrderAcceptance().DueText);
     }
