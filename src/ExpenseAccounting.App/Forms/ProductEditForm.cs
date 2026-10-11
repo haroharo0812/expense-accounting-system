@@ -109,7 +109,7 @@ public sealed class ProductEditForm : Form
         Add(card, _unit, 520, y);
         y += 34;
 
-        Add(card, Ui.Separator(), 20, y); y += 14;
+        Add(card, Rule(), 20, y); y += 14;
 
         Add(card, Ui.Caption("標準売価 (税込)"), 20, y + 4);
         _price.TextAlign = HorizontalAlignment.Right;
@@ -134,7 +134,7 @@ public sealed class ProductEditForm : Form
         card.Controls.Add(_costInfo);
         y += 26;
 
-        Add(card, Ui.Separator(), 20, y); y += 14;
+        Add(card, Rule(), 20, y); y += 14;
 
         Add(card, Ui.Caption("売上の税区分"), 20, y + 4);
         Add(card, _salesTax, 130, y);
@@ -286,6 +286,12 @@ public sealed class ProductEditForm : Form
         bottom.Controls.Add(flow);
         return bottom;
     }
+
+    /// <summary>
+    /// 区切り線。C# 版の不具合を修正: Ui.Separator() (Dock = Top) を位置指定で置いていたため、
+    /// 線がカードの上端に寄ってしまい、意図した位置 (金額欄の上下) に出なかった。
+    /// </summary>
+    private static Panel Rule() => new() { Size = new Size(760, 1), BackColor = Ui.Border };
 
     private static void Add(Control parent, Control child, int x, int y)
     {

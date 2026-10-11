@@ -214,6 +214,9 @@ public sealed class SalesQuotationEditForm : Form
         right.Controls.Add(_margin);
         bottom.Controls.Add(right);
 
+        // 最小幅 (1100) ではボタンと合計表示が並びきらないため、そのときは合計表示を下の行へ回す
+        G5aLayout.StackBottom(bottom, flow, right, 92, 52, 8);
+
         return bottom;
     }
 

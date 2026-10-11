@@ -78,7 +78,8 @@ public sealed class SalesProfitView : ViewBase
             Ui.Col("Docs", "伝票", 88));
         card.Controls.Add(_grid);
 
-        var bottom = new Panel { Dock = DockStyle.Bottom, Height = 64, BackColor = Ui.Surface, Padding = new Padding(0, 10, 0, 0) };
+        // C# 版の不具合を修正: 高さ 64 では長い注記が右端で切れていた。注記を折り返して 2 行まで出せるよう高さを 84 にする
+        var bottom = new Panel { Dock = DockStyle.Bottom, Height = 84, BackColor = Ui.Surface, Padding = new Padding(0, 10, 0, 0) };
 
         var csvBtn = Ui.NormalButton("CSV出力", 100);
         csvBtn.Click += (_, _) => ExportCsv();
@@ -88,12 +89,18 @@ public sealed class SalesProfitView : ViewBase
 
         _summary.Location = new Point(0, 6);
         _note.Location = new Point(0, 32);
+        _note.MaximumSize = new Size(700, 0);   // 折り返す
         var right = new Panel { Dock = DockStyle.Right, Width = 720, BackColor = Ui.Surface };
         right.Controls.Add(_summary);
         right.Controls.Add(_note);
 
         bottom.Controls.Add(flow);
         bottom.Controls.Add(right);
+
+        // 狭い窓 (メイン画面が最小のとき) でボタンと右の表示が重ならないよう、並びきらなければ 2 行にする
+        G5aLayout.StackBottom(bottom, flow, right, 84, 62, 6);
+        // 検索条件が右端に収まらないときは 2 行目へ回す
+        G5aLayout.WrapFilter(filter);
 
         Controls.Add(card);
         Controls.Add(bottom);
