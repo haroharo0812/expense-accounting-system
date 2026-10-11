@@ -44,7 +44,7 @@ public sealed class JournalPreviewForm : Form
         var card = Ui.Card();
         card.Dock = DockStyle.Fill;
         _grid.Columns.AddRange(
-            Ui.Col("DrCr", "貸借", 50),
+            Ui.Col("DrCr", "貸借", 60),
             Ui.Col("Account", "勘定科目", 180),
             Ui.Col("Dept", "部門", 110),
             Ui.Col("Partner", "取引先", 140),

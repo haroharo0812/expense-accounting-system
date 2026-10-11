@@ -145,6 +145,9 @@ public sealed class VoucherModel : KikanPageModel
 
         try
         {
+            // C# 版の不具合を修正: 明細の税額 0 のまま計算していたため、税額全体が調整額になっていた。
+            // 明細単位 (金額 × 税率 の切り捨て) の税額を基準に、伝票単位との差を求める
+            S.Journal.ResetLineTax(journal);
             var result = S.Journal.PreviewVoucherTax(journal);
             if (result.Groups.Count == 0)
             {
@@ -177,6 +180,7 @@ public sealed class VoucherModel : KikanPageModel
 
         try
         {
+            S.Journal.ResetLineTax(journal);   // C# 版の不具合を修正: 上と同じ (明細単位の税額を基準にする)
             var result = S.Journal.ApplyVoucherTax(journal);
             TaxCalcMode = TaxCodes.CalcVoucher;
             TaxAdjustment = result.Adjustment;
@@ -303,6 +307,10 @@ public sealed class VoucherModel : KikanPageModel
         if (string.IsNullOrWhiteSpace(Description))
             return Fail("伝票摘要を入力してください。");
 
+        // 開いたときの明細 (同じ明細なら元の税額を使う) と、消費税の計算方法
+        var loadedLines = J.Lines;
+        var loadedTaxCalcMode = J.TaxCalcMode;
+
         J.JournalDate = JournalDate.Date;
         J.Description = Description.Trim();
         if (J.SourceType is null) J.JournalType = AccountingUi.NormalizeType(JournalType);
@@ -313,12 +321,10 @@ public sealed class VoucherModel : KikanPageModel
 
         try
         {
-            /* 伝票単位を選んでいる場合は、保存する明細に対してもう一度計算し直す */
-            if (J.TaxCalcMode == TaxCodes.CalcVoucher)
-            {
-                var result = S.Journal.ApplyVoucherTax(J);
-                J.TaxAdjustment = result.Adjustment;
-            }
+            /* 伝票単位を選んでいる場合は、保存する明細に対してもう一度計算し直す
+               C# 版の不具合を修正: 明細の消費税額を 0 で保存していた。明細の税額を入れ (開いたときと同じ明細は元の税額)、
+               伝票単位なら明細単位の税額との差だけを調整額にする */
+            S.Journal.PrepareVoucherTax(J, loadedLines, loadedTaxCalcMode);
 
             if (J.JournalId == 0) J.JournalId = S.Journal.Create(Me, J);
             else S.Journal.Update(Me, J);

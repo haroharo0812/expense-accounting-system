@@ -19,6 +19,9 @@ public sealed class PayableView : ViewBase
     private readonly DateTimePicker _payTo = Ui.DatePicker();
 
     private List<Payable> _payableRows = new();
+
+    /// <summary>未払一覧の検索条件の欄を、幅に合わせて 1 段 / 2 段にする (集計の文字が変わったときにも呼ぶ)。</summary>
+    private Action _fitPayableFilter = () => { };
     private List<Payment> _paymentRows = new();
 
     public PayableView(Session session) : base(session)
@@ -66,6 +69,17 @@ public sealed class PayableView : ViewBase
 
         _payableSummary.Location = new Point(x, 14);
         filter.Controls.Add(_payableSummary);
+
+        // 集計が右端で切れるときは 2 段目へ (今までは 1 段のまま切れていた)
+        var summaryX = x;
+        _fitPayableFilter = () =>
+        {
+            if (filter.Width <= 0) return;
+            var two = summaryX + _payableSummary.PreferredSize.Width + 14 > filter.Width;
+            _payableSummary.Location = new Point(two ? 14 : summaryX, two ? 50 : 14);
+            filter.Height = two ? 78 : 54;
+        };
+        filter.Resize += (_, _) => _fitPayableFilter();
 
         var card = Ui.Card();
         card.Dock = DockStyle.Fill;
@@ -141,6 +155,7 @@ public sealed class PayableView : ViewBase
             SplitterWidth = 8,
             BackColor = Ui.Surface,
         };
+        G1bLayoutFit.FitSplitter(split, 260, 120);
 
         var listCard = Ui.Card("支払データ");
         listCard.Dock = DockStyle.Fill;
@@ -242,6 +257,7 @@ public sealed class PayableView : ViewBase
         var open = _payableRows.Where(p => p.Status is Codes.PayableOpen or Codes.PayablePartial).ToList();
         _payableSummary.Text = $"{_payableRows.Count} 件   未払残高 {open.Sum(p => p.RemainingAmount):N0} 円   " +
                                $"期日超過 {open.Count(p => p.IsOverdue)} 件";
+        _fitPayableFilter();
     }
 
     private void LoadPayments()

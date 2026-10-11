@@ -477,6 +477,66 @@ WHERE JournalId = @Id;",
     public VoucherTaxResult ResetLineTax(Journal journal) =>
         VoucherTaxCalculator.Reset(journal, LoadTaxClasses());
 
+    /// <summary>
+    /// 振替伝票の明細に消費税額を入れる。
+    /// C# 版の不具合を修正: 振替伝票 (WinForms・Web) は明細の消費税額を 0 のまま保存していたため、
+    /// 伝票単位で計算すると税額全体が「調整額」になっていた。
+    ///
+    /// ・loaded (開いたときの明細) に、貸借・科目・税区分・金額が同じ明細があれば、その税額をそのまま使う
+    ///   (経費精算から起票した仕訳の控除対象税などを変えないため)
+    /// ・無ければ明細単位の計算 (金額 × 税率 の切り捨て。VoucherTaxCalculator.Reset と同じ) で求める
+    /// ・税区分が無い・税率 0 の明細は 0
+    /// </summary>
+    public void FillLineTax(Journal journal, IEnumerable<JournalLine>? loaded)
+    {
+        var taxes = LoadTaxClasses();
+        var pool = (loaded ?? Enumerable.Empty<JournalLine>()).ToList();
+
+        foreach (var l in journal.Lines)
+        {
+            if (string.IsNullOrWhiteSpace(l.TaxCode)) { l.TaxAmount = 0m; continue; }
+
+            var same = pool.FirstOrDefault(o => o.DrCr == l.DrCr
+                && string.Equals(o.AccountCode, l.AccountCode, StringComparison.OrdinalIgnoreCase)
+                && string.Equals(o.TaxCode, l.TaxCode, StringComparison.OrdinalIgnoreCase)
+                && o.Amount == l.Amount);
+            if (same is not null)
+            {
+                pool.Remove(same);
+                l.TaxAmount = same.TaxAmount;
+                continue;
+            }
+
+            l.TaxAmount = taxes.TryGetValue(l.TaxCode, out var t) && t.TaxRate > 0m
+                ? Math.Floor(l.Amount * t.TaxRate)
+                : 0m;
+        }
+    }
+
+    /// <summary>
+    /// 振替伝票を保存する前の消費税の仕上げ (WinForms・Web 共通)。
+    /// 明細の税額を入れ、伝票単位なら明細単位の税額を基準に計算し直して、調整額を端数の差だけにする。
+    /// 伝票単位で保存された伝票を明細単位に戻したときは、寄せた調整額を外す。
+    /// </summary>
+    public void PrepareVoucherTax(Journal journal, IEnumerable<JournalLine>? loaded, string? loadedTaxCalcMode)
+    {
+        var voucher = journal.TaxCalcMode == TaxCodes.CalcVoucher;
+        FillLineTax(journal, loaded);
+
+        if (voucher)
+        {
+            ResetLineTax(journal);
+            var result = ApplyVoucherTax(journal);
+            journal.TaxAdjustment = result.Adjustment;
+        }
+        else
+        {
+            if (loadedTaxCalcMode == TaxCodes.CalcVoucher) ResetLineTax(journal);
+            journal.TaxCalcMode = TaxCodes.CalcLine;
+            journal.TaxAdjustment = 0m;
+        }
+    }
+
     /// <summary>税区分を読み込む (税計算だけに使うので、マスタ サービスには依存させない)。</summary>
     private Dictionary<string, TaxClass> LoadTaxClasses() => _db.Query(@"
 SELECT TaxCode, TaxName, TaxType, TaxRate, NationalRate, IsIncluded, IsDeductible, DisplayOrder, IsActive
