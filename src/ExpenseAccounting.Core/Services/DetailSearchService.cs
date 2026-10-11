@@ -54,7 +54,9 @@ SELECT N'JOURNAL' AS SourceType, j.JournalId AS SourceId, l.JournalLineId AS Lin
        j.Status,
        ISNULL(l.Description, j.Description) AS Description
 FROM dbo.t_journal_line l
-JOIN dbo.t_journal j ON j.JournalId = l.JournalId",
+JOIN dbo.t_journal j ON j.JournalId = l.JournalId
+WHERE (@JnlFilter = 0
+       OR (j.JournalType <> @Carry AND (@IncludeTransfer = 1 OR j.JournalType <> @Transfer)))",
 
         [Codes.SrcExpense] = @"
 SELECT N'EXPENSE', r.RequestId, l.LineId,
@@ -140,8 +142,19 @@ WHERE (@From IS NULL OR x.SlipDate >= @From)
   AND (@Status IS NULL OR x.Status = @Status)
   AND (@Kw IS NULL OR x.Description LIKE @Kw OR x.SlipNo LIKE @Kw)";
 
-    private static (string, object?)[] BuildParams(DetailFilter f) => new (string, object?)[]
+    /// <summary>
+    /// 仕訳の種類の絞り込み。集計 (試算表など) からのドリルダウンで、集計と同じ仕訳だけを出すために使う。
+    /// null なら絞らない (明細検索の画面はすべての仕訳を探す)。
+    /// IncludeTransfer は損益振替 (TRANSFER) を含めるか。次期繰越 (CARRY) は集計と同じく常に除く。
+    /// </summary>
+    private sealed record JournalTypes(bool IncludeTransfer);
+
+    private static (string, object?)[] BuildParams(DetailFilter f, JournalTypes? types = null) => new (string, object?)[]
     {
+        ("@JnlFilter", types is null ? 0 : 1),
+        ("@Carry", Codes.JnlCarry),
+        ("@Transfer", Codes.JnlTransfer),
+        ("@IncludeTransfer", types is { IncludeTransfer: true } ? 1 : 0),
         ("@From", f.From),
         ("@To", f.To),
         ("@Account", f.AccountCode),
@@ -169,7 +182,20 @@ WHERE (@From IS NULL OR x.SlipDate >= @From)
     }
 
     private static string Union(IEnumerable<string> sources)
-        => string.Join("\nUNION ALL\n", sources.Select(s => Parts[s]));
+    {
+        var list = sources.ToList();
+        var parts = new List<string>();
+
+        /* C# 版の不具合を修正: 列の名前は先頭の SELECT (仕訳) にしか付けていないため、仕訳を探さないと
+           名前の無い列ができて「'x' の列 1 に列名が指定されませんでした」で止まっていた
+           (明細検索で内訳から仕訳以外の種類を選んだときなど)。
+           0 行の仕訳を先頭に置いて名前だけを借りる。仕訳の SELECT は WHERE を持つので AND で足す。 */
+        if (list.Count > 0 && list[0] != Codes.SrcJournal)
+            parts.Add(Parts[Codes.SrcJournal] + "\n  AND 1 = 0");
+
+        parts.AddRange(list.Select(s => Parts[s]));
+        return string.Join("\nUNION ALL\n", parts);
+    }
 
     private static DetailRow MapRow(SqlDataReader r) => new()
     {
@@ -203,7 +229,9 @@ WHERE (@From IS NULL OR x.SlipDate >= @From)
     /// 明細を探す。
     /// 件数が多くなりうるので上限を必ず掛け、「もっとある」ことは HasMore で返す。
     /// </summary>
-    public DetailResult Search(DetailFilter f)
+    public DetailResult Search(DetailFilter f) => Search(f, null);
+
+    private DetailResult Search(DetailFilter f, JournalTypes? types)
     {
         /* 集計から降りてきたときは、会計期間を日付の範囲に直す */
         ResolvePeriod(f);
@@ -227,7 +255,7 @@ LEFT JOIN dbo.m_partner p ON p.PartnerCode = x.PartnerCode
 LEFT JOIN dbo.m_project pj ON pj.ProjectId = x.ProjectId
 {Filter}
 ORDER BY x.SlipDate DESC, x.SourceType, x.SourceId DESC, x.[LineNo];",
-            MapRow, BuildParams(f));
+            MapRow, BuildParams(f, types));
 
         var hasMore = rows.Count > limit;
         if (hasMore) rows = rows.Take(limit).ToList();
@@ -294,11 +322,27 @@ ORDER BY COUNT(*) DESC;", r => new DetailBreakdownRow
     /// どれも仕訳明細を見るため、既定の対象は仕訳だけにしてある。
     /// 経費や請求まで含めると、同じ金額が二重に見えてしまうため。
     /// </summary>
-    public DetailResult DrillDown(DetailFilter f)
+    public DetailResult DrillDown(DetailFilter f) => DrillDown(f, includeTransfer: true);
+
+    /// <summary>DetailFilter の上限の既定値。ドリルダウンで「指定なし」と見分けるのに使う。</summary>
+    private static readonly int DefaultLimit = new DetailFilter().Limit;
+
+    /// <summary>
+    /// 集計の 1 マスから明細へ降りる (仕訳の種類を集計と揃える)。
+    ///
+    /// C# 版の不具合を修正: 試算表は次期繰越 (CARRY) を常に除き、「決算振替を含む」を外すと
+    /// 損益振替 (TRANSFER) も除くのに、ドリルダウンはどちらも除かなかったため、第 13 期間を含む
+    /// 損益科目などで「集計との差」が出ていた。仕訳明細は集計と同じ条件で絞る。
+    /// </summary>
+    /// <param name="includeTransfer">損益振替 (TRANSFER) を含めるか (試算表の「決算振替を含む」と同じ)。</param>
+    public DetailResult DrillDown(DetailFilter f, bool includeTransfer)
     {
         if (f.Sources.Count == 0) f.Sources.Add(Codes.SrcJournal);
-        if (f.Limit <= 0) f.Limit = 1000;
-        return Search(f);
+
+        // C# 版の不具合を修正: DetailFilter.Limit は最初から 500 なので「0 以下なら 1000」は一度も効かなかった。
+        // 上限に手を付けていない (既定の 500 のまま / 0 以下) なら 1000 にする。
+        if (f.Limit <= 0 || f.Limit == DefaultLimit) f.Limit = 1000;
+        return Search(f, new JournalTypes(includeTransfer));
     }
 
     /// <summary>

@@ -1,4 +1,5 @@
-﻿using ExpenseAccounting.Core.Models;
+﻿using ExpenseAccounting.App.Controls;
+using ExpenseAccounting.Core.Models;
 
 namespace ExpenseAccounting.App.Forms;
 
@@ -50,6 +51,10 @@ public sealed class DueScheduleView : ViewBase
 
     /// <summary>選んだ行による絞り込み。null なら期間全体。</summary>
     private DueFilter? _drill;
+
+    /// <summary>合計と内訳の見出しの段。狭い窓では見出しを 3 段目へ下ろす。</summary>
+    private Panel? _bar;
+    private Button? _clear;
 
     public DueScheduleView(Session session) : base(session)
     {
@@ -103,6 +108,10 @@ public sealed class DueScheduleView : ViewBase
         var detailCard = Ui.Card("内訳");
         detailCard.Dock = DockStyle.Bottom;
         detailCard.Height = 250;
+
+        /* C# 版の不具合を修正: 「内訳」が 250 で固定のため、メイン画面を最小 (中の高さ 約 610) にすると
+           集計のタブがほとんど見えなかった。高さに合わせて 150〜250 の間で縮める (広い窓では今までどおり)。 */
+        Resize += (_, _) => detailCard.Height = Math.Clamp((Height - 300) / 2, 150, 250);
         detailCard.Controls.Add(_detail);
         _detail.Dock = DockStyle.Fill;
 
@@ -148,36 +157,28 @@ public sealed class DueScheduleView : ViewBase
             e.Graphics.DrawRectangle(pen, 0, 0, ((Panel)s!).Width - 1, ((Panel)s!).Height - 1);
         };
 
-        var x = 14;
-        Add(p, Ui.Caption("期間"), x, 14); x += 40;
         _from.Value = new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1);
-        Add(p, _from, x, 10); x += 138;
-        Add(p, Ui.Value("〜"), x, 14); x += 22;
         _to.Value = _from.Value.AddMonths(6);
-        Add(p, _to, x, 10); x += 142;
-
-        Add(p, Ui.Caption("単位"), x, 14); x += 38;
         _unit.Items.AddRange(new object[] { "月別", "週別" });
         _unit.SelectedIndex = 0;
-        Add(p, _unit, x, 10); x += 100;
-
-        Add(p, Ui.Caption("区分"), x, 14); x += 38;
         _direction.Items.AddRange(new object[] { "入金と支払", "入金のみ", "支払のみ" });
         _direction.SelectedIndex = 0;
-        Add(p, _direction, x, 10); x += 130;
-
-        Add(p, Ui.Caption("取引先"), x, 14); x += 50;
-        Add(p, _partnerPick, x, 10); x += 210;
-
-        Add(p, Ui.Caption("期首の残高"), x, 14); x += 78;
         _opening.Maximum = 999_999_999_999m;
         _opening.Minimum = -999_999_999_999m;
-        Add(p, _opening, x, 10); x += 160;
 
         var show = Ui.PrimaryButton("表示", 80);
-        show.Location = new Point(x, 9);
         show.Click += (_, _) => { _drill = null; ReloadData(); };
-        p.Controls.Add(show);
+
+        /* C# 版の不具合を修正: 1 段に並べると幅が 1240 ほど要り、メイン画面を最小 (中の幅 約 890) にすると
+           「表示」ボタンがはみ出していた。座標は今までと同じまま、入らない組だけ次の段へ折り返す。 */
+        new WrapRows(p, 58)
+            .Add(342, (Ui.Caption("期間"), 0, 4), (_from, 40, 0), (Ui.Value("〜"), 178, 4), (_to, 200, 0))
+            .Add(138, (Ui.Caption("単位"), 0, 4), (_unit, 38, 0))
+            .Add(168, (Ui.Caption("区分"), 0, 4), (_direction, 38, 0))
+            .Add(260, (Ui.Caption("取引先"), 0, 4), (_partnerPick, 50, 0))
+            .Add(238, (Ui.Caption("期首の残高"), 0, 4), (_opening, 78, 0))
+            .Add(80, (show, 0, -1))
+            .Arrange();
 
         return p;
     }
@@ -201,13 +202,32 @@ public sealed class DueScheduleView : ViewBase
         clear.Click += (_, _) => { _drill = null; LoadDetail(); };
         p.Controls.Add(clear);
 
-        _detailHead.Location = new Point(p.Width - 420, 12);
-        _detailHead.Anchor = AnchorStyles.Top | AnchorStyles.Right;
         p.Controls.Add(_detailHead);
 
+        _bar = p;
+        _clear = clear;
+        p.Resize += (_, _) => PlaceDetailHead();
         return p;
     }
 
+
+    /// <summary>
+    /// 内訳の見出しを置く。広い窓では今までどおり右から 420 の位置、
+    /// 合計の文や解除ボタンに重なるときは 3 段目 (左端) へ下ろす。
+    /// C# 版の不具合を修正: 狭い窓では見出しが合計の文に重なっていた。
+    /// </summary>
+    private void PlaceDetailHead()
+    {
+        if (_bar is null || _clear is null) return;
+
+        var width = _detailHead.PreferredWidth;
+        var x = _bar.Width - 420;
+        var fits = x >= _totals.Left + _totals.PreferredWidth + 20 && x + width <= _clear.Left - 10;
+
+        _detailHead.Location = fits ? new Point(x, 12) : new Point(14, 44);
+        var height = fits ? 46 : 66;
+        if (_bar.Height != height) _bar.Height = height;
+    }
 
     /// <summary>Excel 出力・印刷・レイアウトのボタンを置く 1 段。</summary>
     private Panel OutputBar(DataGridView grid, string reportKey, Func<string> title, Func<string?> note)
@@ -302,6 +322,7 @@ public sealed class DueScheduleView : ViewBase
         _totals.Text = $"入金の予定 {inTotal:N0} 円 / 支払の予定 {outTotal:N0} 円 / " +
                        $"差引 {inTotal - outTotal:N0} 円 / " +
                        $"期末の見込み残高 {_opening.Value + inTotal - outTotal:N0} 円";
+        PlaceDetailHead();
 
         ShowAlerts();
         LoadDetail();
@@ -396,5 +417,6 @@ public sealed class DueScheduleView : ViewBase
         _detailHead.Text = _drill is null
             ? $"この期間の明細 {rows.Count} 件"
             : $"{head ?? "選んだ行"} — {rows.Count} 件 / 合計 {rows.Sum(r => r.Amount):N0} 円";
+        PlaceDetailHead();
     }
 }

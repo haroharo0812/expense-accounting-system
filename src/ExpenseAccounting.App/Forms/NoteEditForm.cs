@@ -144,7 +144,9 @@ public sealed class NoteEditForm : Form
 
         card.Controls.Add(_targets);
 
-        _pickedTotal.Location = new Point(16, 316);
+        /* C# 版の不具合を修正: (16, 316) に置いていたため、表の 2 行目に重なっていた。
+           表の下 (登録ボタンの段の左) に置く。 */
+        _pickedTotal.Location = new Point(16, 578);
         Controls.Add(card);
         Controls.Add(_pickedTotal);
         _pickedTotal.BringToFront();

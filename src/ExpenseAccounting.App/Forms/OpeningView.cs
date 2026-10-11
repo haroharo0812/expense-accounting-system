@@ -90,6 +90,19 @@ public sealed class OpeningView : ViewBase
         right.Controls.Add(_balance);
         bar.Controls.Add(right);
 
+        /* C# 版の不具合を修正: 状態の 2 行をボタンの段の右 (幅 420) に置いているため、
+           メイン画面を最小 (中の幅 約 890) にするとボタンと重なっていた。
+           広い窓では今までどおり右、入らないときはボタンの下の段へ下ろす。 */
+        bar.Resize += (_, _) =>
+        {
+            var wide = bar.ClientSize.Width >= flow.PreferredSize.Width + right.Width;
+            right.Dock = wide ? DockStyle.Right : DockStyle.Bottom;
+            right.Height = 44;
+            _state.Location = wide ? new Point(0, 4) : new Point(14, 2);
+            _balance.Location = wide ? new Point(0, 24) : new Point(14, 22);
+            bar.Height = wide ? 48 : 92;
+        };
+
         /*--- 登録の一覧 ---*/
         _batches.Columns.AddRange(
             Ui.Col("No", "登録番号", 130),
@@ -132,6 +145,15 @@ public sealed class OpeningView : ViewBase
         var checkCard = Ui.Card("検算 (科目残高と補助明細の突き合わせ)");
         checkCard.Dock = DockStyle.Bottom;
         checkCard.Height = 230;
+
+        /* C# 版の不具合を修正: 一覧 190 と検算 230 で固定のため、メイン画面を最小 (中の高さ 約 610) にすると
+           明細のタブがほとんど見えなかった。高さに合わせて一覧 130〜190、検算 150〜230 の間で縮める。 */
+        Resize += (_, _) =>
+        {
+            var extra = Math.Clamp((Height - 610) * 60 / 250, 0, 60);
+            batchCard.Height = 130 + extra;
+            checkCard.Height = 150 + extra * 4 / 3;
+        };
         checkCard.Controls.Add(_check);
         checkCard.Controls.Add(_checkNote);
 
