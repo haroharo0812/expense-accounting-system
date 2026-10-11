@@ -126,8 +126,9 @@ public sealed class EbCandidateForm : Form
 
         _grid.SelectionChanged += (_, _) =>
         {
-            if (_grid.CurrentRow is { Index: >= 0 } row && row.Index < _candidates.Count)
-                _partner.SelectByCode(_candidates[row.Index].PartnerCode);
+            // C# 版の不具合を修正: 並べ替えると別の候補を選んでいた。行の Tag で引く。
+            if (_grid.CurrentRow?.Tag is EbCandidate c)
+                _partner.SelectByCode(c.PartnerCode);
         };
 
         _grid.CellDoubleClick += (_, e) => { if (e.RowIndex >= 0) Accept(); };
@@ -191,11 +192,17 @@ public sealed class EbCandidateForm : Form
                 c.OpenAmount == 0m ? null : c.OpenAmount,
                 c.AmountMatches ? "○" : "", c.Reason);
 
+            _grid.Rows[index].Tag = c;
+
             if (c.Score >= 80 || c.AmountMatches)
                 _grid.Rows[index].DefaultCellStyle.Font = Ui.FontBold;
         }
 
-        if (_grid.Rows.Count > 0) _grid.Rows[0].Selected = true;
+        if (_grid.Rows.Count > 0)
+        {
+            _grid.Rows[0].Selected = true;
+            if (_grid.Rows[0].Tag is EbCandidate first) _partner.SelectByCode(first.PartnerCode);
+        }
         else _partner.Focus();
     }
 

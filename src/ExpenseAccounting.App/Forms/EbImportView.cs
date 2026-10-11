@@ -67,48 +67,64 @@ public sealed class EbImportView : ViewBase
         _tabs.TabPages.Add(page);
     }
 
-    private Panel BuildFilter()
+    /// <summary>
+    /// 上の絞り込みの帯。
+    /// C# 版の不具合を修正: 以前は座標で横一列に並べていたため、メイン画面が最小のとき右端
+    /// (取込日の終わり・[表示]・件数) が切れていた。幅が足りなければ 2 段目へ折り返す。並び・間隔は以前と同じ。
+    /// </summary>
+    private Control BuildFilter()
     {
-        var panel = new Panel
+        var panel = new FlowLayoutPanel
         {
-            Dock = DockStyle.Top, Height = 58, BackColor = Color.White, Padding = new Padding(12, 8, 12, 8),
+            Dock = DockStyle.Top, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, WrapContents = true,
+            MinimumSize = new Size(0, 58), BackColor = Color.White, Padding = new Padding(12, 6, 12, 6),
         };
         panel.Paint += (s, e) =>
         {
             using var pen = new Pen(Ui.Border);
-            e.Graphics.DrawRectangle(pen, 0, 0, ((Panel)s!).Width - 1, ((Panel)s!).Height - 1);
+            e.Graphics.DrawRectangle(pen, 0, 0, ((Control)s!).Width - 1, ((Control)s!).Height - 1);
         };
 
-        var x = 14;
-        void Add(Control c, int width, int top = 10)
+        // 縦の位置は以前の座標 (文字 14・入力 10・ボタン 9) に合わせ、横は以前の間隔 (幅 + 余白) にする
+        void Add(Control c, int left, int top)
         {
-            c.Location = new Point(x, top);
+            c.Margin = new Padding(left, top, 0, 4);
             panel.Controls.Add(c);
-            x += width;
         }
 
-        Add(Ui.Caption("取込形式"), 62, 14);
-        Add(_format, 254);
+        Add(Ui.Caption("取込形式"), 2, 8);
+        Add(_format, 8, 4);
 
         var import = Ui.PrimaryButton("ファイルを選んで取込", 170);
         import.Click += (_, _) => ImportFile();
-        Add(import, 180, 9);
+        Add(import, 14, 3);
 
         var sample = Ui.NormalButton("見本を作る", 110);
         sample.Click += (_, _) => MakeSample();
-        Add(sample, 120, 9);
+        Add(sample, 10, 3);
 
-        Add(Ui.Caption("取込日"), 50, 14);
-        Add(_from, 138);
-        Add(Ui.Value("〜"), 22, 14);
-        Add(_to, 138);
+        // 取込日〜[表示] はひとまとまりで折り返す (「〜」だけが行末に残らないように)
+        var dates = new FlowLayoutPanel
+        {
+            AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, WrapContents = false,
+            BackColor = Color.White, Padding = Padding.Empty,
+        };
+        void AddDate(Control c, int left, int top)
+        {
+            c.Margin = new Padding(left, top, 0, 0);
+            dates.Controls.Add(c);
+        }
+        AddDate(Ui.Caption("取込日"), 0, 5);
+        AddDate(_from, 8, 1);
+        AddDate(Ui.Value("〜"), 8, 5);
+        AddDate(_to, 8, 1);
 
         var show = Ui.NormalButton("表示", 80);
         show.Click += (_, _) => ReloadData();
-        Add(show, 90, 9);
+        AddDate(show, 8, 0);
+        Add(dates, 10, 3);
 
-        _summary.Location = new Point(x + 14, 16);
-        panel.Controls.Add(_summary);
+        Add(_summary, 24, 10);
 
         return panel;
     }
@@ -163,7 +179,8 @@ public sealed class EbImportView : ViewBase
 
         var top = Ui.Card("取込の履歴");
         top.Dock = DockStyle.Top;
-        top.Height = 230;
+        // C# 版の不具合を修正: メイン画面が最小のとき下の「明細」が見えなくなっていた。少し低くする (230 → 170)
+        top.Height = 170;
         top.Controls.Add(_imports);
 
         var bottom = Ui.Card("明細");
@@ -233,10 +250,8 @@ public sealed class EbImportView : ViewBase
         return panel;
     }
 
-    private Panel BuildLineActions(DataGridView grid, bool withReceipt)
+    private Control BuildLineActions(DataGridView grid, bool withReceipt)
     {
-        var panel = new Panel { Dock = DockStyle.Bottom, Height = 48, BackColor = Color.White, Padding = new Padding(0, 10, 0, 0) };
-
         var confirm = Ui.PrimaryButton("取引先を選ぶ", 130);
         confirm.Click += (_, _) => ConfirmSelected(grid);
 
@@ -265,38 +280,10 @@ public sealed class EbImportView : ViewBase
             controls.AddRange(new Control[] { one, all, cancel, open });
         }
 
-        var flow = new FlowLayoutPanel { Dock = DockStyle.Left, AutoSize = true, WrapContents = false, BackColor = Color.White };
-        flow.Controls.AddRange(controls.ToArray());
-
-        panel.Controls.Add(flow);
-
-        if (withReceipt)
-        {
-            /* ボタンが 7 つ並ぶと横幅をほぼ使い切る。
-               説明は右端から左へ伸ばして、ボタンに重ねない */
-            _lineSummary.AutoSize = true;
-            _lineSummary.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-            _lineSummary.TextAlign = ContentAlignment.MiddleRight;
-
-            var right = new Panel { Dock = DockStyle.Right, Width = 360, BackColor = Color.White };
-
-            /* 文字数で幅が変わるので、文字が変わるたびに置き直す。
-               AutoSize の Width は文字を変えた直後だとまだ古いことがあるため、
-               その場で測り直した幅を使う */
-            void Place()
-            {
-                var width = _lineSummary.GetPreferredSize(Size.Empty).Width;
-                _lineSummary.Location = new Point(Math.Max(0, right.Width - width), 16);
-            }
-
-            right.Resize += (_, _) => Place();
-            _lineSummary.TextChanged += (_, _) => Place();
-
-            right.Controls.Add(_lineSummary);
-            Place();
-
-            panel.Controls.Add(right);
-        }
+        /* ボタンが 7 つ並ぶと横幅をほぼ使い切る。
+           C# 版の不具合を修正: 以前は説明を右端の固定幅に置いていたため、狭い画面ではボタンが切れ、説明も隠れていた。
+           ボタンに続けて説明を並べ、入りきらなければ次の段へ回す */
+        var panel = G4Layout.BottomBar(Color.White, withReceipt ? _lineSummary : null, controls.ToArray());
 
         return panel;
     }
@@ -333,7 +320,7 @@ public sealed class EbImportView : ViewBase
         _imports.Rows.Clear();
         foreach (var i in _importRows)
         {
-            Ui.AddRow(_imports,
+            var ri = Ui.AddRow(_imports,
                 i.ImportNo,
                 i.ImportedAt.ToString("yyyy/MM/dd HH:mm"),
                 i.FormatName,
@@ -344,6 +331,7 @@ public sealed class EbImportView : ViewBase
                 $"自動 {i.AutoCount} / 確定 {i.ConfirmedCount} / 不明 {i.UnknownCount}"
                 + $" / 対象外 {i.IgnoredCount} / 入金済 {i.DoneCount}",
                 i.StatusName);
+            _imports.Rows[ri].Tag = i;
         }
 
         _summary.Text = _importRows.Count == 0
@@ -355,9 +343,8 @@ public sealed class EbImportView : ViewBase
         LoadLines();
     }
 
-    private EbImport? SelectedImport =>
-        _imports.CurrentRow is { Index: >= 0 } row && row.Index < _importRows.Count
-            ? _importRows[row.Index] : null;
+    // C# 版の不具合を修正: 行番号で一覧を引いていたため、見出しで並べ替えると別の取込を指していた。行の Tag で引く。
+    private EbImport? SelectedImport => _imports.CurrentRow?.Tag as EbImport;
 
     private void LoadLines()
     {
@@ -398,6 +385,8 @@ public sealed class EbImportView : ViewBase
                 l.MatchReason,
                 l.ReceiptNo);
 
+            grid.Rows[index].Tag = l;
+
             /* 不明は目に付くように。対象外と入金済は落ち着いた色にする */
             grid.Rows[index].DefaultCellStyle.ForeColor = l.MatchStatus switch
             {
@@ -416,18 +405,16 @@ public sealed class EbImportView : ViewBase
         _accounts.Rows.Clear();
         foreach (var a in _accountRows)
         {
-            Ui.AddRow(_accounts,
+            var ri = Ui.AddRow(_accounts,
                 a.PartnerCode, a.PartnerName, a.PayerName, a.NormalizedName,
                 a.AccountText, a.SourceName, a.MatchCount,
                 a.LastMatchedAt?.ToString("yyyy/MM/dd"));
+            _accounts.Rows[ri].Tag = a;
         }
     }
 
-    private EbLine? SelectedLine(DataGridView grid)
-    {
-        var rows = grid == _lines ? _lineRows : _unknownRows;
-        return grid.CurrentRow is { Index: >= 0 } row && row.Index < rows.Count ? rows[row.Index] : null;
-    }
+    // C# 版の不具合を修正: 行番号で一覧を引いていたため、並べ替えると別の明細 (別の入金) を操作していた。行の Tag で引く。
+    internal EbLine? SelectedLine(DataGridView grid) => grid.CurrentRow?.Tag as EbLine;
 
     /*================================================================
      * 取込
@@ -688,12 +675,12 @@ public sealed class EbImportView : ViewBase
 
         if (!isNew)
         {
-            if (_accounts.CurrentRow is not { Index: >= 0 } row || row.Index >= _accountRows.Count)
+            if (_accounts.CurrentRow?.Tag is not PartnerAccount selected)
             {
                 Ui.Warn(this, "名義を選んでください。");
                 return;
             }
-            account = _accountRows[row.Index];
+            account = selected;
         }
 
         using var form = new EbAccountEditForm(Session, account);
@@ -704,13 +691,12 @@ public sealed class EbImportView : ViewBase
 
     private void DeleteAccount()
     {
-        if (_accounts.CurrentRow is not { Index: >= 0 } row || row.Index >= _accountRows.Count)
+        if (_accounts.CurrentRow?.Tag is not PartnerAccount account)
         {
             Ui.Warn(this, "名義を選んでください。");
             return;
         }
 
-        var account = _accountRows[row.Index];
         if (!Ui.Confirm(this, $"{account.PartnerName} の名義「{account.PayerName}」を削除します。\nよろしいですか?"))
             return;
 
