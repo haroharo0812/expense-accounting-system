@@ -33,6 +33,8 @@ public sealed class SellThroughView : ViewBase
         Dock = DockStyle.Top, Height = 34, Padding = new Padding(2, 6, 2, 0),
     };
 
+    private readonly Panel _top;
+
     private List<Store> _stores = new();
     private SellThroughResult _result = new();
 
@@ -59,18 +61,13 @@ public sealed class SellThroughView : ViewBase
         var reload = Ui.NormalButton("最新にする", 110);
         reload.Click += (_, _) => ReloadData();
 
-        var bar = new Panel { Dock = DockStyle.Top, Height = 48, BackColor = Color.White, Padding = new Padding(0, 8, 0, 0) };
-        var flow = new FlowLayoutPanel { Dock = DockStyle.Left, AutoSize = true, WrapContents = false, BackColor = Color.White };
-        flow.Controls.AddRange(new Control[]
+        // 集計はボタン列の続きに並べ、幅が足りなければ次の行へ折り返す (右端に固定すると狭い窓で重なる)
+        var bar = G5bLayout.WrapBar(DockStyle.Top, Color.White, new Padding(0, 8, 0, 4));
+        _summary.Margin = new Padding(12, 12, 4, 0);
+        bar.Controls.AddRange(new Control[]
         {
-            Cap("期間"), _from, Cap("〜"), _to, Cap("店舗"), _store, sell, cost, csv, reload,
+            Cap("期間"), _from, Cap("〜"), _to, Cap("店舗"), _store, sell, cost, csv, reload, _summary,
         });
-        bar.Controls.Add(flow);
-
-        var right = new Panel { Dock = DockStyle.Right, Width = 400, BackColor = Color.White };
-        _summary.Location = new Point(0, 12);
-        right.Controls.Add(_summary);
-        bar.Controls.Add(right);
 
         /*--- 店舗別 ---*/
         _byStore.Columns.AddRange(
@@ -101,6 +98,7 @@ public sealed class SellThroughView : ViewBase
         chartCard.Controls.Add(_chart);
 
         var top = new Panel { Dock = DockStyle.Top, Height = 250, BackColor = Ui.Surface };
+        _top = top;
         top.Controls.Add(storeCard);
         top.Controls.Add(chartCard);
 
@@ -133,6 +131,14 @@ public sealed class SellThroughView : ViewBase
         var first = new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1);
         _from.Value = first;
         _to.Value = first.AddMonths(1).AddDays(-1);
+    }
+
+
+    /// <summary>窓が狭い・低いときだけ、カードの幅・高さを配分し直す (広いときは今までと同じ)。</summary>
+    protected override void OnLayout(LayoutEventArgs e)
+    {
+        if (_top is not null) G5bLayout.FitHeights(this, 150, new Control[] { _top }, new[] { 250 });
+        base.OnLayout(e);
     }
 
     private static Label Cap(string text) => new()

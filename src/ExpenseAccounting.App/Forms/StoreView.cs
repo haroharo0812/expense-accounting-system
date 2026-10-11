@@ -27,6 +27,9 @@ public sealed class StoreView : ViewBase
 
     private readonly Label _summary = new() { Font = Ui.FontBase, ForeColor = Ui.TextSub, AutoSize = true };
 
+    private readonly Panel _storeCard;
+    private readonly Panel _moveCard;
+
     private List<Store> _storeList = new();
     private List<StoreStock> _stockList = new();
 
@@ -62,19 +65,15 @@ public sealed class StoreView : ViewBase
         var reload = Ui.NormalButton("最新にする", 110);
         reload.Click += (_, _) => ReloadData();
 
-        var bar = new Panel { Dock = DockStyle.Top, Height = 48, BackColor = Color.White, Padding = new Padding(0, 8, 0, 0) };
-        var flow = new FlowLayoutPanel { Dock = DockStyle.Left, AutoSize = true, WrapContents = false, BackColor = Color.White };
-        flow.Controls.AddRange(new Control[]
+        // 集計は右端の固定幅の欄に置いていたため、窓が狭いとボタン列がその下に入り込んでいた。
+        // ボタン列の続きに並べ、幅が足りなければ次の行へ折り返す
+        var bar = G5bLayout.WrapBar(DockStyle.Top, Color.White, new Padding(0, 8, 0, 4));
+        _summary.Margin = new Padding(12, 12, 4, 0);
+        bar.Controls.AddRange(new Control[]
         {
             Cap("店舗"), _storeFilter, Cap("商品"), _productFilter, _hideZero,
-            newStore, editStore, ship, transfer, ret, adjust, reload,
+            newStore, editStore, ship, transfer, ret, adjust, reload, _summary,
         });
-        bar.Controls.Add(flow);
-
-        var right = new Panel { Dock = DockStyle.Right, Width = 380, BackColor = Color.White };
-        _summary.Location = new Point(0, 12);
-        right.Controls.Add(_summary);
-        bar.Controls.Add(right);
 
         /*--- 店舗 ---*/
         _stores.Columns.AddRange(
@@ -99,10 +98,10 @@ public sealed class StoreView : ViewBase
             if (e.RowIndex >= 0 && e.RowIndex < _storeList.Count) EditStore(_storeList[e.RowIndex]);
         };
 
-        var storeCard = Ui.Card("店舗 (行を押すと、その店の在庫だけになります)");
-        storeCard.Dock = DockStyle.Top;
-        storeCard.Height = 230;
-        storeCard.Controls.Add(_stores);
+        _storeCard = Ui.Card("店舗 (行を押すと、その店の在庫だけになります)");
+        _storeCard.Dock = DockStyle.Top;
+        _storeCard.Height = 230;
+        _storeCard.Controls.Add(_stores);
 
         /*--- 店舗在庫 ---*/
         _stock.Columns.AddRange(
@@ -138,16 +137,24 @@ public sealed class StoreView : ViewBase
             Ui.Col("Desc", "内容", 260),
             Ui.Col("User", "登録者", 110));
 
-        var moveCard = Ui.Card("直近 3 か月の動き");
-        moveCard.Dock = DockStyle.Bottom;
-        moveCard.Height = 220;
-        moveCard.Controls.Add(_moves);
+        _moveCard = Ui.Card("直近 3 か月の動き");
+        _moveCard.Dock = DockStyle.Bottom;
+        _moveCard.Height = 220;
+        _moveCard.Controls.Add(_moves);
 
         Controls.Add(stockCard);
-        Controls.Add(moveCard);
-        Controls.Add(storeCard);
+        Controls.Add(_moveCard);
+        Controls.Add(_storeCard);
         Controls.Add(bar);
         Controls.Add(header);
+    }
+
+
+    /// <summary>窓が狭い・低いときだけ、カードの幅・高さを配分し直す (広いときは今までと同じ)。</summary>
+    protected override void OnLayout(LayoutEventArgs e)
+    {
+        if (_storeCard is not null) G5bLayout.FitHeights(this, 150, new Control[] { _storeCard, _moveCard }, new[] { 230, 220 });
+        base.OnLayout(e);
     }
 
     private static Label Cap(string text) => new()
