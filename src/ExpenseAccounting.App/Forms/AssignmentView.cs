@@ -147,6 +147,8 @@ public sealed class AssignmentView : ViewBase
 
         bottom.Controls.Add(flow);
         bottom.Controls.Add(right);
+        // 狭い窓ではボタンと件数の表示が重なっていた (C# 版の不具合を修正)。並びきらなければ表示を下の行へ回す
+        G7Responsive.WrapInfo(bottom, flow, right, 470, 48, 36);
         return bottom;
     }
 
