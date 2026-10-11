@@ -39,6 +39,40 @@ public class AllScreensSmokeTests
         return failures;
     }
 
+    /// <summary>メイン画面を組み立て、左のメニューと同じ Navigate で全画面へ切り替えられる (最小の大きさ)。</summary>
+    [Fact]
+    public void メイン画面から全画面へ切り替えられる()
+    {
+        var s = UiHarness.Session("admin");
+        var errors = UiHarness.OnSta(() =>
+        {
+            lock (Ui.TestMessages) Ui.TestMessages.Clear();
+            var list = new List<string>();
+            using var main = new MainForm(s)
+            {
+                WindowState = FormWindowState.Normal,
+                StartPosition = FormStartPosition.Manual,
+                Location = new Point(-4000, 0),
+                Size = new Size(1180, 720),
+                ShowInTaskbar = false,
+            };
+            main.Show();
+            Application.DoEvents();
+            UiHarness.Shoot(main, "メイン画面_最小");
+            foreach (var key in s.VisibleFeatures.Where(k => !DialogKeys.Contains(k)).Append(MenuLayout.HomeKey))
+            {
+                main.Navigate(key);
+                Application.DoEvents();
+            }
+            UiHarness.Shoot(main, "メイン画面_最後");
+            main.Close();
+            lock (Ui.TestMessages)
+                list.AddRange(Ui.TestMessages.Where(m => m.StartsWith("EXCEPTION|") || m.StartsWith("ERROR|")));
+            return list;
+        });
+        Assert.Empty(errors);
+    }
+
     [Fact] public void 管理者で全画面を開ける() => Assert.Empty(OpenAll("admin", false));
     [Fact] public void 管理者で全画面を最小の大きさで開ける() => Assert.Empty(OpenAll("admin", true));
     [Fact] public void 経理担当で見える画面を開ける() => Assert.Empty(OpenAll("keiri", false));
