@@ -32,6 +32,8 @@ public sealed class DbUsageView : ViewBase
     private readonly Label _summary = new() { Font = Ui.FontBase, ForeColor = Ui.TextSub, AutoSize = true };
     private readonly Label _forecast = new() { Font = Ui.FontBase, ForeColor = Ui.TextSub, AutoSize = true };
 
+    private readonly Panel _top = new() { Dock = DockStyle.Top, Height = 260, BackColor = Ui.Surface };
+
     private List<DbSnapshot> _rows = new();
 
     public DbUsageView(Session session) : base(session)
@@ -66,6 +68,7 @@ public sealed class DbUsageView : ViewBase
         right.Controls.Add(_summary);
         right.Controls.Add(_forecast);
         bar.Controls.Add(right);
+        _relayouts.Add(G9bLayout.ResponsiveBar(bar, flow, right, 48, 380, 46));
 
         /*--- 記録の一覧 ---*/
         _snapshots.Columns.AddRange(
@@ -97,7 +100,7 @@ public sealed class DbUsageView : ViewBase
         chartCard.Width = 460;
         chartCard.Controls.Add(_chart);
 
-        var top = new Panel { Dock = DockStyle.Top, Height = 260, BackColor = Ui.Surface };
+        var top = _top;
         top.Controls.Add(listCard);
         top.Controls.Add(chartCard);
 
@@ -137,6 +140,27 @@ public sealed class DbUsageView : ViewBase
         Controls.Add(top);
         Controls.Add(bar);
         Controls.Add(header);
+
+        Resize += (_, _) => Relayout();
+    }
+
+
+    /*--- 幅・高さに合わせた組み替え ---*/
+
+    private readonly List<Action<int>> _relayouts = new();
+
+    /// <summary>
+    /// 幅・高さに合わせて組み替える。
+    /// C# 版の不具合を修正: 以前は狭い画面 (メイン画面の最小 1180×720) で、右の集計が最後のボタンに重なり、
+    /// 下の一覧が見えなくなっていた。
+    /// </summary>
+    private void Relayout()
+    {
+        var w = ClientSize.Width - Padding.Horizontal;
+        var h = ClientSize.Height - Padding.Vertical;
+        if (w <= 0 || h <= 0) return;
+        foreach (var r in _relayouts) r(w);
+        _top.Height = G9bLayout.Scale(h, 578, 220, 828, 260);
     }
 
     private static TabPage Tab(string title, Control content)
