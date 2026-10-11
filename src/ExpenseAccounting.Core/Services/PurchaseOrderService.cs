@@ -704,6 +704,7 @@ WHERE PurchaseOrderId = @Id;",
                 }
             }
 
+            int? draftJournal = null;
             if (o.JournalId is { } journalId)
             {
                 var status = Database.QueryFirst(con, tx,
@@ -716,8 +717,9 @@ WHERE PurchaseOrderId = @Id;",
                 }
                 else if (status == Codes.JnlDraft)
                 {
-                    Database.Execute(con, tx, "DELETE FROM dbo.t_journal_line WHERE JournalId = @Id;", ("@Id", journalId));
-                    Database.Execute(con, tx, "DELETE FROM dbo.t_journal WHERE JournalId = @Id;", ("@Id", journalId));
+                    // C# 版の不具合を修正: 伝票の JournalId が外部キーで参照したまま仕訳を消すと FK 違反になるため、
+                    // 参照を外した後 (下の UPDATE の後) に消す。
+                    draftJournal = journalId;
                 }
             }
 
@@ -730,6 +732,12 @@ SET Status = @Status, ReceivedDate = NULL, ReceivedByUserId = NULL,
 WHERE PurchaseOrderId = @Id;",
                 ("@Id", orderId), ("@Status", Codes.PoOrdered),
                 ("@Reason", $"検収取消 : {reason.Trim()}"), ("@User", actor.UserId));
+
+            if (draftJournal is { } draftId)
+            {
+                Database.Execute(con, tx, "DELETE FROM dbo.t_journal_line WHERE JournalId = @Id;", ("@Id", draftId));
+                Database.Execute(con, tx, "DELETE FROM dbo.t_journal WHERE JournalId = @Id;", ("@Id", draftId));
+            }
 
             AuditService.Log(con, tx, actor, "ORDER_RECEIPT_CANCELED", "ORDER", orderId.ToString(),
                 $"{o.OrderNo} の検収を取消 : {reason.Trim()}");

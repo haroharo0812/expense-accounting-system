@@ -503,6 +503,7 @@ WHERE InvoiceId = @Id;",
             if (inv.ReceivedAmount > 0m)
                 throw new BusinessException("この請求書には入金があります。先に入金を取り消してください。");
 
+            int? draftJournal = null;
             if (inv.JournalId is { } journalId)
             {
                 var status = Database.QueryFirst(con, tx,
@@ -515,8 +516,9 @@ WHERE InvoiceId = @Id;",
                 }
                 else if (status == Codes.JnlDraft)
                 {
-                    Database.Execute(con, tx, "DELETE FROM dbo.t_journal_line WHERE JournalId = @Id;", ("@Id", journalId));
-                    Database.Execute(con, tx, "DELETE FROM dbo.t_journal WHERE JournalId = @Id;", ("@Id", journalId));
+                    // C# 版の不具合を修正: 伝票の JournalId が外部キーで参照したまま仕訳を消すと FK 違反になるため、
+                    // 参照を外した後 (下の UPDATE の後) に消す。
+                    draftJournal = journalId;
                 }
             }
 
@@ -528,6 +530,12 @@ SET Status = @Status, IssuedAt = NULL, IssuedByUserId = NULL, JournalId = NULL,
 WHERE InvoiceId = @Id;",
                 ("@Id", invoiceId), ("@Status", Codes.InvDraft),
                 ("@Reason", $"発行取消 : {reason.Trim()}"), ("@User", actor.UserId));
+
+            if (draftJournal is { } draftId)
+            {
+                Database.Execute(con, tx, "DELETE FROM dbo.t_journal_line WHERE JournalId = @Id;", ("@Id", draftId));
+                Database.Execute(con, tx, "DELETE FROM dbo.t_journal WHERE JournalId = @Id;", ("@Id", draftId));
+            }
 
             AuditService.Log(con, tx, actor, "INVOICE_ISSUE_CANCELED", "INVOICE", invoiceId.ToString(),
                 $"{inv.InvoiceNo} の発行を取消 : {reason.Trim()}");
