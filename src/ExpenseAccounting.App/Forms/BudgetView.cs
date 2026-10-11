@@ -1,4 +1,4 @@
-using ExpenseAccounting.Core.Models;
+﻿using ExpenseAccounting.Core.Models;
 using ExpenseAccounting.Core.Services;
 
 namespace ExpenseAccounting.App.Forms;
@@ -20,6 +20,8 @@ public sealed class BudgetView : ViewBase
 
     public BudgetView(Session session) : base(session)
     {
+        _status.SizeChanged += (_, _) => PerformLayout();   // 文字が変わったら並べ直す (狭い画面の折り返し)
+        _summary.SizeChanged += (_, _) => PerformLayout();   // 文字が変わったら並べ直す (狭い画面の折り返し)
         var header = Ui.PageHeader("予算入力",
             "年度と部門ごとに、勘定科目 × 月の予算を入力します。確定すると予実対比の基準になります。");
 
@@ -113,7 +115,29 @@ public sealed class BudgetView : ViewBase
 
         bottom.Controls.Add(flow);
         bottom.Controls.Add(right);
+        _bottom = bottom;
+        _buttons = flow;
+        _right = right;
         return bottom;
+    }
+
+    private Panel? _bottom;
+    private Control? _buttons;
+    private Panel? _right;
+
+    /// <summary>
+    /// 狭い画面では、状態と合計の説明をボタンの下の段へ回す
+    /// (C# 版の不具合を修正: 右側に固定で置いていて、狭いとボタンと重なっていた)。
+    /// </summary>
+    protected override void OnLayout(LayoutEventArgs e)
+    {
+        if (_bottom is not null && _right is not null && _buttons is not null)
+        {
+            var width = ClientSize.Width - Padding.Horizontal;
+            var content = Math.Max(_status.Width, _summary.Width);
+            RowWrap.Stack(_bottom, _right, 500, content, _buttons, 48, 42, width);
+        }
+        base.OnLayout(e);
     }
 
     public override void ReloadData()

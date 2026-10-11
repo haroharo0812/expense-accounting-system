@@ -1,3 +1,4 @@
+﻿using ExpenseAccounting.App.Forms;
 using ExpenseAccounting.App.Printing;
 using ExpenseAccounting.Core.Models;
 using ExpenseAccounting.Core.Services;
@@ -33,9 +34,11 @@ public sealed class ReportLayoutEditor : UserControl
     private readonly NumericUpDown _marginRight = Spin(0, 60, 12);
     private readonly NumericUpDown _fontSize = Spin(6, 20, 9);
 
-    private readonly TextBox _title = Ui.Text(240);
-    private readonly TextBox _headerText = Ui.Text(240);
-    private readonly TextBox _footerText = Ui.Text(240);
+    /* C# 版の不具合を修正: 幅 240 の入力欄を 126px の位置に置いていて、340px の列に収まらず右が切れていた。
+       見出しの幅を 100px、入力欄を 200px にして収める */
+    private readonly TextBox _title = Ui.Text(200);
+    private readonly TextBox _headerText = Ui.Text(200);
+    private readonly TextBox _footerText = Ui.Text(200);
     private readonly TextBox _layoutName = Ui.Text(160);
 
     private readonly CheckBox _showCompany = Check("会社名を出す");
@@ -52,6 +55,24 @@ public sealed class ReportLayoutEditor : UserControl
     private readonly Label _widthNote = new() { Font = Ui.FontBase, AutoSize = true };
 
     private ReportLayout _layout = new();
+
+    private Panel? _columnTools;
+    private Panel? _columnCard;
+    private List<IReadOnlyList<RowWrap.Item>>? _toolGroups;
+
+    /// <summary>
+    /// 列の一覧の下のボタン行は、狭いと折り返す
+    /// (C# 版の不具合を修正: 固定位置で、狭いと「幅を用紙に合わせる」と幅の説明が切れていた)。
+    /// カードの Layout で、カードのいまの幅に合わせて並べ直す。
+    /// </summary>
+    private void WrapTools()
+    {
+        if (_columnTools is null || _columnCard is null || _toolGroups is null) return;
+        var width = _columnCard.ClientSize.Width - _columnCard.Padding.Horizontal;
+        if (width <= 0) return;
+        var lines = RowWrap.Place(0, 6, width, 34, 0, _toolGroups);
+        RowWrap.Height(_columnTools, 6 + lines * 34);
+    }
     private bool _loading;
 
     public ReportLayoutEditor(Session session, string? fixedReportKey = null)
@@ -215,6 +236,16 @@ public sealed class ReportLayoutEditor : UserControl
         _widthNote.Location = new Point(536, 12);
 
         bottom.Controls.AddRange(new Control[] { up, down, all, none, fit, _widthNote });
+        _columnTools = bottom;
+        _columnCard = card;
+        _toolGroups = new List<IReadOnlyList<RowWrap.Item>>
+        {
+            new RowWrap.Item[] { new(up, 90, 0), new(down, 96, 0), new(all, 96, 0), new(none, 96, 0) },
+            new RowWrap.Item[] { new(fit, 158, 0) },
+            new RowWrap.Item[] { new(_widthNote, 0, 6) },
+        };
+        card.Layout += (_, _) => WrapTools();
+        _widthNote.SizeChanged += (_, _) => card.PerformLayout();
 
         card.Controls.Add(_columns);
         card.Controls.Add(bottom);
@@ -234,7 +265,7 @@ public sealed class ReportLayoutEditor : UserControl
         {
             var label = Ui.Caption(caption);
             label.Location = new Point(0, y + 5);
-            control.Location = new Point(126, y);
+            control.Location = new Point(100, y);
             panel.Controls.Add(label);
             panel.Controls.Add(control);
             y += height;

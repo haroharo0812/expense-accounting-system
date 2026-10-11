@@ -65,11 +65,34 @@ public sealed class GroupCompanyView : ViewBase
             b.Location = new Point(x, 6);
             bottom.Controls.Add(b);
             x += b.Width + 8;
+            _bottomGroups.Add(new RowWrap.Item[] { new(b, b.Width + 8, 0) });
         }
 
         _summary.Location = new Point(x + 12, 14);
         bottom.Controls.Add(_summary);
+        // 説明は最後のボタンの 12px 右。狭いと次の段へ回す
+        _bottomGroups.Add(new RowWrap.Item[] { new(new Label { Width = 12 }, 12, 0), new(_summary, 0, 8) });
+        _bottom = bottom;
+        _summary.SizeChanged += (_, _) => PerformLayout();
         return bottom;
+    }
+
+    private Panel? _bottom;
+    private readonly List<IReadOnlyList<RowWrap.Item>> _bottomGroups = new();
+
+    /// <summary>
+    /// 狭い画面では、会社数の説明をボタンの下の段へ回す
+    /// (C# 版の不具合を修正: 固定位置で、狭いと右端が切れていた)。
+    /// </summary>
+    protected override void OnLayout(LayoutEventArgs e)
+    {
+        if (_bottom is not null)
+        {
+            var width = ClientSize.Width - Padding.Horizontal;
+            var lines = RowWrap.Place(0, 6, width, 38, 0, _bottomGroups);
+            RowWrap.Height(_bottom, 10 + lines * 38);
+        }
+        base.OnLayout(e);
     }
 
     public override void ReloadData()
@@ -305,6 +328,10 @@ public sealed class CompanyEditForm : Form
         test.Click += (_, _) => TestConnection();
         Controls.Add(test);
 
+        // C# 版の不具合を修正: ClientSize 700×560 固定で、行を積むと [接続を確認] が下端からはみ出していた。
+        // はみ出す分だけ高さを足す (幅と並びはそのまま)
+        ClientSize = new Size(700, Math.Max(560, y + test.Height + 56));
+
         var ok = Ui.PrimaryButton("保存", 110);
         ok.Location = new Point(ClientSize.Width - 240, ClientSize.Height - 48);
         ok.Click += (_, _) => Save();
@@ -461,6 +488,7 @@ public sealed class ConsolidationView : ViewBase
         var left = Ui.Card("連結パッケージ");
         left.Dock = DockStyle.Left;
         left.Width = 820;
+        _left = left;
         left.Controls.Add(_list);
 
         _companies.Columns.AddRange(
@@ -545,6 +573,7 @@ public sealed class ConsolidationView : ViewBase
             b.Location = new Point(x, 4);
             bottom.Controls.Add(b);
             x += b.Width + 8;
+            _buttonGroups.Add(new RowWrap.Item[] { new(b, b.Width + 8, 0) });
         }
 
         _progress.Location = new Point(0, 38);
@@ -552,7 +581,31 @@ public sealed class ConsolidationView : ViewBase
 
         _summary.Location = new Point(0, 58);
         bottom.Controls.Add(_summary);
+        _bottom = bottom;
         return bottom;
+    }
+
+    private Panel? _left;
+    private Panel? _bottom;
+    private readonly List<IReadOnlyList<RowWrap.Item>> _buttonGroups = new();
+
+    /// <summary>
+    /// 狭い画面への対応 (C# 版の不具合を修正: 左の一覧を 820px に固定していて、狭いと右の内訳が潰れ、
+    /// ボタンも右端で切れていた)。一覧は幅の 55% までにし、ボタンは折り返す。
+    /// </summary>
+    protected override void OnLayout(LayoutEventArgs e)
+    {
+        if (_left is not null && _bottom is not null)
+        {
+            var width = ClientSize.Width - Padding.Horizontal;
+            RowWrap.Width(_left, Math.Max(360, Math.Min(820, width * 55 / 100)));
+            var lines = RowWrap.Place(0, 4, width, 34, 0, _buttonGroups);
+            var top = 4 + lines * 34;
+            RowWrap.Move(_progress, 0, top);
+            RowWrap.Move(_summary, 0, top + 20);
+            RowWrap.Height(_bottom, top + 40);
+        }
+        base.OnLayout(e);
     }
 
     public override void ReloadData()

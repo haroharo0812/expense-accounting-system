@@ -1,4 +1,4 @@
-using ExpenseAccounting.App.Controls;
+﻿using ExpenseAccounting.App.Controls;
 using ExpenseAccounting.Core.Models;
 
 namespace ExpenseAccounting.App.Forms;
@@ -29,6 +29,7 @@ public sealed class ManagementView : ViewBase
 
     public ManagementView(Session session) : base(session)
     {
+        _warning.SizeChanged += (_, _) => PerformLayout();   // 文字が変わったら並べ直す (狭い画面の折り返し)
         var header = Ui.PageHeader("管理会計",
             "費用を変動費と固定費に分け、限界利益・営業利益・損益分岐点売上高を部門ごとに出します。");
 
@@ -49,6 +50,7 @@ public sealed class ManagementView : ViewBase
         card.Controls.Add(_grid);
 
         var chartCard = Ui.Card("部門別の営業利益");
+        _chartCard = chartCard;
         chartCard.Dock = DockStyle.Bottom;
         chartCard.Height = 290;
         chartCard.Controls.Add(_chart);
@@ -63,19 +65,25 @@ public sealed class ManagementView : ViewBase
     private Panel BuildFilter()
     {
         var panel = new Panel { Dock = DockStyle.Top, Height = 46, BackColor = Ui.Surface };
+        _filter = panel;
 
+        // 狭い画面では、見出しと入力欄のまとまりごとに次の段へ折り返す (OnLayout)
         var x = 0;
         void Add(Control c, int width)
         {
             c.Location = new Point(x, 10);
             panel.Controls.Add(c);
             x += width;
+            _filterGroups[^1].Add(new RowWrap.Item(c, width, 10));
         }
+        void Group() => _filterGroups.Add(new List<RowWrap.Item>());
 
+        Group();
         Add(Ui.Caption("年度"), 40);
         _year.SelectedIndexChanged += (_, _) => ReloadData();
         Add(_year, 114);
 
+        Group();
         Add(Ui.Caption("期間"), 40);
         _from.SelectedIndexChanged += (_, _) => ReloadData();
         Add(_from, 120);
@@ -85,6 +93,9 @@ public sealed class ManagementView : ViewBase
 
         _warning.Location = new Point(x + 20, 14);
         panel.Controls.Add(_warning);
+        // 注意は最後の部品の 20px 右
+        _filterGroups[^1][^1] = _filterGroups[^1][^1] with { Advance = 124 + 20 };
+        _filterGroups.Add(new List<RowWrap.Item> { new(_warning, 0, 14) });
 
         return panel;
     }
@@ -111,7 +122,38 @@ public sealed class ManagementView : ViewBase
 
         bottom.Controls.Add(left);
         bottom.Controls.Add(flow);
+        _bottom = bottom;
+        _buttons = flow;
         return bottom;
+    }
+
+    private Panel? _filter;
+    private readonly List<List<RowWrap.Item>> _filterGroups = new();
+    private Panel? _bottom;
+    private Control? _buttons;
+    private Panel? _chartCard;
+
+    /// <summary>
+    /// 狭い画面への対応 (C# 版の不具合を修正: 1440 幅前提の固定配置で、狭いと説明が切れていた)。
+    /// 条件の行はまとまりごとに折り返し、採算の説明は幅に合わせて折り返し、
+    /// グラフは表と高さを分け合う (最大は今までと同じ 290)。
+    /// </summary>
+    protected override void OnLayout(LayoutEventArgs e)
+    {
+        if (_filter is not null && _bottom is not null && _buttons is not null && _chartCard is not null)
+        {
+            var width = ClientSize.Width - Padding.Horizontal;
+            var lines = RowWrap.Place(0, 0, width, 36, 0, _filterGroups);
+            RowWrap.Height(_filter, 10 + lines * 36);
+
+            var room = Math.Max(200, width - _buttons.Width - 12);
+            if (_detail.MaximumSize.Width != room) _detail.MaximumSize = new Size(room, 0);
+            RowWrap.Height(_bottom, Math.Max(84, 44 + _detail.Height + 12));
+
+            var rest = ClientSize.Height - Padding.Vertical - 62 - _filter.Height - _bottom.Height;
+            RowWrap.Height(_chartCard, RowWrap.Share(rest, 150, 290));
+        }
+        base.OnLayout(e);
     }
 
     public override void ReloadData()
@@ -182,6 +224,7 @@ public sealed class ManagementView : ViewBase
             notes.Add($"区分していない費用が {c.UnclassifiedCost:N0} 円あります ({unclassified.Count} 科目)。");
 
         _warning.Text = string.Join("  ", notes);
+        PerformLayout();
     }
 
     private void LoadChart()

@@ -1,4 +1,4 @@
-using ExpenseAccounting.App.Controls;
+﻿using ExpenseAccounting.App.Controls;
 using ExpenseAccounting.Core.Models;
 
 namespace ExpenseAccounting.App.Forms;
@@ -34,7 +34,14 @@ public sealed class ConsolWorksheetView : ViewBase
         var profitCard = Ui.Card("連結損益");
         profitCard.Dock = DockStyle.Bottom;
         profitCard.Height = 92;
+        // C# 版の不具合を修正: 要約を (0, 0) に置いていて、カードの見出し「連結損益」を隠していた。
+        // 見出しの下に置き、幅で折り返す (OnLayout)
+        _profit.Location = new Point(14, 38);
+        _profit.AutoSize = true;
+        _profit.MaximumSize = new Size(1200, 0);
+        _profit.SizeChanged += (_, _) => PerformLayout();
         profitCard.Controls.Add(_profit);
+        _profitCard = profitCard;
 
         // Dock は「後から足したものが外側」になる。
         // 下端にボタン行、その上に連結損益の要約を置く。
@@ -119,6 +126,20 @@ public sealed class ConsolWorksheetView : ViewBase
     }
 
     private List<ConsolCompany> _companies = new();
+
+    private Panel? _profitCard;
+
+    /// <summary>連結損益の要約は幅で折り返し、入る高さにする (C# 版の不具合を修正: 幅 1200 固定で、狭いと右端が切れていた)。</summary>
+    protected override void OnLayout(LayoutEventArgs e)
+    {
+        if (_profitCard is not null)
+        {
+            var width = Math.Max(200, ClientSize.Width - Padding.Horizontal - 28);
+            if (_profit.MaximumSize.Width != width) _profit.MaximumSize = new Size(width, 0);
+            RowWrap.Height(_profitCard, Math.Max(92, 38 + _profit.Height + 12));
+        }
+        base.OnLayout(e);
+    }
 
     private void BuildColumns(Consolidation package)
     {
@@ -230,6 +251,18 @@ public sealed class GroupBiView : ViewBase
     private readonly Label _summary = new() { Font = Ui.FontBase, ForeColor = Ui.TextSub, AutoSize = true };
 
     private List<GroupPerformanceRow> _rows = new();
+    private TableLayoutPanel? _charts;
+
+    /// <summary>低い画面では、グラフと表で高さを分け合う (C# 版の不具合を修正: グラフを 300px に固定していて、表が潰れていた)。</summary>
+    protected override void OnLayout(LayoutEventArgs e)
+    {
+        if (_charts is not null)
+        {
+            var rest = ClientSize.Height - Padding.Vertical - 62 - 46 - 48;
+            RowWrap.Height(_charts, RowWrap.Share(rest, 200, 300));
+        }
+        base.OnLayout(e);
+    }
 
     public GroupBiView(Session session) : base(session)
     {
@@ -270,6 +303,7 @@ public sealed class GroupBiView : ViewBase
 
         charts.Controls.Add(c1, 0, 0);
         charts.Controls.Add(c2, 1, 0);
+        _charts = charts;
 
         Controls.Add(card);
         Controls.Add(BuildBottom());
@@ -369,8 +403,9 @@ public sealed class GroupBiView : ViewBase
         _chartTrend.Kind = ChartKind.Line;
         _chartTrend.SetData(
             trend.Select(t => t.Label),
-            new ChartSeries("グループ売上", ChartPanel.PaletteAt(0), trend.Select(t => t.TotalSales)),
-            new ChartSeries("グループ利益", ChartPanel.PaletteAt(2), trend.Select(t => t.TotalProfit)));
+            // C# 版の不具合を修正: 種類を Line にしても系列が AsLine でないと棒で描かれていた。線として描く
+            new ChartSeries("グループ売上", ChartPanel.PaletteAt(0), trend.Select(t => t.TotalSales)) { AsLine = true },
+            new ChartSeries("グループ利益", ChartPanel.PaletteAt(2), trend.Select(t => t.TotalProfit)) { AsLine = true });
     }
 }
 
@@ -396,6 +431,19 @@ public sealed class GroupTaxView : ViewBase
     };
 
     private GroupTaxResult? _result;
+    private Panel? _noteCard;
+
+    /// <summary>注記は画面の幅で折り返す (C# 版の不具合を修正: 幅 1200 固定で、狭いと右端が切れていた)。</summary>
+    protected override void OnLayout(LayoutEventArgs e)
+    {
+        if (_noteCard is not null)
+        {
+            var width = Math.Min(1200, ClientSize.Width - Padding.Horizontal - 10);
+            RowWrap.Width(_note, Math.Max(100, width));
+            RowWrap.Width(_summary, Math.Max(100, Math.Min(1200, ClientSize.Width - Padding.Horizontal - 28)));
+        }
+        base.OnLayout(e);
+    }
 
     public GroupTaxView(Session session) : base(session)
     {
@@ -420,10 +468,13 @@ public sealed class GroupTaxView : ViewBase
         var sumCard = Ui.Card("通算の効果");
         sumCard.Dock = DockStyle.Bottom;
         sumCard.Height = 110;
+        // C# 版の不具合を修正: 説明を (0, 0) に置いていて、カードの見出し「通算の効果」を隠していた。見出しの下に置く
+        _summary.Location = new Point(14, 40);
         sumCard.Controls.Add(_summary);
 
         var noteCard = new Panel { Dock = DockStyle.Bottom, Height = 36, BackColor = Ui.Surface };
         noteCard.Controls.Add(_note);
+        _noteCard = noteCard;
 
         Controls.Add(card);
         Controls.Add(BuildBottom());

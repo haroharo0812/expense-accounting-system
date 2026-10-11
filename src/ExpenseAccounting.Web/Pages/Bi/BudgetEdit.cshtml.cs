@@ -1,4 +1,4 @@
-using Microsoft.AspNetCore.Mvc;
+﻿using Microsoft.AspNetCore.Mvc;
 
 namespace ExpenseAccounting.Web.Pages.Bi;
 
@@ -56,7 +56,9 @@ public sealed class BudgetEditModel : KikanPageModel
         Years = S.Master.ListFiscalYears().Select(f => f.Year).OrderByDescending(y => y).ToList();
         if (Years.Count == 0) Years.Add(DateTime.Today.Year);
 
-        Departments = S.Master.ListDepartments();
+        // C# 版の不具合を修正: 全社共通 (*) が選択肢に無く、全社共通の予算を開くと先頭の部門に変わり、
+        // 保存するとその部門の予算になってしまっていた。全社共通も選べるようにする
+        Departments = S.Master.ListDepartments(includeCommon: true);
 
         // 予算に載せるのは損益に出る科目だけ (資産・負債は予算の対象にしない)
         Accounts = S.Master.ListAccounts()

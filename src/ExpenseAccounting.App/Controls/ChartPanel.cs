@@ -159,7 +159,9 @@ public sealed class ChartPanel : Panel
 
         const int axisWidth = 74;
         const int labelHeight = 26;
-        const int unitHeight = 16;   // 縦軸の単位を書く分だけ上に空ける
+        // 縦軸の単位を書く分だけ上に空ける。
+        // C# 版の不具合を修正: 16px ではいちばん上の目盛りの数字と単位が重なっていたので 24px にした
+        const int unitHeight = 24;
 
         var plot = new Rectangle(area.Left + axisWidth, area.Top + unitHeight,
             area.Width - axisWidth - 10, area.Height - labelHeight - unitHeight);
@@ -169,12 +171,12 @@ public sealed class ChartPanel : Panel
         DrawYAxis(g, plot, max, min, unit);
 
         var slot = (float)plot.Width / count;
-        var bars = _series.Count(s => !s.AsLine);
+        var bars = _series.Count(s => !IsLine(s));
         var barWidth = bars == 0 ? 0 : Math.Min(slot * 0.7f / bars, 46f);
 
         // 棒
         var barIndex = 0;
-        foreach (var s in _series.Where(s => !s.AsLine))
+        foreach (var s in _series.Where(s => !IsLine(s)))
         {
             using var brush = new SolidBrush(s.Color);
 
@@ -206,7 +208,7 @@ public sealed class ChartPanel : Panel
         }
 
         // 折れ線
-        foreach (var s in _series.Where(s => s.AsLine))
+        foreach (var s in _series.Where(s => IsLine(s)))
         {
             using var pen = new Pen(s.Color, 2.5f);
             using var brush = new SolidBrush(s.Color);
@@ -223,9 +225,14 @@ public sealed class ChartPanel : Panel
             foreach (var p in points) g.FillEllipse(brush, p.X - 3.5f, p.Y - 3.5f, 7, 7);
         }
 
-        // 横軸のラベル。狭いときは間引く
+        // 横軸のラベル。狭いときは間引く。
+        // C# 版の不具合を修正: 60px を目安に間引いていたため、会社名のような長いラベルが重なっていた。
+        // いちばん長いラベルの幅 (と 8px の間) を目安にする
         using var labelBrush = new SolidBrush(Ui.TextSub);
-        var step = Math.Max(1, (int)Math.Ceiling(60f / slot));
+        var longest = 60f;
+        for (var i = 0; i < count && i < _labels.Count; i++)
+            longest = Math.Max(longest, g.MeasureString(_labels[i], Ui.FontSub).Width + 8);
+        var step = Math.Max(1, (int)Math.Ceiling(longest / slot));
 
         for (var i = 0; i < count && i < _labels.Count; i += step)
         {
@@ -242,7 +249,9 @@ public sealed class ChartPanel : Panel
         using var axisPen = new Pen(Ui.Border);
         using var brush = new SolidBrush(Ui.TextSub);
 
-        const int steps = 5;
+        // 目盛りは 5 本。C# 版の不具合を修正: グラフが低いと数字が重なっていたので、
+        // 1 本あたり 24px 取れる数まで減らす
+        var steps = Math.Max(1, Math.Min(5, plot.Height / 24));
         for (var i = 0; i <= steps; i++)
         {
             var value = min + (max - min) * i / steps;
@@ -258,7 +267,7 @@ public sealed class ChartPanel : Panel
         g.DrawLine(axisPen, plot.Left, plot.Top, plot.Left, plot.Bottom);
 
         // 単位はいちばん上に出す
-        g.DrawString($"({unit.Name}{ValueSuffix})", Ui.FontSub, brush, plot.Left - 70, plot.Top - 16);
+        g.DrawString($"({unit.Name}{ValueSuffix})", Ui.FontSub, brush, plot.Left - 70, plot.Top - 26);
 
         // 0 の線は濃くする (赤字が下へ抜けるのを見せるため)
         if (min < 0m && max > 0m)
@@ -281,7 +290,12 @@ public sealed class ChartPanel : Panel
 
         var (max, min) = Range();
 
-        const int labelWidth = 110;
+        // C# 版の不具合を修正: 項目名の欄を 110px に固定していたため、長い名前は左端で切れていた。
+        // 欄の幅を中身に合わせ (最小 110px、最大はグラフの幅の 35%)、それでも入らない名前は末尾を「…」にする
+        var longest = 0f;
+        for (var i = 0; i < count && i < _labels.Count; i++)
+            longest = Math.Max(longest, g.MeasureString(_labels[i], Font).Width);
+        var labelWidth = Math.Max(110, Math.Min((int)Math.Ceiling(longest) + 16, (int)(area.Width * 0.35)));
         var plot = new Rectangle(area.Left + labelWidth, area.Top,
             area.Width - labelWidth - 80, area.Height - 20);
 
@@ -311,7 +325,7 @@ public sealed class ChartPanel : Panel
 
             if (i < _labels.Count)
             {
-                var text = _labels[i];
+                var text = Ellipsize(g, _labels[i], Font, labelWidth - 12);
                 var size = g.MeasureString(text, Font);
                 g.DrawString(text, Font, labelBrush,
                     area.Left + labelWidth - size.Width - 8, y + (barHeight - size.Height) / 2);
@@ -393,7 +407,7 @@ public sealed class ChartPanel : Panel
         {
             using var box = new SolidBrush(s.Color);
 
-            if (s.AsLine)
+            if (IsLine(s))
             {
                 using var pen = new Pen(s.Color, 2.5f);
                 g.DrawLine(pen, x, y + 7, x + 16, y + 7);
@@ -410,6 +424,21 @@ public sealed class ChartPanel : Panel
         }
 
         return 22;
+    }
+
+    /// <summary>
+    /// 線で描く系列か。C# 版の不具合を修正: 種類を Line にしても、系列ごとに AsLine を付けないと
+    /// 棒で描かれていた。種類が Line なら、すべての系列を線で描く。
+    /// </summary>
+    private bool IsLine(ChartSeries s) => s.AsLine || Kind == ChartKind.Line;
+
+    /// <summary>幅に入らない文字は末尾を「…」にする。</summary>
+    private static string Ellipsize(Graphics g, string text, Font font, int width)
+    {
+        if (g.MeasureString(text, font).Width <= width) return text;
+        var s = text;
+        while (s.Length > 1 && g.MeasureString(s + "…", font).Width > width) s = s[..^1];
+        return s + "…";
     }
 
     /// <summary>目盛りの上下限。0 を必ず含め、少し余白を取る。</summary>

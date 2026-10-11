@@ -252,6 +252,29 @@ WHERE IsActive = 1 AND StatementType IN (N'BS', N'PL') AND AccountCode <> N'9999
     }
 
     [SkippableFact]
+    public void 精算表は貸借対照表を先に並べる()
+    {
+        // C# 版の不具合を修正: OrderByDescending(StatementType) で PL が先に来ていた。コメントどおり BS → PL にした
+        Skip.IfNot(Available, "統制データベースに接続できないためスキップします。");
+        var (consol, actor, year) = ConsolServices();
+
+        var id = BuildPackage(consol, actor, year);
+        try
+        {
+            var sheet = consol.GetWorksheet(id);
+            Assert.NotEmpty(sheet);
+            Assert.Equal("BS", sheet[0].StatementType);
+            var firstPl = sheet.FindIndex(r => r.StatementType == "PL");
+            Assert.True(firstPl > 0);
+            Assert.All(sheet.Skip(firstPl), r => Assert.Equal("PL", r.StatementType));
+        }
+        finally
+        {
+            consol.Delete(actor, id);
+        }
+    }
+
+    [SkippableFact]
     public void 内部売上と内部債権は連結で消える()
     {
         Skip.IfNot(Available, "統制データベースに接続できないためスキップします。");
