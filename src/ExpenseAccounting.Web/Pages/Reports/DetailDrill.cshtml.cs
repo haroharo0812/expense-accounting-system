@@ -27,6 +27,9 @@ public sealed class DetailDrillModel : KikanPageModel
     [BindProperty(SupportsGet = true)] public DateTime? To { get; set; }
     [BindProperty(SupportsGet = true)] public string? AccountCode { get; set; }
     [BindProperty(SupportsGet = true)] public string? DeptCode { get; set; }
+
+    /// <summary>伝票の状態で絞る (試算表からは転記済み POSTED。集計と同じ仕訳だけを出すため)。</summary>
+    [BindProperty(SupportsGet = true)] public string? Status { get; set; }
     [BindProperty(SupportsGet = true)] public string? Title { get; set; }
 
     /// <summary>集計側の数字。渡すと突き合わせを表示する。</summary>
@@ -66,6 +69,7 @@ public sealed class DetailDrillModel : KikanPageModel
         To = To,
         AccountCode = string.IsNullOrEmpty(AccountCode) ? null : AccountCode,
         DeptCode = string.IsNullOrEmpty(DeptCode) ? null : DeptCode,
+        Status = string.IsNullOrEmpty(Status) ? null : Status,
         /* 「すべての伝票」を選ぶと、経費や請求の明細まで広げる */
         Sources = ShowAll ? new List<string>() : new List<string> { Codes.SrcJournal },
     };

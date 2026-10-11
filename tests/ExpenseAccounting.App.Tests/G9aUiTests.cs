@@ -1,4 +1,4 @@
-using System.Reflection;
+﻿using System.Reflection;
 using ExpenseAccounting.App.Forms;
 using ExpenseAccounting.Core.Models;
 
@@ -119,5 +119,78 @@ public class G9aUiTests
             lock (Ui.TestMessages)
                 Assert.DoesNotContain(Ui.TestMessages, m => m.StartsWith("EXCEPTION|") || m.StartsWith("ERROR|"));
         });
+    }
+    /// <summary>
+    /// 試算表からのドリルダウンは、未転記の仕訳や決算振替を集計と同じ条件で扱い、合計が集計と一致する。
+    /// (直す前は未転記の仕訳も明細に出て「集計との差」になっていた)
+    /// </summary>
+    [Fact]
+    public void 試算表のドリルダウンは_未転記の仕訳があっても集計と一致する()
+    {
+        var s = UiHarness.Session("keiri");
+
+        /* 未転記の仕訳を 1 本置く (試算表は転記済みだけを集計する) */
+        var db = new ExpenseAccounting.Core.Data.Database(ExpenseAccounting.Tests.TestDatabases.ConnectionString);
+        db.InTransaction((con, tx) =>
+        {
+            ExpenseAccounting.Core.Services.JournalService.CreateInternal(con, tx, s.CurrentUser, new Journal
+            {
+                JournalDate = new DateTime(2026, 10, 11),
+                JournalType = Codes.JnlNormal,
+                Description = "未転記のテスト (画面)",
+                Lines =
+                {
+                    new JournalLine { DrCr = Codes.Debit, AccountCode = "6120", DeptCode = Codes.DeptCommon, Amount = 333m },
+                    new JournalLine { DrCr = Codes.Credit, AccountCode = "1120", DeptCode = Codes.DeptCommon, Amount = 333m },
+                },
+            });
+        });
+
+        foreach (var includeTransfer in new[] { false, true })
+        {
+            UiHarness.OnSta(() =>
+            {
+                lock (Ui.TestMessages) Ui.TestMessages.Clear();
+                using var host = new Form
+                {
+                    FormBorderStyle = FormBorderStyle.None, StartPosition = FormStartPosition.Manual,
+                    Location = new Point(-4000, 0), ClientSize = new Size(1440, 860), ShowInTaskbar = false,
+                };
+                var view = new TrialBalanceView(s);
+                host.Controls.Add(view);
+                host.Show();
+                Application.DoEvents();
+                view.ReloadData();
+
+                var year = Field<ComboBox>(view, "_year");
+                year.SelectedIndex = year.Items.Cast<object>().ToList().FindIndex(o => o is FiscalYear { Year: 2026 });
+                var from = Field<ComboBox>(view, "_fromPeriod");
+                var to = Field<ComboBox>(view, "_toPeriod");
+                from.SelectedIndex = 0;
+                to.SelectedIndex = to.Items.Count - 1;   // 第 13 期間 (決算) まで
+                Field<CheckBox>(view, "_includeTransfer").Checked = includeTransfer;
+                view.ReloadData();
+                Application.DoEvents();
+
+                var grid = Field<DataGridView>(view, "_grid");
+                var row = grid.Rows.Cast<DataGridViewRow>().First(r => r.Tag as string == "6120");
+                grid.CurrentCell = row.Cells[0];
+
+                var create = typeof(TrialBalanceView).GetMethod("CreateDrillDown", BindingFlags.Instance | BindingFlags.NonPublic)!;
+                using var drill = (DetailDrillForm)create.Invoke(view, null)!;
+                drill.StartPosition = FormStartPosition.Manual;
+                drill.Location = new Point(-4000, 0);
+                drill.ShowInTaskbar = false;
+                drill.Show();
+                Application.DoEvents();
+
+                var foot = Field<Label>(drill, "_foot").Text;
+                UiHarness.Shoot(drill, "G9a_試算表ドリルダウン_" + (includeTransfer ? "決算振替あり" : "決算振替なし"));
+                var rows = Field<List<DetailRow>>(drill, "_rows");
+                Assert.DoesNotContain(rows, r => r.Description == "未転記のテスト (画面)");
+                Assert.Contains("集計と一致", foot);
+                drill.Close();
+            });
+        }
     }
 }

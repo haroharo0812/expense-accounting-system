@@ -190,6 +190,8 @@ public sealed class TrialBalanceModel : KikanPageModel
             ["Expected"] = expected.ToString(System.Globalization.CultureInfo.InvariantCulture),
             /* C# 版の不具合を修正: 明細も「決算振替を含む」の条件を集計と揃える */
             ["IncludeTransfer"] = IncludeTransfer ? "true" : "false",
+            /* C# 版の不具合を修正: 試算表は転記済みの仕訳だけを集計するので、明細も転記済みに絞る */
+            ["Status"] = Codes.JnlPosted,
             ["returnUrl"] = SelfUrlWithout("id"),
         }.Where(kv => kv.Value is not null));
         return Redirect("/Reports/DetailDrill" + query.ToUriComponent());

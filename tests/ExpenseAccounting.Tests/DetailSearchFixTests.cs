@@ -100,6 +100,19 @@ public sealed class DetailSearchFixTests
             JournalService.PostInternal(con, tx, keiri, id);
             Database.Execute(con, tx, "UPDATE dbo.t_journal SET JournalType = @T WHERE JournalId = @Id;",
                 ("@T", Codes.JnlCarry), ("@Id", id));
+
+            /* 未転記の仕訳も 1 本置く。試算表は転記済みだけを集計するので、明細からも除かれること */
+            JournalService.CreateInternal(con, tx, keiri, new Journal
+            {
+                JournalDate = new DateTime(2026, 10, 11),
+                JournalType = Codes.JnlNormal,
+                Description = "未転記のテスト",
+                Lines =
+                {
+                    new JournalLine { DrCr = Codes.Debit, AccountCode = "6120", DeptCode = Codes.DeptCommon, Amount = 555m },
+                    new JournalLine { DrCr = Codes.Credit, AccountCode = "1120", DeptCode = Codes.DeptCommon, Amount = 555m },
+                },
+            });
         });
 
         /* 第 13 期間に損益振替のある科目 (6120 は費用、1330 は資産) で確かめる */
@@ -113,6 +126,7 @@ public sealed class DetailSearchFixTests
             var off = search.DrillDown(DrillFilter(account), includeTransfer: false);
             Assert.Equal(TbNet(withoutTransfer, account), off.TotalAmount);
             Assert.DoesNotContain(off.Rows, r => r.Description == "次期繰越のテスト");
+            Assert.DoesNotContain(off.Rows, r => r.Description == "未転記のテスト");
 
             var on = search.DrillDown(DrillFilter(account), includeTransfer: true);
             Assert.Equal(TbNet(withTransfer, account), on.TotalAmount);
