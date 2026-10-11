@@ -326,6 +326,31 @@ public static class Ui
                 Location = new Point(2, 34),
             };
             p.Controls.Add(d);
+
+            // 狭い窓では説明文を折り返し、そのぶん見出しを高くする (広ければ 1 行のまま)。
+            // 高さは、画面側で変えた値 (header.Height = 56 など) を 1 行のときの高さとして保つ。
+            int? designed = null;
+            var lineHeight = TextRenderer.MeasureText("あ", FontSub).Height;
+            void Fit()
+            {
+                if (p.Width <= 0) return;
+                designed ??= p.Height;
+                var avail = Math.Max(50, p.ClientSize.Width - d.Left - 4);
+                var one = TextRenderer.MeasureText(description, FontSub);
+                if (one.Width <= avail)
+                {
+                    d.AutoSize = true;
+                    if (p.Height != designed) p.Height = designed.Value;
+                    return;
+                }
+                var wrapped = TextRenderer.MeasureText(description, FontSub, new Size(avail, int.MaxValue),
+                    TextFormatFlags.WordBreak | TextFormatFlags.TextBoxControl);
+                d.AutoSize = false;
+                d.Size = new Size(avail, wrapped.Height);
+                var need = designed.Value + Math.Max(0, wrapped.Height - lineHeight);
+                if (p.Height != need) p.Height = need;
+            }
+            p.Resize += (_, _) => Fit();
         }
         return p;
     }
