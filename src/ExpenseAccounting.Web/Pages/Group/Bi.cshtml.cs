@@ -1,4 +1,4 @@
-using Microsoft.AspNetCore.Mvc;
+﻿using Microsoft.AspNetCore.Mvc;
 
 namespace ExpenseAccounting.Web.Pages.Group;
 
@@ -71,8 +71,9 @@ public sealed class BiModel : KikanPageModel
         var trend = TryGet(() => S.GroupBi.GetMonthlyTrend(year)) ?? new List<GroupMonthlyRow>();
         TrendChart.SetData(
             trend.Select(t => t.Label),
-            new ChartSeries("グループ売上", ChartSvg.PaletteAt(0), trend.Select(t => t.TotalSales)),
-            new ChartSeries("グループ利益", ChartSvg.PaletteAt(2), trend.Select(t => t.TotalProfit)));
+            // C# 版の不具合を修正: 種類を Line にしても系列が AsLine でないと棒で描かれていた。線として描く
+            new ChartSeries("グループ売上", ChartSvg.PaletteAt(0), trend.Select(t => t.TotalSales)) { AsLine = true },
+            new ChartSeries("グループ利益", ChartSvg.PaletteAt(2), trend.Select(t => t.TotalProfit)) { AsLine = true });
 
         var failed = rows.Count(r => r.Error is not null);
         Summary = $"{year}年度 ／ 対象 {rows.Count} 社" +

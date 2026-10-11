@@ -1104,7 +1104,9 @@ FROM dbo.t_consol_balance WHERE ConsolidationId = @Id;",
 
         return rows.Values
             .Where(r => r.HasAnyValue)
-            .OrderByDescending(r => r.StatementType)   // BS を先に
+            // C# 版の不具合を修正: OrderByDescending(StatementType) では "PL" が "BS" より先に来ていた。
+            // コメント (BS を先に) どおり、貸借対照表 → 損益計算書の順に並べる
+            .OrderBy(r => r.StatementType == "BS" ? 0 : 1)   // BS を先に
             .ThenBy(r => r.DisplayOrder)
             .ThenBy(r => r.ConsolAccountCode)
             .ToList();
