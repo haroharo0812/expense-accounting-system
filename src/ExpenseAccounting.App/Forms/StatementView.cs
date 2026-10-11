@@ -43,6 +43,8 @@ public sealed class StatementView : ViewBase
 
         _caption.Location = new Point(x, 16);
         filter.Controls.Add(_caption);
+        /* 幅が足りないときは条件を次の行へ送る (今までは右へはみ出していた) */
+        G2Layout.WrapFilter(filter, 2, 2, 2, 1, 1);
 
         /*--- 損益計算書 ---*/
         SetupStatementGrid(_pl);
@@ -82,7 +84,8 @@ public sealed class StatementView : ViewBase
     private string FilterNote()
     {
         var dept = _dept.SelectedItem is Department d ? d.DeptName : "全部門";
-        return $"{_year.SelectedItem} 年度　{_toPeriod.Text} まで　{dept}";
+        // C# 版の不具合を修正: 年度の ToString (「2026年度 (期間)」) に「年度」を重ねて付けていたので、年だけにする
+        return $"{(_year.SelectedItem as FiscalYear)?.Year} 年度　{_toPeriod.Text} まで　{dept}";
     }
 
     private static void SetupStatementGrid(DataGridView g)

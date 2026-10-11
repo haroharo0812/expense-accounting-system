@@ -51,6 +51,9 @@ public sealed class TaxReturnView : ViewBase
         };
         Add(bar, Ui.Caption("会計年度"), 14, 12);
         Add(bar, _year, 78, 8);
+        /* 年度の ToString (「2026年度 (2026/04/01〜2027/03/31)」) は幅 140 では途中で切れていたので、「2026年度」と出す */
+        _year.FormattingEnabled = true;
+        _year.Format += (_, e) => { if (e.ListItem is FiscalYear fy) e.Value = $"{fy.Year}年度"; };
         _year.SelectedIndexChanged += (_, _) => { if (!_loading) ReloadCurrentTab(); };
 
         _tabs.TabPages.Add(BuildTrialTab());
@@ -121,6 +124,8 @@ public sealed class TaxReturnView : ViewBase
 
         bottom.Controls.Add(flow);
         bottom.Controls.Add(right);
+        /* 幅が足りないときは集計の文字をボタンの下の行へ回す (今まではボタンと重なっていた) */
+        G2Layout.WrapBottom(bottom, flow, right, 34);
 
         page.Controls.Add(card);
         page.Controls.Add(bottom);
@@ -223,6 +228,8 @@ public sealed class TaxReturnView : ViewBase
 
         bottom.Controls.Add(flow);
         bottom.Controls.Add(right);
+        /* 幅が足りないときは集計の文字をボタンの下の行へ回す (今まではボタンと重なっていた) */
+        G2Layout.WrapBottom(bottom, flow, right, 50);
 
         page.Controls.Add(card);
         page.Controls.Add(bottom);
@@ -371,10 +378,23 @@ public sealed class TaxReturnView : ViewBase
 
         bottom.Controls.Add(flow);
         bottom.Controls.Add(right);
+        /* 幅が足りないときは集計の文字をボタンの下の行へ回す (今まではボタンと重なっていた) */
+        G2Layout.WrapBottom(bottom, flow, right, 50);
 
         page.Controls.Add(card);
         page.Controls.Add(bottom);
         page.Controls.Add(calcCard);
+
+        /* 税額計算は高さ 252 固定だったため、画面が低いと別表四が見えなくなっていた。
+           低いときは別表四と半分ずつにする (最大 252、最小 120) */
+        void FitCalc()
+        {
+            var available = page.ClientSize.Height - page.Padding.Vertical - bottom.Height;
+            var h = Math.Min(252, Math.Max(120, available / 2));
+            if (calcCard.Height != h) calcCard.Height = h;
+        }
+        page.Resize += (_, _) => FitCalc();
+        bottom.Resize += (_, _) => FitCalc();
         return page;
     }
 

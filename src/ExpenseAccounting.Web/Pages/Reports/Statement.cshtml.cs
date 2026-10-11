@@ -121,7 +121,8 @@ public sealed class StatementModel : KikanPageModel
     public string FilterNote()
     {
         var dept = SelectedDept is { } d ? d.DeptName : "全部門";
-        return $"{SelectedYear} 年度　{ToPeriod?.DisplayName} まで　{dept}";
+        // C# 版の不具合を修正: 年度の ToString (「2026年度 (期間)」) に「年度」を重ねて付けていたので、年だけにする
+        return $"{SelectedYear?.Year} 年度　{ToPeriod?.DisplayName} まで　{dept}";
     }
 
     protected override ReportSource? GetReport(string? which)

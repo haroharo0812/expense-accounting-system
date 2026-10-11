@@ -57,9 +57,47 @@ public sealed class DashboardView : ViewBase
         body.Controls.Add(split);
         body.Controls.Add(new Panel { Dock = DockStyle.Top, Height = 8, BackColor = Ui.Surface });
         body.Controls.Add(_tiles);
+        body.Resize += (_, _) => FitTiles();
 
         Controls.Add(body);
         Controls.Add(header);
+    }
+
+    /*================================================================
+     * タイルの領域の高さ
+     *==============================================================*/
+
+    /// <summary>タイル 1 枚の幅と高さ (余白を含む)。</summary>
+    private const int TileW = 218 + 12, TileH = 108 + 12;
+
+    /// <summary>
+    /// タイルの領域を、必要な段数ぶんの高さにする。
+    /// 今までは高さ 260 固定で、画面が狭いとタイルが 3 段以上になり、下の段が切れて見えなかった。
+    /// 下の表が使えるだけの高さ (220) は残し、入りきらないときは段の切れ目で止めてスクロールさせる。
+    /// </summary>
+    private void FitTiles()
+    {
+        if (_tiles.Parent is not { } body || body.ClientSize.Width <= 0) return;
+
+        int Needed(int width)
+        {
+            var n = _tiles.Controls.Count;
+            if (n == 0) return 6;
+            var perRow = Math.Max(1, width / TileW);
+            return 6 + (n + perRow - 1) / perRow * TileH;
+        }
+
+        var available = body.ClientSize.Height - 8 - 220;
+        var cap = Math.Max(available, TileH + 6);
+        var needed = Needed(body.ClientSize.Width);
+        if (needed > cap) needed = Needed(body.ClientSize.Width - SystemInformation.VerticalScrollBarWidth);
+
+        var target = Math.Max(needed, Math.Min(260, Math.Max(available, 0)));
+        var scroll = target > cap;
+        if (scroll) target = Math.Max(1, (cap - 6) / TileH) * TileH + 6;
+
+        if (_tiles.AutoScroll != scroll) _tiles.AutoScroll = scroll;
+        if (_tiles.Height != target) _tiles.Height = target;
     }
 
     private Control MakeGridCard(string title, DataGridView grid, string navKey, string linkText)
@@ -169,6 +207,7 @@ public sealed class DashboardView : ViewBase
         }
 
         _tiles.Controls.Add(MakeTile("今月の経費申請", Ui.Yen(s.MonthExpenseAmount), s.CurrentPeriodLabel, Ui.Accent));
+        FitTiles();
 
         /*--- 自分の申請 ---*/
         var mine = Session.Expense.Search(new Core.Services.ExpenseFilter { ApplicantUserId = user.UserId });
