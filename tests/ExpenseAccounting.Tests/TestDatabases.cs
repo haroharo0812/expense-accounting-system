@@ -24,7 +24,7 @@ public static class TestDatabases
     private const string ProductionControl = "ExpenseAccountingCtlDb";
 
     public const string Server =
-        @"Server=.\SQLEXPRESS;Integrated Security=True;TrustServerCertificate=True;Encrypt=False;Connect Timeout=15;";
+        @"Server=.\SQLEXPRESS;Integrated Security=True;TrustServerCertificate=True;Encrypt=False;Connect Timeout=60;";
 
     /// <summary>複製の名前 (環境変数)。null なら本番を使う。</summary>
     public static string? CopyName { get; } = Environment.GetEnvironmentVariable("KIKAN_CS_TESTDB") is { Length: > 0 } n ? n : null;
