@@ -24,39 +24,33 @@ public sealed class QuotationListView : ViewBase
         var header = Ui.PageHeader("見積管理",
             "購買・稟議などの申請に紐づけて相見積を登録し、比較したうえで採用します。採用した見積から発注を作成できます。");
 
-        var filter = new Panel { Dock = DockStyle.Top, Height = 58, BackColor = Color.White, Padding = new Padding(12, 8, 12, 8) };
+        // C# 版の不具合を修正: 検索条件を座標で並べていたため、狭い窓で右側の部品が隠れた。
+        // 幅に合わせて折り返して並べる (広い窓では以前と同じく 1 行)。
+        var filter = G3Layout.WrapRow(DockStyle.Top, Color.White, new Padding(12, 8, 12, 8));
         filter.Paint += (s, e) =>
         {
             using var pen = new Pen(Ui.Border);
-            e.Graphics.DrawRectangle(pen, 0, 0, ((Panel)s!).Width - 1, ((Panel)s!).Height - 1);
+            e.Graphics.DrawRectangle(pen, 0, 0, ((Control)s!).Width - 1, ((Control)s!).Height - 1);
         };
 
-        var x = 14;
-        Add(filter, Ui.Caption("状態"), x, 14); x += 40;
         _status.Items.AddRange(new object[] { "すべて", "下書き", "入手済", "採用", "不採用" });
         _status.SelectedIndex = 0;
-        Add(filter, _status, x, 10); x += 142;
-
-        Add(filter, Ui.Caption("取引先"), x, 14); x += 52;
-        Add(filter, _partner, x, 10); x += 212;
-
-        Add(filter, Ui.Caption("見積日"), x, 14); x += 52;
         _from.Value = new DateTime(DateTime.Today.Year, 1, 1);
-        Add(filter, _from, x, 10); x += 138;
-        Add(filter, Ui.Value("〜"), x, 14); x += 22;
         _to.Value = DateTime.Today.AddMonths(3);
-        Add(filter, _to, x, 10); x += 142;
-
-        Add(filter, Ui.Caption("キーワード"), x, 14); x += 70;
         _keyword.PlaceholderText = "件名・見積番号";
-        Add(filter, _keyword, x, 10); x += 190;
-
-        Add(filter, _mine, x, 14); x += 170;
 
         var search = Ui.PrimaryButton("検索", 80);
-        search.Location = new Point(x, 9);
         search.Click += (_, _) => ReloadData();
-        filter.Controls.Add(search);
+
+        filter.Controls.AddRange(new Control[]
+        {
+            G3Layout.Group(Ui.Caption("状態"), _status),
+            G3Layout.Group(Ui.Caption("取引先"), _partner),
+            G3Layout.Group(Ui.Caption("見積日"), _from, Ui.Value("〜"), _to),
+            G3Layout.Group(Ui.Caption("キーワード"), _keyword),
+            G3Layout.Group(_mine),
+            G3Layout.Group(search),
+        });
 
         var card = Ui.Card();
         card.Dock = DockStyle.Fill;
@@ -65,7 +59,7 @@ public sealed class QuotationListView : ViewBase
             Ui.Col("Partner", "取引先", 170),
             Ui.Col("Title", "件名", 240),
             Ui.Col("Date", "見積日", 90),
-            Ui.Col("Valid", "有効期限", 130),
+            Ui.Col("Valid", "有効期限", 170),
             Ui.MoneyCol("Amount", "税込金額", 120),
             Ui.MoneyCol("Net", "税抜", 110),
             Ui.Col("Delivery", "納期", 70),
@@ -73,8 +67,6 @@ public sealed class QuotationListView : ViewBase
             Ui.Col("Status", "状態", 80));
         _grid.CellDoubleClick += (_, e) => { if (e.RowIndex >= 0) Edit(); };
         card.Controls.Add(_grid);
-
-        var bottom = new Panel { Dock = DockStyle.Bottom, Height = 48, BackColor = Ui.Surface, Padding = new Padding(0, 10, 0, 0) };
 
         var newBtn = Ui.PrimaryButton("見積を登録", 110);
         newBtn.Click += (_, _) => NewQuotation();
@@ -103,18 +95,12 @@ public sealed class QuotationListView : ViewBase
         var csvBtn = Ui.NormalButton("CSV出力", 100);
         csvBtn.Click += (_, _) => ExportCsv();
 
-        var flow = new FlowLayoutPanel { Dock = DockStyle.Left, AutoSize = true, WrapContents = false, BackColor = Ui.Surface };
-        flow.Controls.AddRange(new Control[]
-        {
-            newBtn, editBtn, compareBtn, adoptBtn, rejectBtn, resetBtn, orderBtn, deleteBtn, csvBtn,
-        });
-
-        _summary.Location = new Point(0, 16);
-        var right = new Panel { Dock = DockStyle.Right, Width = 300, BackColor = Ui.Surface };
-        right.Controls.Add(_summary);
-
-        bottom.Controls.Add(flow);
-        bottom.Controls.Add(right);
+        // C# 版の不具合を修正: ボタン列 (左) と集計 (右) を左右にドッキングしていたため、狭い窓で重なった。
+        // 幅に合わせて折り返して並べる (広い窓では 1 行で、集計はボタン列の右に続く)。
+        var bottom = G3Layout.WrapRow(DockStyle.Bottom, Ui.Surface, new Padding(0, 7, 0, 0));
+        bottom.Controls.AddRange(new Control[] { newBtn, editBtn, compareBtn, adoptBtn, rejectBtn, resetBtn, orderBtn, deleteBtn, csvBtn });
+        _summary.Margin = new Padding(16, 11, 0, 0);
+        bottom.Controls.Add(_summary);
 
         Controls.Add(card);
         Controls.Add(bottom);

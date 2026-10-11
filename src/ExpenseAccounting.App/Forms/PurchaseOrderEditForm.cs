@@ -42,8 +42,8 @@ public sealed class PurchaseOrderEditForm : Form
         StartPosition = FormStartPosition.CenterParent;
         Ui.ApplyIcon(this);
         MinimizeBox = false;
-        ClientSize = new Size(1140, 740);
-        MinimumSize = new Size(1000, 660);
+        ClientSize = new Size(1140, 870);   // 証憑の一覧が見えるよう証憑欄を高くした分 (+130) だけ広げる
+        MinimumSize = new Size(1000, 790);
 
         // Dock=Fill の領域を最初に登録する (WinForms は後から追加した控除ほど先にドッキングする)
         BuildLines();
@@ -187,7 +187,8 @@ public sealed class PurchaseOrderEditForm : Form
     {
         var evidenceCard = Ui.Card("証憑 (注文書・仕様書など)");
         evidenceCard.Dock = DockStyle.Bottom;
-        evidenceCard.Height = 132;
+        // C# 版の不具合を修正: 132 では証憑パネルのボタン列 (84) と集計行で埋まり、添付ファイルの一覧が見えなかった
+        evidenceCard.Height = 262;
         _evidence.Dock = DockStyle.Fill;
         evidenceCard.Controls.Add(_evidence);
         Controls.Add(evidenceCard);
