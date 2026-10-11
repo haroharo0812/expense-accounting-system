@@ -112,7 +112,8 @@ public sealed class LedgerModel : KikanPageModel
     public string FilterNote()
     {
         var dept = SelectedDept is { } d ? d.DeptName : "全部門";
-        return $"{SelectedAccount}　{SelectedYear} 年度　{FromPeriod?.DisplayName} 〜 {ToPeriod?.DisplayName}　{dept}";
+        // C# 版の不具合を修正: 年度の ToString (「2026年度 (期間)」) に「年度」を重ねて付けていたので、年だけにする
+        return $"{SelectedAccount}　{SelectedYear?.Year} 年度　{FromPeriod?.DisplayName} 〜 {ToPeriod?.DisplayName}　{dept}";
     }
 
     protected override ReportSource? GetReport(string? which)

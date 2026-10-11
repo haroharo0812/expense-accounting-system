@@ -123,6 +123,7 @@ public sealed class TrialBalanceModel : KikanPageModel
         var total = Grid.Add(null, "", "合計", "", tDrOpen, tCrOpen, tDrPer, tCrPer,
             tDrOpen + tDrPer, tCrOpen + tCrPer, tDrBal, tCrBal);
         total.RowClass = "total";
+        total.IsSummary = true;
 
         Balanced = tDrBal == tCrBal;
         Summary = Balanced
@@ -140,7 +141,8 @@ public sealed class TrialBalanceModel : KikanPageModel
     public string FilterNote()
     {
         var dept = SelectedDept is { } d ? d.DeptName : "全部門";
-        return $"{SelectedYear} 年度　{FromPeriod?.DisplayName} 〜 {ToPeriod?.DisplayName}　{dept}"
+        // C# 版の不具合を修正: 年度の ToString (「2026年度 (期間)」) に「年度」を重ねて付けていたので、年だけにする
+        return $"{SelectedYear?.Year} 年度　{FromPeriod?.DisplayName} 〜 {ToPeriod?.DisplayName}　{dept}"
              + (IncludeTransfer ? "　決算振替を含む" : "");
     }
 

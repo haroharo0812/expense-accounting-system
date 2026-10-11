@@ -60,6 +60,9 @@ public static class ReportExport
 
         foreach (var row in grid.Rows)
         {
+            // C# 版の不具合を修正: 合計行を出す設定なら、画面の合計行は明細に入れない (二重に足さない)
+            if (layout.ShowTotalRow && row.IsSummary) continue;
+
             var values = new object?[picked.Count];
             for (var i = 0; i < picked.Count; i++)
                 values[i] = picked[i].Index < row.Values.Length ? row.Values[picked[i].Index] : null;

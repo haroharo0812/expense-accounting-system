@@ -17,6 +17,15 @@ namespace ExpenseAccounting.App.Printing;
 /// </summary>
 public static class ReportOutput
 {
+    /// <summary>
+    /// 画面の表の合計行に付ける印 (DataGridViewRow.Tag)。帳票の設定で合計行を出すときは、この行を明細から外す。
+    /// </summary>
+    /// <remarks>
+    /// C# 版の不具合を修正: 画面の合計行も明細として出力され、帳票の合計行で二重に足されていた
+    /// (合計残高試算表の印刷・Excel で合計が 2 倍になっていた)。
+    /// </remarks>
+    public static readonly object SummaryRow = new();
+
     /*================================================================
      * ボタン
      *==============================================================*/
@@ -183,6 +192,8 @@ public static class ReportOutput
         foreach (DataGridViewRow row in grid.Rows)
         {
             if (row.IsNewRow) continue;
+            // C# 版の不具合を修正: 合計行を出す設定なら、画面の合計行は明細に入れない (二重に足さない)
+            if (layout.ShowTotalRow && ReferenceEquals(row.Tag, SummaryRow)) continue;
 
             var values = new object?[picked.Count];
             for (var i = 0; i < picked.Count; i++) values[i] = row.Cells[picked[i].Index].Value;

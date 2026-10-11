@@ -41,6 +41,12 @@ public sealed class GridRow
     /// <summary>ダブルクリックで開く先。</summary>
     public string? Href { get; set; }
 
+    /// <summary>
+    /// 画面で足し上げた合計行か。帳票 (Excel・印刷) で合計行を出す設定のときは、この行を明細から外す
+    /// (C# 版の不具合を修正: 画面の合計行も明細に入り、帳票の合計で二重に足されていた)。
+    /// </summary>
+    public bool IsSummary { get; set; }
+
     /// <summary>行全体の CSS クラス (合計行を太字にするなど)。</summary>
     public string? RowClass { get; set; }
 

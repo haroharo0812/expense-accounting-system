@@ -50,6 +50,8 @@ public sealed class ExpenseSummaryView : ViewBase
 
         _summary.Location = new Point(x, 16);
         filter.Controls.Add(_summary);
+        /* 幅が足りないときは条件を次の行へ送る (今までは右へはみ出していた) */
+        G2Layout.WrapFilter(filter, 4, 2, 1);
 
         var split = new TableLayoutPanel
         {
