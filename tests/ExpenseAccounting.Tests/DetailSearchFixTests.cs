@@ -138,4 +138,34 @@ public sealed class DetailSearchFixTests
         all.Sources = new List<string> { Codes.SrcJournal };
         Assert.Contains(search.Search(all).Rows, r => r.Description == "次期繰越のテスト");
     }
+
+    [SkippableFact]
+    public void 第1から12期間のドリルダウンは_第13期間の決算振替を拾わず試算表と一致する()
+    {
+        Skip.IfNot(Available, SkipMessage);
+        var db = Db();
+        var report = new ReportService(db, new MasterService(db, new AuditService(db)));
+        var search = new DetailSearchService(db);
+
+        foreach (var account in new[] { "6120", "1330" })
+        {
+            /* 損益振替は第 13 期間にある。1〜12 と 1〜13 で試算表が違うこと */
+            var tb12 = TbNet(report.GetTrialBalance(2026, 1, 12, null, true), account);
+            var tb13 = TbNet(report.GetTrialBalance(2026, 1, 13, null, true), account);
+            Assert.True(tb12 != tb13, $"{account} : 第 13 期間に損益振替が無く、確かめられない");
+
+            var f12 = DrillFilter(account);
+            f12.ToPeriod = 12;
+            Assert.Equal(tb12, search.DrillDown(f12, includeTransfer: true).TotalAmount);
+
+            Assert.Equal(tb13, search.DrillDown(DrillFilter(account), includeTransfer: true).TotalAmount);
+
+            /* 第 13 期間だけ */
+            var only13 = DrillFilter(account);
+            only13.FromPeriod = 13;
+            only13.ToPeriod = 13;
+            Assert.Equal(TbNet(report.GetTrialBalance(2026, 13, 13, null, true), account),
+                search.DrillDown(only13, includeTransfer: true).TotalAmount);
+        }
+    }
 }

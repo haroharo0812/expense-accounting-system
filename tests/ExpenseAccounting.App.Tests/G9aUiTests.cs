@@ -146,7 +146,8 @@ public class G9aUiTests
             });
         });
 
-        foreach (var includeTransfer in new[] { false, true })
+        /* 第 1〜12 期間 (第 13 期間の決算振替を拾わないこと) と、第 1〜13 期間 (含むこと) */
+        foreach (var (includeTransfer, toNo) in new[] { (false, 13), (true, 13), (true, 12) })
         {
             UiHarness.OnSta(() =>
             {
@@ -167,7 +168,7 @@ public class G9aUiTests
                 var from = Field<ComboBox>(view, "_fromPeriod");
                 var to = Field<ComboBox>(view, "_toPeriod");
                 from.SelectedIndex = 0;
-                to.SelectedIndex = to.Items.Count - 1;   // 第 13 期間 (決算) まで
+                to.SelectedIndex = to.Items.Cast<object>().ToList().FindIndex(o => o is FiscalPeriod { PeriodNo: var n } && n == toNo);
                 Field<CheckBox>(view, "_includeTransfer").Checked = includeTransfer;
                 view.ReloadData();
                 Application.DoEvents();
@@ -185,7 +186,7 @@ public class G9aUiTests
                 Application.DoEvents();
 
                 var foot = Field<Label>(drill, "_foot").Text;
-                UiHarness.Shoot(drill, "G9a_試算表ドリルダウン_" + (includeTransfer ? "決算振替あり" : "決算振替なし"));
+                UiHarness.Shoot(drill, $"G9a_試算表ドリルダウン_1から{toNo}期間_" + (includeTransfer ? "決算振替あり" : "決算振替なし"));
                 var rows = Field<List<DetailRow>>(drill, "_rows");
                 Assert.DoesNotContain(rows, r => r.Description == "未転記のテスト (画面)");
                 Assert.Contains("集計と一致", foot);
