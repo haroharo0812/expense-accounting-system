@@ -1,4 +1,4 @@
-using System.Security.Cryptography;
+﻿using System.Security.Cryptography;
 using System.Text;
 using Microsoft.Data.SqlClient;
 using ExpenseAccounting.Core.Data;
@@ -506,6 +506,15 @@ UPDATE dbo.m_partner_account
             if (amount <= 0m)
             {
                 result.Warnings.Add($"{rec.LineNo} 行目 : 金額が 0 のため取り込みません。");
+                result.SkippedCount++;
+                continue;
+            }
+
+            // C# 版の不具合を修正: 説明では「日付の読めない行は取り込まない」としているが、取り込んでいた。
+            // 勘定日の無い入金は、入金伝票を作るときに今日の日付で計上されてしまう。理由を残して読み飛ばす。
+            if (rec.Date(EbCodes.ValueDate) is null)
+            {
+                result.Warnings.Add($"{rec.LineNo} 行目 : 勘定日を読めないため取り込みません。");
                 result.SkippedCount++;
                 continue;
             }
@@ -1088,10 +1097,12 @@ UPDATE dbo.t_eb_line
 
         var format = GetFormat(ImportFormatOf(line.ImportId));
         /* 入金先は、形式に指定があればそれ。無ければ設定の普通預金 (ACC_BANK) */
-        var account = format?.DepositAccountCode
-                      ?? _master.GetConfig(Codes.CfgAccBank)
-                      ?? throw new BusinessException(
-                          "入金先の口座科目が決まっていません。設定 ACC_BANK を確認してください。");
+        // C# 版の不具合を修正: 設定が無いと GetConfig は "" を返すため「?? throw」が効かず、
+        // 入金先の科目が空のまま入金伝票を作ろうとしていた。空も「決まっていない」として扱う。
+        var account = format?.DepositAccountCode;
+        if (string.IsNullOrWhiteSpace(account)) account = _master.GetConfig(Codes.CfgAccBank);
+        if (string.IsNullOrWhiteSpace(account))
+            throw new BusinessException("入金先の口座科目が決まっていません。設定 ACC_BANK を確認してください。");
 
         var receipt = new Receipt
         {
