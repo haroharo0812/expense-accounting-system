@@ -49,6 +49,9 @@ public sealed class DetailSearchView : ViewBase
     private List<Partner> _partners = new();
     private List<DetailBreakdownRow> _breakdownRows = new();
 
+    /// <summary>内訳を読み込み中 (表が先頭行を自動で選んでも、探す種類を絞らない)。</summary>
+    private bool _fillingBreakdown;
+
     public DetailSearchView(Session session) : base(session)
     {
         var header = Ui.PageHeader("明細検索",
@@ -121,56 +124,66 @@ public sealed class DetailSearchView : ViewBase
             e.Graphics.DrawRectangle(pen, 0, 0, ((Panel)s!).Width - 1, ((Panel)s!).Height - 1);
         };
 
-        int x = 14, y = 12;
-
-        Add(p, Ui.Caption("日付"), x, y + 4);
         _from.Value = DateTime.Today.AddMonths(-3);
-        Add(p, _from, x + 40, y);
-        Add(p, Ui.Value("〜"), x + 182, y + 4);
         _to.Value = DateTime.Today;
-        Add(p, _to, x + 204, y);
-
-        Add(p, Ui.Caption("勘定科目"), x + 356, y + 4);
-        Add(p, _account, x + 424, y);
-
-        Add(p, Ui.Caption("部門"), x + 660, y + 4);
-        Add(p, _dept, x + 700, y);
-
-        y += 36;
-        Add(p, Ui.Caption("取引先"), x, y + 4);
-        Add(p, _partner, x + 56, y);
-
-        Add(p, Ui.Caption("金額"), x + 270, y + 4);
         _minAmount.Maximum = 999_999_999_999m;
-        Add(p, _minAmount, x + 310, y);
-        Add(p, Ui.Value("〜"), x + 448, y + 4);
         _maxAmount.Maximum = 999_999_999_999m;
-        Add(p, _maxAmount, x + 470, y);
-
-        Add(p, Ui.Caption("最大件数"), x + 612, y + 4);
         _limit.Items.AddRange(new object[] { "500", "1000", "2000", "5000" });
         _limit.SelectedIndex = 0;
-        Add(p, _limit, x + 680, y);
-
-        y += 36;
-        Add(p, Ui.Caption("摘要・伝票番号"), x, y + 4);
         _keyword.PlaceholderText = "含まれる文字";
-        Add(p, _keyword, x + 110, y);
+        foreach (var (_, label) in Codes.DetailSources) _sources.Items.Add(label, true);
+        /* C# 版の不具合を修正: 高さ 130 では 7 つ目 (手形・債権) が隠れてスクロールしないと見えなかった。全部が見える高さにする */
+        _sources.Height = _sources.ItemHeight * _sources.Items.Count + 4;
 
         var search = Ui.PrimaryButton("検索", 90);
-        search.Location = new Point(x + 330, y - 1);
         search.Click += (_, _) => ReloadData();
-        p.Controls.Add(search);
 
         var clear = Ui.NormalButton("条件をクリア", 110);
-        clear.Location = new Point(x + 430, y - 1);
         clear.Click += (_, _) => ClearFilter();
-        p.Controls.Add(clear);
 
-        /*--- 探す種類 ---*/
-        Add(p, Ui.Caption("探す明細"), x + 830, 12);
-        foreach (var (_, label) in Codes.DetailSources) _sources.Items.Add(label, true);
-        Add(p, _sources, x + 900, 10);
+        /* C# 版の不具合を修正: 「部門」(714〜884) が「探す明細」の見出し (844) に重なり、
+           メイン画面を最小 (中の幅 約 890) にすると探す明細の一覧が右へはみ出していた。
+           広い窓では今までの並びのまま探す明細だけ右へ寄せ、狭い窓では 4 段に組み直して探す明細を右上に置く。
+           (部品, 広いときの x, y, 狭いときの x, y) */
+        const int x = 14;
+        var layout = new (Control C, int Wx, int Wy, int Nx, int Ny)[]
+        {
+            (Ui.Caption("日付"), x, 16, x, 16),
+            (_from, x + 40, 12, x + 40, 12),
+            (Ui.Value("〜"), x + 182, 16, x + 182, 16),
+            (_to, x + 204, 12, x + 204, 12),
+            (Ui.Caption("勘定科目"), x + 356, 16, x + 356, 16),
+            (_account, x + 424, 12, x + 424, 12),
+            (Ui.Caption("部門"), x + 660, 16, x + 276, 52),
+            (_dept, x + 700, 12, x + 316, 48),
+            (Ui.Caption("取引先"), x, 52, x, 52),
+            (_partner, x + 56, 48, x + 56, 48),
+            (Ui.Caption("金額"), x + 270, 52, x, 88),
+            (_minAmount, x + 310, 48, x + 40, 84),
+            (Ui.Value("〜"), x + 448, 52, x + 178, 88),
+            (_maxAmount, x + 470, 48, x + 200, 84),
+            (Ui.Caption("最大件数"), x + 612, 52, x + 506, 52),
+            (_limit, x + 680, 48, x + 574, 48),
+            (Ui.Caption("摘要・伝票番号"), x, 88, x + 350, 88),
+            (_keyword, x + 110, 84, x + 460, 84),
+            (search, x + 330, 83, x, 119),
+            (clear, x + 430, 83, x + 100, 119),
+            (Ui.Caption("探す明細"), x + 886, 12, x + 680, 10),
+            (_sources, x + 956, 10, x + 680, 30),
+        };
+        foreach (var l in layout) p.Controls.Add(l.C);
+
+        void Place()
+        {
+            /* 探す明細の一覧の右端 (広い並び) が入るかで決める */
+            var wide = p.ClientSize.Width >= x + 956 + _sources.Width + 12;
+            foreach (var l in layout) l.C.Location = wide ? new Point(l.Wx, l.Wy) : new Point(l.Nx, l.Ny);
+            var height = wide ? Math.Max(150, _sources.Bottom + 8) : Math.Max(164, _sources.Bottom + 8);
+            if (p.Height != height) p.Height = height;
+        }
+
+        p.Resize += (_, _) => Place();
+        Place();
 
         return p;
     }
@@ -257,10 +270,23 @@ public sealed class DetailSearchView : ViewBase
             _breakdownRows = Session.DetailSearch.Breakdown(filter);
         });
 
-        _breakdown.Rows.Clear();
-        foreach (var b in _breakdownRows)
+        /* C# 版の不具合を修正: 内訳を入れ直すと先頭行が自動で選ばれ、そのたびに「探す明細」が
+           その種類だけに絞られて、次の検索が狭くなっていた。読み込み中の選択は無視し、選択も外しておく
+           (利用者が内訳の行を選んだときだけ絞る。先頭行も選べるように)。 */
+        _fillingBreakdown = true;
+        try
         {
-            _breakdown.Rows.Add(b.SourceTypeName, b.Count, b.TotalAmount);
+            _breakdown.Rows.Clear();
+            foreach (var b in _breakdownRows)
+            {
+                _breakdown.Rows.Add(b.SourceTypeName, b.Count, b.TotalAmount);
+            }
+            _breakdown.CurrentCell = null;
+            _breakdown.ClearSelection();
+        }
+        finally
+        {
+            _fillingBreakdown = false;
         }
 
         _counts.Text = $"見つかった件数 {total.Count:N0} 件 / 金額の合計 {total.TotalAmount:N0} 円";
@@ -330,7 +356,11 @@ public sealed class DetailSearchView : ViewBase
     /// <summary>内訳の行を選ぶと、その種類だけに絞り込む。</summary>
     private void NarrowBySource()
     {
-        if (_breakdown.CurrentRow is not { Index: >= 0 and var i } || i >= _breakdownRows.Count) return;
+        if (_fillingBreakdown) return;
+        /* 選択が変わった直後は CurrentRow がまだ前のまま (選択を外したあとは null) のことがあるので、
+           選ばれた行を先に見る */
+        var picked = _breakdown.SelectedRows.Count > 0 ? _breakdown.SelectedRows[0] : _breakdown.CurrentRow;
+        if (picked is not { Index: >= 0 and var i } || i >= _breakdownRows.Count) return;
 
         var type = _breakdownRows[i].SourceType;
 

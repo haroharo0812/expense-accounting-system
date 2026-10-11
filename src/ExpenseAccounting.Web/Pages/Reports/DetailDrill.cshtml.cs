@@ -32,6 +32,12 @@ public sealed class DetailDrillModel : KikanPageModel
     /// <summary>集計側の数字。渡すと突き合わせを表示する。</summary>
     [BindProperty(SupportsGet = true)] public decimal? Expected { get; set; }
 
+    /// <summary>
+    /// 損益振替 (TRANSFER) の仕訳を含めるか。集計 (試算表の「決算振替を含む」) と揃える。
+    /// 指定が無ければ含める (次期繰越 (CARRY) は集計と同じく常に除く)。
+    /// </summary>
+    [BindProperty(SupportsGet = true)] public bool IncludeTransfer { get; set; } = true;
+
     /// <summary>すべての伝票を見る (経費・請求・発注も含む)。</summary>
     [BindProperty(SupportsGet = true)] public bool ShowAll { get; set; }
 
@@ -73,7 +79,7 @@ public sealed class DetailDrillModel : KikanPageModel
         try
         {
             var filter = Filter();
-            var result = S.DetailSearch.DrillDown(filter);
+            var result = S.DetailSearch.DrillDown(filter, IncludeTransfer);
 
             _rows = result.Rows;
             var back = CurrentUrl;

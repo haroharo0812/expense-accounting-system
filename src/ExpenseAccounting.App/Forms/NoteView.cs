@@ -1,4 +1,5 @@
-﻿using ExpenseAccounting.Core.Models;
+﻿using ExpenseAccounting.App.Controls;
+using ExpenseAccounting.Core.Models;
 using ExpenseAccounting.Core.Services;
 
 namespace ExpenseAccounting.App.Forms;
@@ -50,6 +51,9 @@ public sealed class NoteView : ViewBase
 
     private List<Note> _rows = new();
     private Note? _current;
+
+    /// <summary>操作の段 (ボタンと件数)。狭い窓では折り返す。</summary>
+    private WrapRows? _actionRows;
     private List<Partner> _partners = new();
 
     public NoteView(Session session) : base(session)
@@ -97,6 +101,10 @@ public sealed class NoteView : ViewBase
         var bottom = Ui.Card("この証書の動き");
         bottom.Dock = DockStyle.Bottom;
         bottom.Height = 210;
+
+        /* C# 版の不具合を修正: 下の「この証書の動き」が 210 で固定のため、メイン画面を最小 (中の高さ 約 610) にすると
+           一覧がほとんど見えなかった。高さに合わせて 150〜210 の間で縮める (広い窓では今までどおり 210)。 */
+        Resize += (_, _) => bottom.Height = Math.Clamp((Height - 300) / 2, 150, 210);
         bottom.Controls.Add(_events);
         _events.Dock = DockStyle.Fill;
 
@@ -130,44 +138,34 @@ public sealed class NoteView : ViewBase
             e.Graphics.DrawRectangle(pen, 0, 0, ((Panel)s!).Width - 1, ((Panel)s!).Height - 1);
         };
 
-        var x = 14;
-        Add(p, Ui.Caption("区分"), x, 14); x += 36;
+        /* C# 版の不具合を修正: 1 段に並べると幅が 1460 ほど要り、「検索」ボタンが右端からはみ出していた。
+           座標は今までと同じまま、入らない組だけ次の段へ折り返す (段が増えた分だけ高さも伸ばす)。 */
         _kind.Items.AddRange(new object[] { "すべて", "受取", "支払" });
         _kind.SelectedIndex = 0;
-        Add(p, _kind, x, 10); x += 120;
-
-        Add(p, Ui.Caption("種類"), x, 14); x += 36;
         _instrument.Items.AddRange(new object[] { "すべて", "手形", "でんさい", "ファクタリング", "小切手" });
         _instrument.SelectedIndex = 0;
-        Add(p, _instrument, x, 10); x += 150;
-
-        Add(p, Ui.Caption("状態"), x, 14); x += 36;
         _status.Items.AddRange(new object[]
         {
             "すべて", "保有", "裏書譲渡", "割引", "譲渡", "決済済", "不渡", "取消",
         });
         _status.SelectedIndex = 0;
-        Add(p, _status, x, 10); x += 120;
-
-        Add(p, Ui.Caption("取引先"), x, 14); x += 50;
-        Add(p, _partner, x, 10); x += 210;
-
-        Add(p, Ui.Caption("期日"), x, 14); x += 36;
         _from.Value = new DateTime(DateTime.Today.Year, 1, 1);
-        Add(p, _from, x, 10); x += 138;
-        Add(p, Ui.Value("〜"), x, 14); x += 22;
         _to.Value = DateTime.Today.AddYears(1);
-        Add(p, _to, x, 10); x += 142;
-
-        Add(p, _openOnly, x, 15); x += 100;
-
         _keyword.PlaceholderText = "番号・振出人";
-        Add(p, _keyword, x, 10); x += 170;
 
         var search = Ui.PrimaryButton("検索", 80);
-        search.Location = new Point(x, 9);
         search.Click += (_, _) => ReloadData();
-        p.Controls.Add(search);
+
+        new WrapRows(p, 62)
+            .Add(156, (Ui.Caption("区分"), 0, 4), (_kind, 36, 0))
+            .Add(186, (Ui.Caption("種類"), 0, 4), (_instrument, 36, 0))
+            .Add(156, (Ui.Caption("状態"), 0, 4), (_status, 36, 0))
+            .Add(260, (Ui.Caption("取引先"), 0, 4), (_partner, 50, 0))
+            .Add(338, (Ui.Caption("期日"), 0, 4), (_from, 36, 0), (Ui.Value("〜"), 174, 4), (_to, 196, 0))
+            .Add(100, (_openOnly, 0, 5))
+            .Add(170, (_keyword, 0, 0))
+            .Add(80, (search, 0, -1))
+            .Arrange();
 
         return p;
     }
@@ -180,19 +178,19 @@ public sealed class NoteView : ViewBase
             Padding = new Padding(12, 7, 12, 7),
         };
 
-        var x = 14;
+        /* C# 版の不具合を修正: ボタンと件数を 1 段に並べると、狭い窓では右端からはみ出していた。
+           広い窓では今までと同じ並び、入らなければ次の段へ折り返す。 */
+        _actionRows = new WrapRows(p, 46) { Top = 7, RowStep = 38 };
         foreach (var b in new[]
         {
             _receive, _issue, _settle, _discount, _endorse, _factor, _jump, _dishonor, _cancel,
         })
         {
-            b.Location = new Point(x, 7);
-            p.Controls.Add(b);
-            x += b.Width + 6;
+            _actionRows.Add(b.Width + 6, (b, 0, 0));
         }
 
-        _summary.Location = new Point(x + 10, 14);
-        p.Controls.Add(_summary);
+        _actionRows.Add(() => _summary.PreferredWidth + 10, (_summary, 10, 7));
+        _actionRows.Arrange();
 
         _detailHead.Location = new Point(14, 26);
         return p;
@@ -319,6 +317,7 @@ public sealed class NoteView : ViewBase
         var outAmount = held.Where(r => !r.IsReceivable).Sum(r => r.Amount);
         _summary.Text = $"{_rows.Count} 枚 (保有 {held.Count} 枚)   " +
                         $"受取 {inAmount:N0} 円 / 支払 {outAmount:N0} 円 / 差引 {inAmount - outAmount:N0} 円";
+        _actionRows?.Arrange();
 
         LoadDetail();
     }

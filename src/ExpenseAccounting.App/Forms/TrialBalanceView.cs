@@ -219,7 +219,9 @@ public sealed class TrialBalanceView : ViewBase
         },
         $"{row.AccountCode} {row.AccountName}",
         /* 仕訳明細は借方を正・貸方を負で返すため、集計側も同じ向きにそろえる */
-        row.PeriodDebit - row.PeriodCredit);
+        row.PeriodDebit - row.PeriodCredit,
+        /* C# 版の不具合を修正: 「決算振替を含む」を外しているときは、明細からも損益振替の仕訳を除く (集計と同じ条件) */
+        _includeTransfer.Checked);
 
         f.ShowDialog(this);
     }
