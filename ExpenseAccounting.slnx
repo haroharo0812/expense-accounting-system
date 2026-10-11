@@ -8,6 +8,7 @@
     <Project Path="src/ExpenseAccounting.Web/ExpenseAccounting.Web.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/ExpenseAccounting.App.Tests/ExpenseAccounting.App.Tests.csproj" />
     <Project Path="tests/ExpenseAccounting.Tests/ExpenseAccounting.Tests.csproj" />
     <Project Path="tests/ExpenseAccounting.Web.Tests/ExpenseAccounting.Web.Tests.csproj" />
   </Folder>

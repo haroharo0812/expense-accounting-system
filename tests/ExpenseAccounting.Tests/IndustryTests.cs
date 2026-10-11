@@ -1,4 +1,4 @@
-using ExpenseAccounting.Core.Data;
+﻿using ExpenseAccounting.Core.Data;
 using ExpenseAccounting.Core.Models;
 using ExpenseAccounting.Core.Services;
 
@@ -486,8 +486,7 @@ public class ProductionModelTests
 
 public class IndustryIntegrationTests
 {
-    private const string ConnectionString =
-        @"Server=.\SQLEXPRESS;Database=ExpenseAccountingDb;Integrated Security=True;TrustServerCertificate=True;Encrypt=False;Connect Timeout=5;";
+    private static readonly string ConnectionString = TestDatabases.ConnectionString;
 
     private static readonly Lazy<Database?> Db = new(() =>
     {

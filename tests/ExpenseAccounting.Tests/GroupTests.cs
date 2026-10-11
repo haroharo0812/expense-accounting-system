@@ -1,4 +1,4 @@
-using ExpenseAccounting.Core.Data;
+﻿using ExpenseAccounting.Core.Data;
 using ExpenseAccounting.Core.Models;
 using ExpenseAccounting.Core.Services;
 
@@ -14,12 +14,11 @@ namespace ExpenseAccounting.Tests;
 /// </summary>
 public class GroupIntegrationTests
 {
-    private const string BaseConnection =
-        @"Server=.\SQLEXPRESS;Database=ExpenseAccountingDb;Integrated Security=True;TrustServerCertificate=True;Encrypt=False;Connect Timeout=5;";
+    private static readonly string BaseConnection = TestDatabases.ConnectionString;
 
     private static readonly Lazy<AppSettings?> Settings = new(() =>
     {
-        var s = new AppSettings { ConnectionString = BaseConnection, ControlDatabase = "ExpenseAccountingCtlDb" };
+        var s = new AppSettings { ConnectionString = BaseConnection, ControlDatabase = TestDatabases.ControlDatabase };
         return new Database(s.ControlConnectionString).TestConnection() is null ? s : null;
     });
 
