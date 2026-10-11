@@ -29,7 +29,8 @@ public sealed class GeneralRequestEditForm : Form
     private readonly Dictionary<int, Control> _fieldControls = new();
 
     private readonly EvidencePanel _evidence;
-    private readonly ListBox _issues = new()
+    // C# 版の不具合を修正: 長い警告が右で切れていたので、折り返して表示する一覧にする
+    private readonly WrapListBox _issues = new()
     {
         Dock = DockStyle.Fill, Font = Ui.FontSub, BorderStyle = BorderStyle.FixedSingle, IntegralHeight = false,
     };
@@ -67,7 +68,8 @@ public sealed class GeneralRequestEditForm : Form
         var header = Ui.PageHeader(_type.TypeName, _type.Description);
 
         /*--- 共通ヘッダ ---*/
-        var top = new Panel { Dock = DockStyle.Top, Height = 178, BackColor = Color.White, Padding = new Padding(16, 12, 16, 8) };
+        // C# 版の不具合を修正: 高さ 178 では本文の入力欄 (高さ 70) の下が切れていた
+        var top = new Panel { Dock = DockStyle.Top, Height = 194, BackColor = Color.White, Padding = new Padding(16, 12, 16, 8) };
         top.Paint += (s, e) =>
         {
             using var pen = new Pen(Ui.Border);
@@ -162,6 +164,11 @@ public sealed class GeneralRequestEditForm : Form
         parent.Controls.Add(child);
     }
 
+    /// <summary>
+    /// 入力項目の幅。C# 版の不具合を修正: 430 では画面が最小の大きさのとき入力項目の枠から右にはみ出していた。
+    /// </summary>
+    private const int FieldWidth = 360;
+
     /// <summary>申請種別の定義から入力項目を組み立てる。</summary>
     private void BuildFields()
     {
@@ -185,7 +192,7 @@ public sealed class GeneralRequestEditForm : Form
             {
                 FieldTypes.Multiline => new TextBox
                 {
-                    Multiline = true, ScrollBars = ScrollBars.Vertical, Height = 76, Width = 430,
+                    Multiline = true, ScrollBars = ScrollBars.Vertical, Height = 76, Width = FieldWidth,
                     Font = Ui.FontBase, BorderStyle = BorderStyle.FixedSingle,
                 },
                 FieldTypes.Date => Ui.DatePicker(150),
@@ -196,7 +203,7 @@ public sealed class GeneralRequestEditForm : Form
                 },
                 FieldTypes.Amount => Ui.Money(150),
                 FieldTypes.Choice => BuildChoice(f),
-                _ => Ui.Text(430),
+                _ => Ui.Text(FieldWidth),
             };
 
             input.Location = new Point(160, y);
@@ -211,7 +218,7 @@ public sealed class GeneralRequestEditForm : Form
                 {
                     Text = f.HintText,
                     Font = Ui.FontSub, ForeColor = Ui.TextSub, AutoSize = false,
-                    Width = 430, Height = 18, Location = new Point(162, y + h + 1),
+                    Width = FieldWidth, Height = 18, Location = new Point(162, y + h + 1),
                 });
                 h += 20;
             }

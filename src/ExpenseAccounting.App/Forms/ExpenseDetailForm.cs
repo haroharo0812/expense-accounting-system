@@ -111,7 +111,8 @@ public sealed class ExpenseDetailForm : Form
 
         var taskCard = Ui.Card("承認ルート");
         taskCard.Dock = DockStyle.Top;
-        taskCard.Height = 240;
+        // C# 版の不具合を修正: 240 / 220 では、最小の大きさのとき処理履歴のカードが見えなくなっていた
+        taskCard.Height = 170;
         _tasks.Columns.AddRange(
             Ui.Col("StepNo", "段階", 44, rightAlign: true),
             Ui.Col("StepName", "承認ステップ", 110),
@@ -121,7 +122,7 @@ public sealed class ExpenseDetailForm : Form
 
         var evidenceCard = Ui.Card("証憑");
         evidenceCard.Dock = DockStyle.Top;
-        evidenceCard.Height = 220;
+        evidenceCard.Height = 196;
         evidenceCard.Margin = new Padding(0, 10, 0, 0);
         evidenceCard.Controls.Add(_evidence);
 
@@ -225,8 +226,10 @@ public sealed class ExpenseDetailForm : Form
 
         var nonDeductible = r.Lines.Sum(l => l.NonDeductibleTax);
         _totals.Text =
-            $"税込合計 {r.TotalAmount:N0} 円      費用計上額 {r.TotalNet:N0} 円      控除対象消費税 {r.TotalTax:N0} 円" +
-            (nonDeductible > 0 ? $"      控除対象外消費税 {nonDeductible:N0} 円 (費用算入)" : "");
+            $"税込合計 {r.TotalAmount:N0} 円    費用計上額 {r.TotalNet:N0} 円    控除対象消費税 {r.TotalTax:N0} 円" +
+            (nonDeductible > 0 ? $"\r\n控除対象外消費税 {nonDeductible:N0} 円 (費用算入)" : "");
+        // C# 版の不具合を修正: 1 行に並べていたため、画面が最小の大きさのとき控除対象外消費税が切れていた。2 行に分ける。
+        _totals.Height = nonDeductible > 0 ? 58 : 40;
 
         /*--- 承認ルート ---*/
         _tasks.Rows.Clear();

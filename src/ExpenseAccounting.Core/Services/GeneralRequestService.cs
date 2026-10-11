@@ -379,6 +379,11 @@ VALUES (@Id, @No, @Value);",
                     ("@Id", req.RequestId), ("@No", fieldNo), ("@Value", value.Trim()));
             }
 
+            // C# 版の不具合を修正: 保存後に RowVer を読み直していなかったため、同じ画面で
+            // もう一度保存する (申請に失敗して直してから再保存する) と「他の利用者が更新しました」で止まっていた。
+            req.RowVer = Database.QueryFirst(con, tx, "SELECT RowVer FROM dbo.t_general_request WHERE RequestId = @Id;",
+                r => (byte[])r[0], ("@Id", req.RequestId));
+
             return req.RequestId;
         });
     }
@@ -397,6 +402,16 @@ VALUES (@Id, @No, @Value);",
 
             if (cur.Status != Codes.ReqDraft)
                 throw new BusinessException("下書きの申請のみ削除できます。申請済みのものは取下げてください。");
+
+            // C# 版の不具合を修正: 下書きを削除しても証憑の登録 (t_evidence) が残り、どの申請にも属さない証憑になっていた。
+            // 登録だけを消す (ファイルの実体は消さない。証憑の「登録解除」と同じ)。フォルダをロックした証憑があれば削除しない。
+            var locked = Convert.ToInt32(Database.Scalar(con, tx,
+                "SELECT COUNT(*) FROM dbo.t_evidence WHERE SourceType = @T AND SourceId = @Id AND IsFolderLocked = 1;",
+                ("@T", EvidenceSource.GeneralRequest), ("@Id", requestId)));
+            if (locked > 0)
+                throw new BusinessException("フォルダをロックした証憑があるため削除できません。先にロックを解除してください。");
+            Database.Execute(con, tx, "DELETE FROM dbo.t_evidence WHERE SourceType = @T AND SourceId = @Id;",
+                ("@T", EvidenceSource.GeneralRequest), ("@Id", requestId));
 
             Database.Execute(con, tx, "DELETE FROM dbo.t_general_request WHERE RequestId = @Id;", ("@Id", requestId));
             AuditService.Log(con, tx, actor, "GENERAL_DELETED", "GENERAL", requestId.ToString(), cur.No);

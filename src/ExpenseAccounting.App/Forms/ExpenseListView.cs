@@ -1,3 +1,4 @@
+using ExpenseAccounting.App.Controls;
 using ExpenseAccounting.Core.Models;
 using ExpenseAccounting.Core.Services;
 
@@ -20,42 +21,35 @@ public sealed class ExpenseListView : ViewBase
         var header = Ui.PageHeader("経費申請一覧", "自分の申請の確認・編集と、申請状況の追跡を行います。");
 
         /*--- 検索条件 ---*/
-        var filter = new Panel { Dock = DockStyle.Top, Height = 60, BackColor = Color.White, Padding = new Padding(12, 8, 12, 8) };
+        // C# 版の不具合を修正: 座標で 1 行に並べていたため、狭い画面では右端がはみ出していた。幅が足りなければ折り返す。
+        var filter = WrapRow.Create(DockStyle.Top, Color.White, new Padding(12, 8, 12, 8));
         filter.Paint += (s, e) =>
         {
             using var pen = new Pen(Ui.Border);
-            e.Graphics.DrawRectangle(pen, 0, 0, ((Panel)s!).Width - 1, ((Panel)s!).Height - 1);
+            e.Graphics.DrawRectangle(pen, 0, 0, ((Control)s!).Width - 1, ((Control)s!).Height - 1);
         };
 
-        var x = 14;
-        Add(filter, Ui.Caption("対象"), x, 14); x += 40;
         _scope.Items.AddRange(new object[] { "自分の申請", "部門の申請", "すべて" });
         _scope.SelectedIndex = 0;
-        Add(filter, _scope, x, 10); x += 152;
-
-        Add(filter, Ui.Caption("状態"), x, 14); x += 40;
         _status.Items.AddRange(new object[]
         {
             "すべて", "下書き", "承認待ち", "差戻し", "却下", "取下げ", "承認済", "仕訳起票済", "支払済",
         });
         _status.SelectedIndex = 0;
-        Add(filter, _status, x, 10); x += 152;
-
-        Add(filter, Ui.Caption("申請日"), x, 14); x += 52;
         _from.Value = new DateTime(DateTime.Today.Year, 1, 1);
-        Add(filter, _from, x, 10); x += 138;
-        Add(filter, Ui.Value("〜"), x, 14); x += 22;
         _to.Value = DateTime.Today;
-        Add(filter, _to, x, 10); x += 142;
-
-        Add(filter, Ui.Caption("キーワード"), x, 14); x += 70;
         _keyword.PlaceholderText = "件名・申請番号";
-        Add(filter, _keyword, x, 10); x += 190;
 
         var search = Ui.PrimaryButton("検索", 80);
-        search.Location = new Point(x, 9);
         search.Click += (_, _) => ReloadData();
-        filter.Controls.Add(search);
+
+        filter.Controls.AddRange(new Control[]
+        {
+            WrapRow.Group(Ui.Caption("対象"), _scope),
+            WrapRow.Group(Ui.Caption("状態"), _status),
+            WrapRow.Group(Ui.Caption("申請日"), _from, Ui.Value("〜"), _to),
+            WrapRow.Group(Ui.Caption("キーワード"), _keyword, search),
+        });
 
         /*--- 一覧 ---*/
         var card = Ui.Card();
@@ -76,7 +70,8 @@ public sealed class ExpenseListView : ViewBase
         card.Controls.Add(_grid);
 
         /*--- 操作 ---*/
-        var bottom = new Panel { Dock = DockStyle.Bottom, Height = 48, BackColor = Ui.Surface, Padding = new Padding(0, 10, 0, 0) };
+        // C# 版の不具合を修正: 狭い画面ではボタン列が右の件数表示と重なっていた。幅が足りなければ折り返す。
+        var bottom = WrapRow.Create(DockStyle.Bottom, Ui.Surface, new Padding(0, 10, 0, 0));
 
         var newBtn = Ui.PrimaryButton("新規申請", 110);
         newBtn.Click += (_, _) => NewRequest();
@@ -99,19 +94,13 @@ public sealed class ExpenseListView : ViewBase
         var csvBtn = Ui.NormalButton("CSV出力", 100);
         csvBtn.Click += (_, _) => ExportCsv();
 
-        var flow = new FlowLayoutPanel { Dock = DockStyle.Left, AutoSize = true, WrapContents = false, BackColor = Ui.Surface };
-        flow.Controls.AddRange(new Control[] { newBtn, editBtn, detailBtn, copyBtn, cancelBtn, deleteBtn, csvBtn });
-        flow.Controls.AddRange(ReportOutput.Buttons(
+        bottom.Controls.AddRange(new Control[] { newBtn, editBtn, detailBtn, copyBtn, cancelBtn, deleteBtn, csvBtn });
+        bottom.Controls.AddRange(ReportOutput.Buttons(
             this, Session, _grid, ReportCatalog.ExpenseList,
             () => "経費申請一覧",
             () => $"{_from.Value:yyyy/MM/dd} 〜 {_to.Value:yyyy/MM/dd}　{_scope.Text}　{_status.Text}"));
-
-        _summary.Location = new Point(0, 16);
-        var right = new Panel { Dock = DockStyle.Right, Width = 320, BackColor = Ui.Surface };
-        right.Controls.Add(_summary);
-
-        bottom.Controls.Add(flow);
-        bottom.Controls.Add(right);
+        _summary.Margin = new Padding(24, 12, 3, 3);
+        bottom.Controls.Add(_summary);
 
         Controls.Add(card);
         Controls.Add(bottom);
