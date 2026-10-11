@@ -7,6 +7,9 @@
 <tr class="level-@l.Level">
     <td>
         <input type="hidden" name="Lines.Index" value="@k" />
+        <input type="hidden" name="@N("CostItemCode")" value="@l.CostItemCode" class="cic" />
+        <input type="hidden" name="@N("CompositeCode")" value="@l.CompositeCode" class="cpc" />
+        <input type="hidden" name="@N("PriceCode")" value="@l.PriceCode" class="prc" />
         <select name="@N("Level")" class="lv">
             @foreach (var (level, name) in ExpenseAccounting.Web.Pages.Construction.EstimateEditModel.Levels)
             {

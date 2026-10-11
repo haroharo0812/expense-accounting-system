@@ -122,7 +122,7 @@
                 <tbody class="list">
                     @foreach (var p in Model.UnitPrices)
                     {
-                        <tr data-name="@p.PriceName" data-spec="@p.Spec" data-type="@p.CostType" data-unit="@p.UnitName"
+                        <tr data-price-code="@p.PriceCode" data-name="@p.PriceName" data-spec="@p.Spec" data-type="@p.CostType" data-unit="@p.UnitName"
                             data-price="@p.Price.ToString(System.Globalization.CultureInfo.InvariantCulture)" data-remarks="">
                             <td>@p.PriceCode</td><td>@p.PriceName</td><td>@p.Spec</td><td>@p.CostTypeName</td>
                             <td>@p.UnitName</td><td class="num">@GridModel.Yen(p.Price)</td><td>@p.SourceName</td>
@@ -151,7 +151,7 @@
                     @foreach (var c in Model.Composites)
                     {
                         var x = Model.Expanded[c.CompositeId];
-                        <tr data-id="@c.CompositeId" data-name="@x.ItemName" data-spec="@x.Spec" data-type="@x.CostType" data-unit="@x.UnitName"
+                        <tr data-id="@c.CompositeId" data-composite-code="@c.CompositeCode" data-name="@x.ItemName" data-spec="@x.Spec" data-type="@x.CostType" data-unit="@x.UnitName"
                             data-price="@x.UnitPrice.ToString(System.Globalization.CultureInfo.InvariantCulture)" data-remarks="@x.Remarks">
                             <td>@c.CompositeCode</td><td>@c.CompositeName</td><td>@c.Spec</td><td>@c.UnitName</td>
                             <td class="num">@GridModel.Yen(c.MaterialCost)</td><td class="num">@GridModel.Yen(c.LaborCost)</td>
@@ -269,6 +269,9 @@
         tr.querySelector('.qty').value = '1';
         tr.querySelector('.price').value = kikan.withComma(d.price || '');
         tr.querySelector('.rm').value = d.remarks || '';
+        /* 引いてきた元のコードも持たせる (保存すると積算明細に残る) */
+        tr.querySelector('.cpc').value = d.compositeCode || '';
+        tr.querySelector('.prc').value = d.priceCode || '';
         recalc();
     }
 
