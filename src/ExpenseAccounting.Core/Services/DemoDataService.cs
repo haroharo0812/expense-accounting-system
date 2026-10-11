@@ -1,4 +1,4 @@
-using System.Text;
+﻿using System.Text;
 using Microsoft.Data.SqlClient;
 using ExpenseAccounting.Core.Data;
 using ExpenseAccounting.Core.Models;
@@ -248,11 +248,90 @@ ORDER BY h.AppliedAt DESC, h.HistoryId DESC;",
         return ordered;
     }
 
-    private List<(string Child, string Parent)> ForeignKeys() => _db.Query(@"
-SELECT OBJECT_NAME(f.parent_object_id) AS ChildTable,
-       OBJECT_NAME(f.referenced_object_id) AS ParentTable
-FROM sys.foreign_keys f;",
-        r => (r.GetString(0), r.GetString(1)));
+    /// <summary>
+    /// 外部キー 1 本の詳しい情報 (名前・参照している列・その列が NULL を許すか)。
+    /// 環 (お互いに参照し合う組) を、参照の列を NULL にしてほどくために使う。
+    /// </summary>
+    public sealed record ForeignKeyDetail(string Name, string Child, string Parent,
+                                          IReadOnlyList<string> Columns, bool Nullable);
+
+    /// <summary>消す順番と、その前に NULL にする参照 (環をほどくもの)。</summary>
+    public sealed record DeletePlan(List<string> Order, List<ForeignKeyDetail> NullFirst);
+
+    private List<ForeignKeyDetail> ForeignKeyDetails()
+    {
+        var cols = _db.Query(@"
+SELECT f.name AS FkName,
+       OBJECT_NAME(f.parent_object_id) AS ChildTable,
+       OBJECT_NAME(f.referenced_object_id) AS ParentTable,
+       c.name AS ColumnName, c.is_nullable AS IsNullable
+FROM sys.foreign_keys f
+JOIN sys.foreign_key_columns fc ON fc.constraint_object_id = f.object_id
+JOIN sys.columns c ON c.object_id = fc.parent_object_id AND c.column_id = fc.parent_column_id
+ORDER BY f.name, fc.constraint_column_id;",
+            r => (Name: r.GetString(0), Child: r.GetString(1), Parent: r.GetString(2),
+                  Column: r.GetString(3), Nullable: r.GetBoolean(4)));
+
+        return cols.GroupBy(c => c.Name)
+            .Select(g => new ForeignKeyDetail(g.Key, g.First().Child, g.First().Parent,
+                g.Select(c => c.Column).ToList(), g.All(c => c.Nullable)))
+            .ToList();
+    }
+
+    /// <summary>
+    /// 消す順番を決める。
+    ///
+    /// C# 版の不具合を修正: 以前は環 (m_project.EstimateId → t_estimate と t_estimate.ProjectId → m_project など)
+    /// があると残りを名前順に並べるだけだったため、「参照されているので削除できません」(FK_es_project) で止まっていた。
+    /// 環の中の外部キーのうち、列が NULL を許すものを先に NULL にしてからなら、その外部キーは順番から外せる。
+    /// 環がほどけるまで繰り返す。
+    /// </summary>
+    public static DeletePlan PlanForDelete(IReadOnlyCollection<string> tables, IEnumerable<ForeignKeyDetail> foreignKeys)
+    {
+        var remainingFks = foreignKeys.ToList();
+        var nullFirst = new List<ForeignKeyDetail>();
+        while (true)
+        {
+            var plain = remainingFks.Select(f => (f.Child, f.Parent)).ToList();
+            var order = OrderForDelete(tables, plain);
+            var stuck = StuckTables(tables, plain);
+            if (stuck.Count == 0) return new DeletePlan(order, nullFirst);
+
+            var breakable = remainingFks
+                .Where(f => f.Nullable && stuck.Contains(f.Child) && stuck.Contains(f.Parent)
+                            && !string.Equals(f.Child, f.Parent, StringComparison.OrdinalIgnoreCase))
+                .ToList();
+            if (breakable.Count == 0) return new DeletePlan(order, nullFirst);   // ほどけない。消すときに止まる
+
+            nullFirst.AddRange(breakable);
+            remainingFks.RemoveAll(breakable.Contains);
+        }
+    }
+
+    /// <summary>OrderForDelete で並べきれずに末尾へ回る表 (環に入っている表と、その親)。</summary>
+    internal static HashSet<string> StuckTables(IReadOnlyCollection<string> tables,
+                                                IEnumerable<(string Child, string Parent)> foreignKeys)
+    {
+        var set = new HashSet<string>(tables, StringComparer.OrdinalIgnoreCase);
+        var children = tables.ToDictionary(t => t, _ => new HashSet<string>(StringComparer.OrdinalIgnoreCase),
+                                           StringComparer.OrdinalIgnoreCase);
+        foreach (var (child, parent) in foreignKeys)
+        {
+            if (!set.Contains(child) || !set.Contains(parent)) continue;
+            if (string.Equals(child, parent, StringComparison.OrdinalIgnoreCase)) continue;
+            children[parent].Add(child);
+        }
+
+        var done = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var remaining = new List<string>(tables);
+        while (true)
+        {
+            var ready = remaining.Where(t => children[t].All(done.Contains)).ToList();
+            if (ready.Count == 0) break;
+            foreach (var t in ready) { done.Add(t); remaining.Remove(t); }
+        }
+        return new HashSet<string>(remaining, StringComparer.OrdinalIgnoreCase);
+    }
 
     /*================================================================
      * 消す
@@ -295,13 +374,22 @@ FROM sys.foreign_keys f;",
             StringComparer.OrdinalIgnoreCase);
 
         var targets = TransactionTables.Where(existing.Contains).ToList();
-        var order = OrderForDelete(targets, ForeignKeys());
+        var plan = PlanForDelete(targets, ForeignKeyDetails());
+        var order = plan.Order;
 
         var before = CountRows().ToDictionary(c => c.TableName, c => c.RowCount, StringComparer.OrdinalIgnoreCase);
         var result = new DemoSwitchResult();
 
         _db.InTransaction((con, tx) =>
         {
+            /* 環をほどく: 参照の列を先に NULL にする (どうせ両方とも消す行) */
+            foreach (var fk in plan.NullFirst)
+            {
+                var set = string.Join(", ", fk.Columns.Select(c => $"[{c}] = NULL"));
+                var where = string.Join(" OR ", fk.Columns.Select(c => $"[{c}] IS NOT NULL"));
+                Database.Execute(con, tx, $"UPDATE dbo.[{fk.Child}] SET {set} WHERE {where};");
+            }
+
             foreach (var table in order)
             {
                 var deleted = Database.Execute(con, tx, $"DELETE FROM dbo.[{table}];");
@@ -419,15 +507,19 @@ FROM sys.foreign_keys f;",
         var deptCode = FirstCode("SELECT TOP 1 DeptCode FROM dbo.m_department WHERE IsActive = 1 ORDER BY DisplayOrder, DeptCode;")
             ?? throw new BusinessException("部門が 1 つも登録されていません。02_master_seed.sql を先に実行してください。");
 
+        /* C# 版の不具合を修正: m_partner.IsCustomer / IsSupplier を読んでいたが、その列はスキーマ
+           (db/01_schema.sql) に無く「列名 'IsCustomer' が無効です」で止まっていた。
+           得意先・仕入先の区別は持っていないので、グループ会社ではない有効な取引先から選ぶ */
         var customer = FirstCode(@"
 SELECT TOP 1 PartnerCode FROM dbo.m_partner
-WHERE IsActive = 1 AND IsCustomer = 1 ORDER BY PartnerCode;")
+WHERE IsActive = 1 AND GroupCompanyCode IS NULL ORDER BY PartnerCode;")
             ?? FirstCode("SELECT TOP 1 PartnerCode FROM dbo.m_partner WHERE IsActive = 1 ORDER BY PartnerCode;")
             ?? throw new BusinessException("取引先が 1 つも登録されていません。");
 
-        var supplier = FirstCode(@"
+        var supplier = _db.QueryFirst(@"
 SELECT TOP 1 PartnerCode FROM dbo.m_partner
-WHERE IsActive = 1 AND IsSupplier = 1 ORDER BY PartnerCode;") ?? customer;
+WHERE IsActive = 1 AND GroupCompanyCode IS NULL AND PartnerCode <> @Customer
+ORDER BY PartnerCode DESC;", r => r.GetString(0), ("@Customer", customer)) ?? customer;
 
         var managerId = Convert.ToInt32(_db.Scalar(@"
 SELECT TOP 1 UserId FROM dbo.m_user WHERE IsActive = 1 ORDER BY

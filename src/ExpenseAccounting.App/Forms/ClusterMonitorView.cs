@@ -25,6 +25,9 @@ public sealed class ClusterMonitorView : ViewBase
     private readonly Label _thisNode = new() { Font = Ui.FontSub, ForeColor = Ui.TextSub, AutoSize = true };
     private readonly System.Windows.Forms.Timer _timer = new() { Interval = 3000 };
 
+    private readonly Panel _nodeCard = Ui.Card("ノード (処理を実行しているプロセス)");
+    private readonly Panel _detailCard = Ui.Card("内訳");
+
     private List<Job> _jobRows = new();
 
     public ClusterMonitorView(Session session) : base(session)
@@ -42,7 +45,7 @@ public sealed class ClusterMonitorView : ViewBase
             Ui.Col("Done", "処理済", 80, rightAlign: true),
             Ui.Col("Heartbeat", "最終通知", 160));
 
-        var nodeCard = Ui.Card("ノード (処理を実行しているプロセス)");
+        var nodeCard = _nodeCard;
         nodeCard.Dock = DockStyle.Top;
         nodeCard.Height = 190;
         nodeCard.Controls.Add(_nodes);
@@ -93,7 +96,7 @@ public sealed class ClusterMonitorView : ViewBase
         tabs.TabPages.Add(Tab("実行ログ", _logs));
         tabs.TabPages.Add(Tab("分割の規則", _rules));
 
-        var detailCard = Ui.Card("内訳");
+        var detailCard = _detailCard;
         detailCard.Dock = DockStyle.Bottom;
         detailCard.Height = 300;
         detailCard.Controls.Add(tabs);
@@ -105,8 +108,30 @@ public sealed class ClusterMonitorView : ViewBase
         Controls.Add(BuildFilter());
         Controls.Add(header);
 
+        Resize += (_, _) => Relayout();
+
         _timer.Tick += (_, _) => RefreshQuiet();
         Disposed += (_, _) => _timer.Dispose();
+    }
+
+
+    /*--- 幅・高さに合わせた組み替え ---*/
+
+    private readonly List<Action<int>> _relayouts = new();
+
+    /// <summary>
+    /// 幅・高さに合わせて組み替える。
+    /// C# 版の不具合を修正: 以前は狭い画面 (メイン画面の最小 1180×720) で、右の集計が最後のボタンに重なり、
+    /// 下の一覧が見えなくなっていた。
+    /// </summary>
+    private void Relayout()
+    {
+        var w = ClientSize.Width - Padding.Horizontal;
+        var h = ClientSize.Height - Padding.Vertical;
+        if (w <= 0 || h <= 0) return;
+        foreach (var r in _relayouts) r(w);
+        _nodeCard.Height = G9bLayout.Scale(h, 578, 125, 828, 190);
+        _detailCard.Height = G9bLayout.Scale(h, 578, 155, 828, 300);
     }
 
     private static TabPage Tab(string title, Control content)
@@ -172,6 +197,15 @@ public sealed class ClusterMonitorView : ViewBase
 
         _summary.Location = new Point(x + 100, 14);
         bottom.Controls.Add(_summary);
+
+        /* 狭い画面では集計の文が右にはみ出していた。収まらないときは 2 段目へ移す */
+        var sx = x + 100;
+        _relayouts.Add(width =>
+        {
+            var one = sx + Math.Max(260, _summary.PreferredSize.Width) <= width;
+            _summary.Location = one ? new Point(sx, 14) : new Point(0, 50);
+            bottom.Height = one ? 48 : 72;
+        });
         return bottom;
     }
 

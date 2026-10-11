@@ -33,6 +33,9 @@ public sealed class DemoDataView : ViewBase
 
     private readonly TextBox _note = Ui.Text(320);
 
+    private readonly Panel _countCard = Ui.Card("いま入っている伝票データ (切り替えると、ここが消えます)");
+    private readonly Panel _historyCard = Ui.Card("切り替えた記録");
+
     private DemoState _current = new();
     private List<(ConstructionDemoPreset Preset, bool HasMaster)> _presets = new();
 
@@ -63,6 +66,7 @@ public sealed class DemoDataView : ViewBase
         right.Controls.Add(_state);
         right.Controls.Add(_rows);
         bar.Controls.Add(right);
+        _relayouts.Add(G9bLayout.ResponsiveBar(bar, flow, right, 48, 400, 46));
 
         /*--- 業種 ---*/
         _types.Columns.AddRange(
@@ -83,7 +87,7 @@ public sealed class DemoDataView : ViewBase
             Ui.Col("Table", "テーブル", 200),
             Ui.Col("Rows", "行数", 110, rightAlign: true, format: "#,##0"));
 
-        var countCard = Ui.Card("いま入っている伝票データ (切り替えると、ここが消えます)");
+        var countCard = _countCard;
         countCard.Dock = DockStyle.Right;
         countCard.Width = 560;
         countCard.Controls.Add(_counts);
@@ -103,7 +107,7 @@ public sealed class DemoDataView : ViewBase
             Ui.Col("Note", "メモ", 260),
             Ui.Col("User", "実施者", 110));
 
-        var historyCard = Ui.Card("切り替えた記録");
+        var historyCard = _historyCard;
         historyCard.Dock = DockStyle.Bottom;
         historyCard.Height = 200;
         historyCard.Controls.Add(_history);
@@ -113,6 +117,29 @@ public sealed class DemoDataView : ViewBase
         Controls.Add(_warning);
         Controls.Add(bar);
         Controls.Add(header);
+
+        Resize += (_, _) => Relayout();
+    }
+
+
+    /*--- 幅・高さに合わせた組み替え ---*/
+
+    private readonly List<Action<int>> _relayouts = new();
+
+    /// <summary>
+    /// 幅・高さに合わせて組み替える。
+    /// C# 版の不具合を修正: 以前は狭い画面 (メイン画面の最小 1180×720) で、右の集計が最後のボタンに重なり、
+    /// 下の一覧が見えなくなっていた。
+    /// </summary>
+    private void Relayout()
+    {
+        var w = ClientSize.Width - Padding.Horizontal;
+        var h = ClientSize.Height - Padding.Vertical;
+        if (w <= 0 || h <= 0) return;
+        foreach (var r in _relayouts) r(w);
+        /* 狭い画面では件数の欄を細くして、業種の一覧が読めるようにする (広いときは 560) */
+        _countCard.Width = Math.Min(560, w * 45 / 100);
+        _historyCard.Height = G9bLayout.Scale(h, 578, 130, 828, 200);
     }
 
     private static Label Cap(string text) => new()
@@ -334,6 +361,8 @@ public sealed class DemoClearForm : Form
         flow.Controls.AddRange(new Control[] { _input, _ok, cancel });
 
         bottom.Controls.Add(flow);
+        /* C# 版の不具合を修正: 位置を指定しておらず (0,0) で上の文に重なっていた。文の下に置く */
+        _audit.Location = new Point(0, 58);
         bottom.Controls.Add(_audit);
         bottom.Controls.Add(message);
 
