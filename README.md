@@ -16,6 +16,23 @@ C# (WinForms) + SQL Server による、申請ワークフローを起点とし�
 
 ---
 
+## ダウンロード
+
+インストーラー (セットアップ EXE) は GitHub の Releases から取れます。どれも Windows 10 / 11 (64 ビット) 用で、
+実行環境 (.NET・Java・Node.js) を同梱しているため、PC に入れておくものはありません。
+
+| 入れるもの | ダウンロード先 | ファイル |
+| --- | --- | --- |
+| **統合版セットアップ (Windows フォーム版・ASP.NET 版・ブラウザ版をまとめて導入。DB も作成)** (このリポジトリ) | [v2.6.0](https://github.com/haroharo0812/expense-accounting-system/releases/tag/v2.6.0) | `WorkflowKikan_Setup_v2.6.exe` (148 MB) |
+| **ASP.NET 版だけ** (このリポジトリ) | [aspnet-v1.0.0](https://github.com/haroharo0812/expense-accounting-system/releases/tag/aspnet-v1.0.0) | `WorkflowKikanAspNet_Setup_v1.0.0.exe` (53 MB) |
+| Java 版 | [v1.0.0](https://github.com/haroharo0812/expense-accounting-java/releases/tag/v1.0.0) | `WorkflowKikanJava_Setup_v1.0.0.exe` (57 MB) |
+| ブラウザ版 (React + Node.js) | [v1.0.0](https://github.com/haroharo0812/workflow-kikan-web/releases/tag/v1.0.0) | `WorkflowKikanWeb_Setup_v1.0.0.exe` (37 MB) |
+
+- **初めて入れるときは統合版から。** データベースは統合版のセットアップが作ります。ASP.NET 版・Java 版・ブラウザ版だけのインストーラーはデータベースを作らず、
+  統合版で作ったものを共有します (セットアップの「環境の確認」で有無を表示します)
+- リポジトリは非公開のため、ダウンロードには GitHub のアカウントとリポジトリへのアクセス権が要ります
+- 各リリースの説明に SHA-256 を載せています。ダウンロードしたファイルは `Get-FileHash <ファイル>` で照合できます
+
 ## 1. 動作環境
 
 | 項目 | 内容 |
