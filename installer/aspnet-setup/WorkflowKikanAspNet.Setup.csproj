@@ -1,0 +1,41 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- ASP.NET 版だけのインストーラー本体 (ExpenseAccounting.Setup・Java 版・ブラウザ版のセットアップと同じ作り)。
+       Windows 10 / 11 に最初から入っている .NET Framework 4.8 で動かすことで、導入先に何も無くても起動できる。
+       中身 (.NET ランタイムを同梱して発行した ASP.NET 版) は payload.zip にして埋め込む。
+       payload.zip は installer\build-aspnet-setup.ps1 が作る。ソリューションには入れていない
+       (dotnet build でソリューションを組み立てるたびに作り直さないため)。 -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net48</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <AssemblyName>WorkflowKikanAspNet_Setup</AssemblyName>
+    <RootNamespace>WorkflowKikanAspNet.Setup</RootNamespace>
+    <ApplicationIcon>..\..\src\ExpenseAccounting.App\app.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <AssemblyTitle>ワークフロー型基幹システム (ASP.NET版) セットアップ</AssemblyTitle>
+    <Product>ワークフロー型基幹システム (ASP.NET版)</Product>
+    <Version>1.0.0</Version>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <DebugType>none</DebugType>
+    <NoWarn>$(NoWarn);CS8632</NoWarn>
+  </PropertyGroup>
+
+  <PropertyGroup>
+    <PayloadPath Condition="'$(PayloadPath)' == ''">$(MSBuildProjectDirectory)\..\..\obj\aspnet-setup\payload.zip</PayloadPath>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Reference Include="System.IO.Compression" />
+    <Reference Include="System.IO.Compression.FileSystem" />
+    <Reference Include="System.Data" />
+  </ItemGroup>
+
+  <!-- 配布物が無いときもビルドは通す (起動すると「配布物が含まれていません」と出る) -->
+  <ItemGroup Condition="Exists('$(PayloadPath)')">
+    <EmbeddedResource Include="$(PayloadPath)" LogicalName="payload.zip" />
+  </ItemGroup>
+
+</Project>

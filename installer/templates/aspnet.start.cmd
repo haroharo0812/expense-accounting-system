@@ -16,13 +16,14 @@ rem 既に起動していたら二重に立ち上げず、ブラウザだけ開�
 powershell -NoProfile -Command "try{ Invoke-WebRequest http://localhost:5190/Login -UseBasicParsing -TimeoutSec 2 | Out-Null; exit 0 }catch{ exit 1 }" >nul 2>&1
 if not errorlevel 1 goto :already
 
-if not exist "ExpenseAccounting.Web.exe" goto :noexe
+if not exist "%~dp0ExpenseAccounting.Web.exe" goto :noexe
 
 echo サーバーを起動します。使い終わったらこの画面を閉じてください (Ctrl+C でも止まります)。
 echo.
 rem サーバーが応じるようになってからブラウザを開く
 start "" /b powershell -NoProfile -WindowStyle Hidden -Command "for($i=0;$i -lt 60;$i++){try{Invoke-WebRequest http://localhost:5190/Login -UseBasicParsing -TimeoutSec 2 | Out-Null; break}catch{Start-Sleep 1}}; Start-Process http://localhost:5190/"
-ExpenseAccounting.Web.exe
+rem フォルダ付きで呼ぶ (NoDefaultCurrentDirectoryInExePath が設定された PC では、今のフォルダの EXE を名前だけで探さないため)
+"%~dp0ExpenseAccounting.Web.exe"
 if errorlevel 1 goto :fail
 endlocal
 exit /b 0
