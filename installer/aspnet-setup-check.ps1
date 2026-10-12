@@ -2,7 +2,7 @@
 # (Windows PowerShell 5.1 で実行)。完了の画面で「今すぐ起動する」を付けたまま [完了] を押し、
 # インストール先の ExpenseAccounting.Web.exe でサーバーが起動し、http://localhost:5190/Login が応答することまで確かめる。
 # (サーバーは起動したまま残す。ブラウザでのログインは別に確かめる)
-#   powershell -NoProfile -File installerspnet-setup-check.ps1 -OutDir <撮影先>
+#   powershell -NoProfile -File installer\aspnet-setup-check.ps1 -OutDir <撮影先>
 param([string]$OutDir, [string]$Link = (Join-Path ([Environment]::GetFolderPath('Desktop')) 'ワークフロー型基幹システム (ASP.NET版) セットアップ v1.0.0.lnk'))
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Drawing, UIAutomationClient, UIAutomationTypes
