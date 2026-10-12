@@ -94,6 +94,22 @@ Entra ID のクライアント シークレットが入っているため)。ASP
 (`installer\templates\aspnet.appsettings.json`) を置き、作成の最後にシークレットらしい文字列が紛れていないかを検査します。
 `db\_setup` (SQL Server の導入メディア) と ASP.NET 版の `keys` (データ保護の鍵) も入れません。
 
+#### ASP.NET 版だけを入れるセットアップ EXE
+
+ASP.NET 版だけを配るときは、専用のセットアップ (`package\WorkflowKikanAspNet_Setup_v1.0.0.exe`、約 53 MB) を使えます。
+.NET ランタイムを同梱しているため、導入先に .NET は要りません。
+
+```
+pwsh -File installer\build-aspnet-setup.ps1    # 発行 → 雛形の設定と start.cmd → payload.zip → 埋め込み
+```
+
+- ウィザード: ようこそ → 設定 (インストール先・SQL Server・ショートカット) → 環境の確認 → インストール → 完了 (サーバーを起動してブラウザで開く)
+- インストール先は `%LOCALAPPDATA%\Programs\WorkflowKikanAspNet`。更新では `appsettings.json`・`keys`・証憑・出力を残して入れ替える
+- **データベースは作らない** (Windows フォーム版と共有。上の `WorkflowKikan_Setup` で作る)。環境の確認で統制 DB があるかを見る
+- 「インストールされているアプリ」から削除できる (データベースは消さない)
+- 画面を出さずに入れる: `WorkflowKikanAspNet_Setup_v1.0.0.exe /S [--dir パス] [--server インスタンス] [--no-shortcut] [--launch]` (ログは `%TEMP%\WorkflowKikanAspNet_Setup.log`)
+- 動作確認: `powershell -File installer\aspnet-setup-check.ps1 -OutDir <撮影先>` … デスクトップのショートカットからウィザードを最後まで操作し、サーバーが応答するところまで確かめる
+
 ### 2-1. インストーラーで導入する (開発フォルダから)
 
 **`install.cmd` をダブルクリック** します。次の 5 つを順に行います。
