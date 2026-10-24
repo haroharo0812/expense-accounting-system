@@ -91,6 +91,9 @@ public static class TestDatabases
         var moves = string.Join(", ", files.Select((f, i) =>
             $"MOVE N'{f.Logical.Replace("'", "''")}' TO N'{Path.Combine(data, target + (f.Type == "L" ? $"_log{i}.ldf" : $"_{i}.mdf"))}'"));
         master.Execute($"RESTORE DATABASE [{target}] FROM DISK = @F WITH REPLACE, {moves};", ("@F", file));
+
+        // 復元した DB は元の DB の設定を引き継ぐ（AUTO_CLOSE ON の頃のバックアップなら ON のまま）ので、OFF にし直す
+        master.Execute($"ALTER DATABASE [{target}] SET AUTO_CLOSE OFF;");
         try { File.Delete(file); } catch { /* SQL Server のフォルダは消せないことがある */ }
     }
 

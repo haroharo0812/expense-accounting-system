@@ -77,7 +77,9 @@ DECLARE @d nvarchar(200), @l nvarchar(200);
 SELECT @d = name FROM sys.master_files WHERE database_id = DB_ID(N'ExpenseAccountingDb') AND type = 0;
 SELECT @l = name FROM sys.master_files WHERE database_id = DB_ID(N'ExpenseAccountingDb') AND type = 1;
 DECLARE @mdf nvarchar(500) = @data + N'{TestDb}.mdf', @ldf nvarchar(500) = @data + N'{TestDb}_log.ldf';
-RESTORE DATABASE [{TestDb}] FROM DISK = @bak WITH MOVE @d TO @mdf, MOVE @l TO @ldf;");
+RESTORE DATABASE [{TestDb}] FROM DISK = @bak WITH MOVE @d TO @mdf, MOVE @l TO @ldf;
+-- 復元した DB は元の DB の設定（AUTO_CLOSE ON など）を引き継ぐので、OFF にし直す
+ALTER DATABASE [{TestDb}] SET AUTO_CLOSE OFF;");
     }
 
     public Database Db => new(ConnectionString);

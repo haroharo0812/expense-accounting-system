@@ -177,8 +177,13 @@ VALUES (@Server, @Db, @Year, @User);",
 
         // データベース名は識別子なのでパラメータにできない。角かっこで囲み、閉じかっこをエスケープする
         var safe = target.Database.Replace("]", "]]");
+
         using var cmd = new SqlCommand($"CREATE DATABASE [{safe}];", con);
         cmd.ExecuteNonQuery();
+
+        // SQL Server Express は新しい DB を AUTO_CLOSE ON で作るので、作った直後に OFF にする（使うたびに開き直して遅くなるのを防ぐ）
+        using var autoClose = new SqlCommand($"ALTER DATABASE [{safe}] SET AUTO_CLOSE OFF;", con);
+        autoClose.ExecuteNonQuery();
     }
 
     /// <summary>
