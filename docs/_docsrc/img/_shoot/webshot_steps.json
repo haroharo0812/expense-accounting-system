@@ -1,0 +1,2006 @@
+{
+ "out": "C:/Users/HideoA/Desktop/Calude/expense-accounting-system/docs/_docsrc/img/web",
+ "width": 1440,
+ "height": 900,
+ "steps": [
+  {
+   "goto": "http://localhost:5391/Login"
+  },
+  {
+   "wait": 800
+  },
+  {
+   "shot": "Login"
+  },
+  {
+   "fill": "#LoginId",
+   "value": "admin"
+  },
+  {
+   "fill": "#Password",
+   "value": "(デモ用の初期パスワード。README 参照)"
+  },
+  {
+   "click": "button[type=submit]"
+  },
+  {
+   "wait": 2500
+  },
+  {
+   "goto": "http://localhost:5391/Menu"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "eval": "(function(){var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);var n;while(n=w.nextNode()){if(/HideoArai|USERVANDLE/i.test(n.nodeValue)){n.nodeValue='（伏せ字）';}}document.querySelectorAll('[data-sort]').forEach(function(e){if(/HideoArai|USERVANDLE/i.test(e.getAttribute('data-sort')))e.setAttribute('data-sort','');});})()"
+  },
+  {
+   "shot": "Menu",
+   "full": true
+  },
+  {
+   "goto": "http://localhost:5391/Dashboard"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "eval": "(function(){var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);var n;while(n=w.nextNode()){if(/HideoArai|USERVANDLE/i.test(n.nodeValue)){n.nodeValue='（伏せ字）';}}document.querySelectorAll('[data-sort]').forEach(function(e){if(/HideoArai|USERVANDLE/i.test(e.getAttribute('data-sort')))e.setAttribute('data-sort','');});})()"
+  },
+  {
+   "shot": "Dashboard",
+   "full": true
+  },
+  {
+   "goto": "http://localhost:5391/ChangePassword"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "eval": "(function(){var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);var n;while(n=w.nextNode()){if(/HideoArai|USERVANDLE/i.test(n.nodeValue)){n.nodeValue='（伏せ字）';}}document.querySelectorAll('[data-sort]').forEach(function(e){if(/HideoArai|USERVANDLE/i.test(e.getAttribute('data-sort')))e.setAttribute('data-sort','');});})()"
+  },
+  {
+   "shot": "ChangePassword",
+   "full": true
+  },
+  {
+   "goto": "http://localhost:5391/Denied"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "eval": "(function(){var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);var n;while(n=w.nextNode()){if(/HideoArai|USERVANDLE/i.test(n.nodeValue)){n.nodeValue='（伏せ字）';}}document.querySelectorAll('[data-sort]').forEach(function(e){if(/HideoArai|USERVANDLE/i.test(e.getAttribute('data-sort')))e.setAttribute('data-sort','');});})()"
+  },
+  {
+   "shot": "Denied",
+   "full": true
+  },
+  {
+   "goto": "http://localhost:5391/Error"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "eval": "(function(){var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);var n;while(n=w.nextNode()){if(/HideoArai|USERVANDLE/i.test(n.nodeValue)){n.nodeValue='（伏せ字）';}}document.querySelectorAll('[data-sort]').forEach(function(e){if(/HideoArai|USERVANDLE/i.test(e.getAttribute('data-sort')))e.setAttribute('data-sort','');});})()"
+  },
+  {
+   "shot": "Error",
+   "full": true
+  },
+  {
+   "goto": "http://localhost:5391/Expense/Index"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "eval": "(function(){var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);var n;while(n=w.nextNode()){if(/HideoArai|USERVANDLE/i.test(n.nodeValue)){n.nodeValue='（伏せ字）';}}document.querySelectorAll('[data-sort]').forEach(function(e){if(/HideoArai|USERVANDLE/i.test(e.getAttribute('data-sort')))e.setAttribute('data-sort','');});})()"
+  },
+  {
+   "shot": "Expense_Index",
+   "full": true
+  },
+  {
+   "goto": "http://localhost:5391/Expense/Edit"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "eval": "(function(){var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);var n;while(n=w.nextNode()){if(/HideoArai|USERVANDLE/i.test(n.nodeValue)){n.nodeValue='（伏せ字）';}}document.querySelectorAll('[data-sort]').forEach(function(e){if(/HideoArai|USERVANDLE/i.test(e.getAttribute('data-sort')))e.setAttribute('data-sort','');});})()"
+  },
+  {
+   "shot": "Expense_Edit_new",
+   "full": true
+  },
+  {
+   "goto": "http://localhost:5391/Expense/Edit?Id=5"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "eval": "(function(){var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);var n;while(n=w.nextNode()){if(/HideoArai|USERVANDLE/i.test(n.nodeValue)){n.nodeValue='（伏せ字）';}}document.querySelectorAll('[data-sort]').forEach(function(e){if(/HideoArai|USERVANDLE/i.test(e.getAttribute('data-sort')))e.setAttribute('data-sort','');});})()"
+  },
+  {
+   "shot": "Expense_Edit",
+   "full": true
+  },
+  {
+   "goto": "http://localhost:5391/Expense/Detail?Id=9"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "eval": "(function(){var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);var n;while(n=w.nextNode()){if(/HideoArai|USERVANDLE/i.test(n.nodeValue)){n.nodeValue='（伏せ字）';}}document.querySelectorAll('[data-sort]').forEach(function(e){if(/HideoArai|USERVANDLE/i.test(e.getAttribute('data-sort')))e.setAttribute('data-sort','');});})()"
+  },
+  {
+   "shot": "Expense_Detail",
+   "full": true
+  },
+  {
+   "goto": "http://localhost:5391/General/Index"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "eval": "(function(){var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);var n;while(n=w.nextNode()){if(/HideoArai|USERVANDLE/i.test(n.nodeValue)){n.nodeValue='（伏せ字）';}}document.querySelectorAll('[data-sort]').forEach(function(e){if(/HideoArai|USERVANDLE/i.test(e.getAttribute('data-sort')))e.setAttribute('data-sort','');});})()"
+  },
+  {
+   "shot": "General_Index",
+   "full": true
+  },
+  {
+   "goto": "http://localhost:5391/General/New"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "eval": "(function(){var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);var n;while(n=w.nextNode()){if(/HideoArai|USERVANDLE/i.test(n.nodeValue)){n.nodeValue='（伏せ字）';}}document.querySelectorAll('[data-sort]').forEach(function(e){if(/HideoArai|USERVANDLE/i.test(e.getAttribute('data-sort')))e.setAttribute('data-sort','');});})()"
+  },
+  {
+   "shot": "General_New",
+   "full": true
+  },
+  {
+   "goto": "http://localhost:5391/General/Edit?Type=RINGI"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "eval": "(function(){var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);var n;while(n=w.nextNode()){if(/HideoArai|USERVANDLE/i.test(n.nodeValue)){n.nodeValue='（伏せ字）';}}document.querySelectorAll('[data-sort]').forEach(function(e){if(/HideoArai|USERVANDLE/i.test(e.getAttribute('data-sort')))e.setAttribute('data-sort','');});})()"
+  },
+  {
+   "shot": "General_Edit_new",
+   "full": true
+  },
+  {
+   "goto": "http://localhost:5391/General/Detail?Id=5"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "eval": "(function(){var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);var n;while(n=w.nextNode()){if(/HideoArai|USERVANDLE/i.test(n.nodeValue)){n.nodeValue='（伏せ字）';}}document.querySelectorAll('[data-sort]').forEach(function(e){if(/HideoArai|USERVANDLE/i.test(e.getAttribute('data-sort')))e.setAttribute('data-sort','');});})()"
+  },
+  {
+   "shot": "General_Detail",
+   "full": true
+  },
+  {
+   "goto": "http://localhost:5391/Approval/Index"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "eval": "(function(){var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);var n;while(n=w.nextNode()){if(/HideoArai|USERVANDLE/i.test(n.nodeValue)){n.nodeValue='（伏せ字）';}}document.querySelectorAll('[data-sort]').forEach(function(e){if(/HideoArai|USERVANDLE/i.test(e.getAttribute('data-sort')))e.setAttribute('data-sort','');});})()"
+  },
+  {
+   "shot": "Approval_Index",
+   "full": true
+  },
+  {
+   "goto": "http://localhost:5391/Tasks/Index"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "eval": "(function(){var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);var n;while(n=w.nextNode()){if(/HideoArai|USERVANDLE/i.test(n.nodeValue)){n.nodeValue='（伏せ字）';}}document.querySelectorAll('[data-sort]').forEach(function(e){if(/HideoArai|USERVANDLE/i.test(e.getAttribute('data-sort')))e.setAttribute('data-sort','');});})()"
+  },
+  {
+   "shot": "Tasks_Index",
+   "full": true
+  },
+  {
+   "goto": "http://localhost:5391/Tasks/Edit"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "eval": "(function(){var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);var n;while(n=w.nextNode()){if(/HideoArai|USERVANDLE/i.test(n.nodeValue)){n.nodeValue='（伏せ字）';}}document.querySelectorAll('[data-sort]').forEach(function(e){if(/HideoArai|USERVANDLE/i.test(e.getAttribute('data-sort')))e.setAttribute('data-sort','');});})()"
+  },
+  {
+   "shot": "Tasks_Edit_new",
+   "full": true
+  },
+  {
+   "goto": "http://localhost:5391/Tasks/Edit?Id=6"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "eval": "(function(){var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);var n;while(n=w.nextNode()){if(/HideoArai|USERVANDLE/i.test(n.nodeValue)){n.nodeValue='（伏せ字）';}}document.querySelectorAll('[data-sort]').forEach(function(e){if(/HideoArai|USERVANDLE/i.test(e.getAttribute('data-sort')))e.setAttribute('data-sort','');});})()"
+  },
+  {
+   "shot": "Tasks_Edit",
+   "full": true
+  },
+  {
+   "goto": "http://localhost:5391/Tasks/Assign?Id=6"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "eval": "(function(){var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);var n;while(n=w.nextNode()){if(/HideoArai|USERVANDLE/i.test(n.nodeValue)){n.nodeValue='（伏せ字）';}}document.querySelectorAll('[data-sort]').forEach(function(e){if(/HideoArai|USERVANDLE/i.test(e.getAttribute('data-sort')))e.setAttribute('data-sort','');});})()"
+  },
+  {
+   "shot": "Tasks_Assign",
+   "full": true
+  },
+  {
+   "goto": "http://localhost:5391/Tasks/Progress?Id=6"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "eval": "(function(){var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);var n;while(n=w.nextNode()){if(/HideoArai|USERVANDLE/i.test(n.nodeValue)){n.nodeValue='（伏せ字）';}}document.querySelectorAll('[data-sort]').forEach(function(e){if(/HideoArai|USERVANDLE/i.test(e.getAttribute('data-sort')))e.setAttribute('data-sort','');});})()"
+  },
+  {
+   "shot": "Tasks_Progress",
+   "full": true
+  },
+  {
+   "goto": "http://localhost:5391/Board/Index"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "eval": "(function(){var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);var n;while(n=w.nextNode()){if(/HideoArai|USERVANDLE/i.test(n.nodeValue)){n.nodeValue='（伏せ字）';}}document.querySelectorAll('[data-sort]').forEach(function(e){if(/HideoArai|USERVANDLE/i.test(e.getAttribute('data-sort')))e.setAttribute('data-sort','');});})()"
+  },
+  {
+   "shot": "Board_Index",
+   "full": true
+  },
+  {
+   "goto": "http://localhost:5391/Board/Edit"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "eval": "(function(){var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);var n;while(n=w.nextNode()){if(/HideoArai|USERVANDLE/i.test(n.nodeValue)){n.nodeValue='（伏せ字）';}}document.querySelectorAll('[data-sort]').forEach(function(e){if(/HideoArai|USERVANDLE/i.test(e.getAttribute('data-sort')))e.setAttribute('data-sort','');});})()"
+  },
+  {
+   "shot": "Board_Edit",
+   "full": true
+  },
+  {
+   "goto": "http://localhost:5391/Board/Readers?Id=5"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "eval": "(function(){var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);var n;while(n=w.nextNode()){if(/HideoArai|USERVANDLE/i.test(n.nodeValue)){n.nodeValue='（伏せ字）';}}document.querySelectorAll('[data-sort]').forEach(function(e){if(/HideoArai|USERVANDLE/i.test(e.getAttribute('data-sort')))e.setAttribute('data-sort','');});})()"
+  },
+  {
+   "shot": "Board_Readers",
+   "full": true
+  },
+  {
+   "goto": "http://localhost:5391/Sales/Products"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "eval": "(function(){var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);var n;while(n=w.nextNode()){if(/HideoArai|USERVANDLE/i.test(n.nodeValue)){n.nodeValue='（伏せ字）';}}document.querySelectorAll('[data-sort]').forEach(function(e){if(/HideoArai|USERVANDLE/i.test(e.getAttribute('data-sort')))e.setAttribute('data-sort','');});})()"
+  },
+  {
+   "shot": "Sales_Products",
+   "full": true
+  },
+  {
+   "goto": "http://localhost:5391/Sales/ProductEdit?Code=B1010"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "eval": "(function(){var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);var n;while(n=w.nextNode()){if(/HideoArai|USERVANDLE/i.test(n.nodeValue)){n.nodeValue='（伏せ字）';}}document.querySelectorAll('[data-sort]').forEach(function(e){if(/HideoArai|USERVANDLE/i.test(e.getAttribute('data-sort')))e.setAttribute('data-sort','');});})()"
+  },
+  {
+   "shot": "Sales_ProductEdit",
+   "full": true
+  },
+  {
+   "goto": "http://localhost:5391/Sales/Quotations"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "eval": "(function(){var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);var n;while(n=w.nextNode()){if(/HideoArai|USERVANDLE/i.test(n.nodeValue)){n.nodeValue='（伏せ字）';}}document.querySelectorAll('[data-sort]').forEach(function(e){if(/HideoArai|USERVANDLE/i.test(e.getAttribute('data-sort')))e.setAttribute('data-sort','');});})()"
+  },
+  {
+   "shot": "Sales_Quotations",
+   "full": true
+  },
+  {
+   "goto": "http://localhost:5391/Sales/QuotationEdit?Id=3"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "eval": "(function(){var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);var n;while(n=w.nextNode()){if(/HideoArai|USERVANDLE/i.test(n.nodeValue)){n.nodeValue='（伏せ字）';}}document.querySelectorAll('[data-sort]').forEach(function(e){if(/HideoArai|USERVANDLE/i.test(e.getAttribute('data-sort')))e.setAttribute('data-sort','');});})()"
+  },
+  {
+   "shot": "Sales_QuotationEdit",
+   "full": true
+  },
+  {
+   "goto": "http://localhost:5391/Sales/Profit"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "eval": "(function(){var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);var n;while(n=w.nextNode()){if(/HideoArai|USERVANDLE/i.test(n.nodeValue)){n.nodeValue='（伏せ字）';}}document.querySelectorAll('[data-sort]').forEach(function(e){if(/HideoArai|USERVANDLE/i.test(e.getAttribute('data-sort')))e.setAttribute('data-sort','');});})()"
+  },
+  {
+   "shot": "Sales_Profit",
+   "full": true
+  },
+  {
+   "goto": "http://localhost:5391/Sales/Invoices"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "eval": "(function(){var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);var n;while(n=w.nextNode()){if(/HideoArai|USERVANDLE/i.test(n.nodeValue)){n.nodeValue='（伏せ字）';}}document.querySelectorAll('[data-sort]').forEach(function(e){if(/HideoArai|USERVANDLE/i.test(e.getAttribute('data-sort')))e.setAttribute('data-sort','');});})()"
+  },
+  {
+   "shot": "Sales_Invoices",
+   "full": true
+  },
+  {
+   "goto": "http://localhost:5391/Sales/InvoiceEdit"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "eval": "(function(){var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);var n;while(n=w.nextNode()){if(/HideoArai|USERVANDLE/i.test(n.nodeValue)){n.nodeValue='（伏せ字）';}}document.querySelectorAll('[data-sort]').forEach(function(e){if(/HideoArai|USERVANDLE/i.test(e.getAttribute('data-sort')))e.setAttribute('data-sort','');});})()"
+  },
+  {
+   "shot": "Sales_InvoiceEdit_new",
+   "full": true
+  },
+  {
+   "goto": "http://localhost:5391/Sales/Receipts"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "eval": "(function(){var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);var n;while(n=w.nextNode()){if(/HideoArai|USERVANDLE/i.test(n.nodeValue)){n.nodeValue='（伏せ字）';}}document.querySelectorAll('[data-sort]').forEach(function(e){if(/HideoArai|USERVANDLE/i.test(e.getAttribute('data-sort')))e.setAttribute('data-sort','');});})()"
+  },
+  {
+   "shot": "Sales_Receipts",
+   "full": true
+  },
+  {
+   "goto": "http://localhost:5391/Sales/ReceiptEdit"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "eval": "(function(){var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);var n;while(n=w.nextNode()){if(/HideoArai|USERVANDLE/i.test(n.nodeValue)){n.nodeValue='（伏せ字）';}}document.querySelectorAll('[data-sort]').forEach(function(e){if(/HideoArai|USERVANDLE/i.test(e.getAttribute('data-sort')))e.setAttribute('data-sort','');});})()"
+  },
+  {
+   "shot": "Sales_ReceiptEdit_new",
+   "full": true
+  },
+  {
+   "goto": "http://localhost:5391/Sales/EbImport"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "eval": "(function(){var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);var n;while(n=w.nextNode()){if(/HideoArai|USERVANDLE/i.test(n.nodeValue)){n.nodeValue='（伏せ字）';}}document.querySelectorAll('[data-sort]').forEach(function(e){if(/HideoArai|USERVANDLE/i.test(e.getAttribute('data-sort')))e.setAttribute('data-sort','');});})()"
+  },
+  {
+   "shot": "Sales_EbImport",
+   "full": true
+  },
+  {
+   "goto": "http://localhost:5391/Sales/EbImport?Tab=accounts&Format=ZENGIN200&From=2026-07-25&To=2026-10-25"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "eval": "(function(){var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);var n;while(n=w.nextNode()){if(/HideoArai|USERVANDLE/i.test(n.nodeValue)){n.nodeValue='（伏せ字）';}}document.querySelectorAll('[data-sort]').forEach(function(e){if(/HideoArai|USERVANDLE/i.test(e.getAttribute('data-sort')))e.setAttribute('data-sort','');});})()"
+  },
+  {
+   "shot": "Sales_EbImport__登録済みの名義",
+   "full": true
+  },
+  {
+   "goto": "http://localhost:5391/Sales/EbImport?Tab=unknown&Format=ZENGIN200&From=2026-07-25&To=2026-10-25"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "eval": "(function(){var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);var n;while(n=w.nextNode()){if(/HideoArai|USERVANDLE/i.test(n.nodeValue)){n.nodeValue='（伏せ字）';}}document.querySelectorAll('[data-sort]').forEach(function(e){if(/HideoArai|USERVANDLE/i.test(e.getAttribute('data-sort')))e.setAttribute('data-sort','');});})()"
+  },
+  {
+   "shot": "Sales_EbImport__不明一覧",
+   "full": true
+  },
+  {
+   "goto": "http://localhost:5391/Sales/EbFormat"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "eval": "(function(){var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);var n;while(n=w.nextNode()){if(/HideoArai|USERVANDLE/i.test(n.nodeValue)){n.nodeValue='（伏せ字）';}}document.querySelectorAll('[data-sort]').forEach(function(e){if(/HideoArai|USERVANDLE/i.test(e.getAttribute('data-sort')))e.setAttribute('data-sort','');});})()"
+  },
+  {
+   "shot": "Sales_EbFormat",
+   "full": true
+  },
+  {
+   "goto": "http://localhost:5391/Sales/EbFormatEdit?Code=CSV_STD"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "eval": "(function(){var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);var n;while(n=w.nextNode()){if(/HideoArai|USERVANDLE/i.test(n.nodeValue)){n.nodeValue='（伏せ字）';}}document.querySelectorAll('[data-sort]').forEach(function(e){if(/HideoArai|USERVANDLE/i.test(e.getAttribute('data-sort')))e.setAttribute('data-sort','');});})()"
+  },
+  {
+   "shot": "Sales_EbFormatEdit",
+   "full": true
+  },
+  {
+   "goto": "http://localhost:5391/Sales/EbAccountEdit"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "eval": "(function(){var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);var n;while(n=w.nextNode()){if(/HideoArai|USERVANDLE/i.test(n.nodeValue)){n.nodeValue='（伏せ字）';}}document.querySelectorAll('[data-sort]').forEach(function(e){if(/HideoArai|USERVANDLE/i.test(e.getAttribute('data-sort')))e.setAttribute('data-sort','');});})()"
+  },
+  {
+   "shot": "Sales_EbAccountEdit",
+   "full": true
+  },
+  {
+   "goto": "http://localhost:5391/Procurement/Quotations"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "eval": "(function(){var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);var n;while(n=w.nextNode()){if(/HideoArai|USERVANDLE/i.test(n.nodeValue)){n.nodeValue='（伏せ字）';}}document.querySelectorAll('[data-sort]').forEach(function(e){if(/HideoArai|USERVANDLE/i.test(e.getAttribute('data-sort')))e.setAttribute('data-sort','');});})()"
+  },
+  {
+   "shot": "Proc_Quotations",
+   "full": true
+  },
+  {
+   "goto": "http://localhost:5391/Procurement/QuotationEdit"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "eval": "(function(){var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);var n;while(n=w.nextNode()){if(/HideoArai|USERVANDLE/i.test(n.nodeValue)){n.nodeValue='（伏せ字）';}}document.querySelectorAll('[data-sort]').forEach(function(e){if(/HideoArai|USERVANDLE/i.test(e.getAttribute('data-sort')))e.setAttribute('data-sort','');});})()"
+  },
+  {
+   "shot": "Proc_QuotationEdit",
+   "full": true
+  },
+  {
+   "goto": "http://localhost:5391/Procurement/Orders"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "eval": "(function(){var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);var n;while(n=w.nextNode()){if(/HideoArai|USERVANDLE/i.test(n.nodeValue)){n.nodeValue='（伏せ字）';}}document.querySelectorAll('[data-sort]').forEach(function(e){if(/HideoArai|USERVANDLE/i.test(e.getAttribute('data-sort')))e.setAttribute('data-sort','');});})()"
+  },
+  {
+   "shot": "Proc_Orders",
+   "full": true
+  },
+  {
+   "goto": "http://localhost:5391/Procurement/OrderEdit?Id=5"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "eval": "(function(){var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);var n;while(n=w.nextNode()){if(/HideoArai|USERVANDLE/i.test(n.nodeValue)){n.nodeValue='（伏せ字）';}}document.querySelectorAll('[data-sort]').forEach(function(e){if(/HideoArai|USERVANDLE/i.test(e.getAttribute('data-sort')))e.setAttribute('data-sort','');});})()"
+  },
+  {
+   "shot": "Proc_OrderEdit",
+   "full": true
+  },
+  {
+   "goto": "http://localhost:5391/Procurement/Edi"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "eval": "(function(){var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);var n;while(n=w.nextNode()){if(/HideoArai|USERVANDLE/i.test(n.nodeValue)){n.nodeValue='（伏せ字）';}}document.querySelectorAll('[data-sort]').forEach(function(e){if(/HideoArai|USERVANDLE/i.test(e.getAttribute('data-sort')))e.setAttribute('data-sort','');});})()"
+  },
+  {
+   "shot": "Proc_Edi",
+   "full": true
+  },
+  {
+   "goto": "http://localhost:5391/Procurement/Edi?tab=log"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "eval": "(function(){var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);var n;while(n=w.nextNode()){if(/HideoArai|USERVANDLE/i.test(n.nodeValue)){n.nodeValue='（伏せ字）';}}document.querySelectorAll('[data-sort]').forEach(function(e){if(/HideoArai|USERVANDLE/i.test(e.getAttribute('data-sort')))e.setAttribute('data-sort','');});})()"
+  },
+  {
+   "shot": "Proc_Edi__実行ログ",
+   "full": true
+  },
+  {
+   "goto": "http://localhost:5391/Procurement/EdiInterfaceEdit?Code=EDI-PO-01"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "eval": "(function(){var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);var n;while(n=w.nextNode()){if(/HideoArai|USERVANDLE/i.test(n.nodeValue)){n.nodeValue='（伏せ字）';}}document.querySelectorAll('[data-sort]').forEach(function(e){if(/HideoArai|USERVANDLE/i.test(e.getAttribute('data-sort')))e.setAttribute('data-sort','');});})()"
+  },
+  {
+   "shot": "Proc_EdiInterfaceEdit",
+   "full": true
+  },
+  {
+   "goto": "http://localhost:5391/Procurement/EdiJob?Id=58"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "eval": "(function(){var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);var n;while(n=w.nextNode()){if(/HideoArai|USERVANDLE/i.test(n.nodeValue)){n.nodeValue='（伏せ字）';}}document.querySelectorAll('[data-sort]').forEach(function(e){if(/HideoArai|USERVANDLE/i.test(e.getAttribute('data-sort')))e.setAttribute('data-sort','');});})()"
+  },
+  {
+   "shot": "Proc_EdiJob",
+   "full": true
+  },
+  {
+   "goto": "http://localhost:5391/Construction/Projects"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "eval": "(function(){var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);var n;while(n=w.nextNode()){if(/HideoArai|USERVANDLE/i.test(n.nodeValue)){n.nodeValue='（伏せ字）';}}document.querySelectorAll('[data-sort]').forEach(function(e){if(/HideoArai|USERVANDLE/i.test(e.getAttribute('data-sort')))e.setAttribute('data-sort','');});})()"
+  },
+  {
+   "shot": "Const_Projects",
+   "full": true
+  },
+  {
+   "goto": "http://localhost:5391/Construction/ProjectEdit?Id=4"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "eval": "(function(){var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);var n;while(n=w.nextNode()){if(/HideoArai|USERVANDLE/i.test(n.nodeValue)){n.nodeValue='（伏せ字）';}}document.querySelectorAll('[data-sort]').forEach(function(e){if(/HideoArai|USERVANDLE/i.test(e.getAttribute('data-sort')))e.setAttribute('data-sort','');});})()"
+  },
+  {
+   "shot": "Const_ProjectEdit",
+   "full": true
+  },
+  {
+   "goto": "http://localhost:5391/Construction/ProjectBudget?ProjectId=3"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "eval": "(function(){var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);var n;while(n=w.nextNode()){if(/HideoArai|USERVANDLE/i.test(n.nodeValue)){n.nodeValue='（伏せ字）';}}document.querySelectorAll('[data-sort]').forEach(function(e){if(/HideoArai|USERVANDLE/i.test(e.getAttribute('data-sort')))e.setAttribute('data-sort','');});})()"
+  },
+  {
+   "shot": "Const_ProjectBudget",
+   "full": true
+  },
+  {
+   "goto": "http://localhost:5391/Construction/Estimates"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "eval": "(function(){var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);var n;while(n=w.nextNode()){if(/HideoArai|USERVANDLE/i.test(n.nodeValue)){n.nodeValue='（伏せ字）';}}document.querySelectorAll('[data-sort]').forEach(function(e){if(/HideoArai|USERVANDLE/i.test(e.getAttribute('data-sort')))e.setAttribute('data-sort','');});})()"
+  },
+  {
+   "shot": "Const_Estimates",
+   "full": true
+  },
+  {
+   "goto": "http://localhost:5391/Construction/EstimateEdit?Id=1"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "eval": "(function(){var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);var n;while(n=w.nextNode()){if(/HideoArai|USERVANDLE/i.test(n.nodeValue)){n.nodeValue='（伏せ字）';}}document.querySelectorAll('[data-sort]').forEach(function(e){if(/HideoArai|USERVANDLE/i.test(e.getAttribute('data-sort')))e.setAttribute('data-sort','');});})()"
+  },
+  {
+   "shot": "Const_EstimateEdit",
+   "full": true
+  },
+  {
+   "goto": "http://localhost:5391/Construction/Acceptance"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "eval": "(function(){var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);var n;while(n=w.nextNode()){if(/HideoArai|USERVANDLE/i.test(n.nodeValue)){n.nodeValue='（伏せ字）';}}document.querySelectorAll('[data-sort]').forEach(function(e){if(/HideoArai|USERVANDLE/i.test(e.getAttribute('data-sort')))e.setAttribute('data-sort','');});})()"
+  },
+  {
+   "shot": "Const_Acceptance",
+   "full": true
+  },
+  {
+   "goto": "http://localhost:5391/Construction/Labor"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "eval": "(function(){var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);var n;while(n=w.nextNode()){if(/HideoArai|USERVANDLE/i.test(n.nodeValue)){n.nodeValue='（伏せ字）';}}document.querySelectorAll('[data-sort]').forEach(function(e){if(/HideoArai|USERVANDLE/i.test(e.getAttribute('data-sort')))e.setAttribute('data-sort','');});})()"
+  },
+  {
+   "shot": "Const_Labor",
+   "full": true
+  },
+  {
+   "goto": "http://localhost:5391/Construction/Progress"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "eval": "(function(){var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);var n;while(n=w.nextNode()){if(/HideoArai|USERVANDLE/i.test(n.nodeValue)){n.nodeValue='（伏せ字）';}}document.querySelectorAll('[data-sort]').forEach(function(e){if(/HideoArai|USERVANDLE/i.test(e.getAttribute('data-sort')))e.setAttribute('data-sort','');});})()"
+  },
+  {
+   "shot": "Const_Progress",
+   "full": true
+  },
+  {
+   "goto": "http://localhost:5391/Construction/ProgressEdit?ProjectId=4&Period=202611"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "eval": "(function(){var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);var n;while(n=w.nextNode()){if(/HideoArai|USERVANDLE/i.test(n.nodeValue)){n.nodeValue='（伏せ字）';}}document.querySelectorAll('[data-sort]').forEach(function(e){if(/HideoArai|USERVANDLE/i.test(e.getAttribute('data-sort')))e.setAttribute('data-sort','');});})()"
+  },
+  {
+   "shot": "Const_ProgressEdit",
+   "full": true
+  },
+  {
+   "goto": "http://localhost:5391/Construction/Cost"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "eval": "(function(){var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);var n;while(n=w.nextNode()){if(/HideoArai|USERVANDLE/i.test(n.nodeValue)){n.nodeValue='（伏せ字）';}}document.querySelectorAll('[data-sort]').forEach(function(e){if(/HideoArai|USERVANDLE/i.test(e.getAttribute('data-sort')))e.setAttribute('data-sort','');});})()"
+  },
+  {
+   "shot": "Const_Cost",
+   "full": true
+  },
+  {
+   "goto": "http://localhost:5391/Construction/Keishin"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "eval": "(function(){var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);var n;while(n=w.nextNode()){if(/HideoArai|USERVANDLE/i.test(n.nodeValue)){n.nodeValue='（伏せ字）';}}document.querySelectorAll('[data-sort]').forEach(function(e){if(/HideoArai|USERVANDLE/i.test(e.getAttribute('data-sort')))e.setAttribute('data-sort','');});})()"
+  },
+  {
+   "shot": "Const_Keishin",
+   "full": true
+  },
+  {
+   "goto": "http://localhost:5391/Construction/Keishin?id=1&tab=rules"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "eval": "(function(){var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);var n;while(n=w.nextNode()){if(/HideoArai|USERVANDLE/i.test(n.nodeValue)){n.nodeValue='（伏せ字）';}}document.querySelectorAll('[data-sort]').forEach(function(e){if(/HideoArai|USERVANDLE/i.test(e.getAttribute('data-sort')))e.setAttribute('data-sort','');});})()"
+  },
+  {
+   "shot": "Const_Keishin__評点の換算表",
+   "full": true
+  },
+  {
+   "goto": "http://localhost:5391/Construction/Keishin?id=1&tab=projects"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "eval": "(function(){var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);var n;while(n=w.nextNode()){if(/HideoArai|USERVANDLE/i.test(n.nodeValue)){n.nodeValue='（伏せ字）';}}document.querySelectorAll('[data-sort]').forEach(function(e){if(/HideoArai|USERVANDLE/i.test(e.getAttribute('data-sort')))e.setAttribute('data-sort','');});})()"
+  },
+  {
+   "shot": "Const_Keishin__工事経歴",
+   "full": true
+  },
+  {
+   "goto": "http://localhost:5391/Construction/Keishin?id=1&tab=roster"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "eval": "(function(){var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);var n;while(n=w.nextNode()){if(/HideoArai|USERVANDLE/i.test(n.nodeValue)){n.nodeValue='（伏せ字）';}}document.querySelectorAll('[data-sort]').forEach(function(e){if(/HideoArai|USERVANDLE/i.test(e.getAttribute('data-sort')))e.setAttribute('data-sort','');});})()"
+  },
+  {
+   "shot": "Const_Keishin__技術職員名簿",
+   "full": true
+  },
+  {
+   "goto": "http://localhost:5391/Construction/Keishin?id=1&tab=engineers"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "eval": "(function(){var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);var n;while(n=w.nextNode()){if(/HideoArai|USERVANDLE/i.test(n.nodeValue)){n.nodeValue='（伏せ字）';}}document.querySelectorAll('[data-sort]').forEach(function(e){if(/HideoArai|USERVANDLE/i.test(e.getAttribute('data-sort')))e.setAttribute('data-sort','');});})()"
+  },
+  {
+   "shot": "Const_Keishin__技術職員集計",
+   "full": true
+  },
+  {
+   "goto": "http://localhost:5391/Construction/EngineerEdit?Id=8"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "eval": "(function(){var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);var n;while(n=w.nextNode()){if(/HideoArai|USERVANDLE/i.test(n.nodeValue)){n.nodeValue='（伏せ字）';}}document.querySelectorAll('[data-sort]').forEach(function(e){if(/HideoArai|USERVANDLE/i.test(e.getAttribute('data-sort')))e.setAttribute('data-sort','');});})()"
+  },
+  {
+   "shot": "Const_EngineerEdit",
+   "full": true
+  },
+  {
+   "goto": "http://localhost:5391/Manufacturing/Processes"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "eval": "(function(){var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);var n;while(n=w.nextNode()){if(/HideoArai|USERVANDLE/i.test(n.nodeValue)){n.nodeValue='（伏せ字）';}}document.querySelectorAll('[data-sort]').forEach(function(e){if(/HideoArai|USERVANDLE/i.test(e.getAttribute('data-sort')))e.setAttribute('data-sort','');});})()"
+  },
+  {
+   "shot": "Mfg_Processes",
+   "full": true
+  },
+  {
+   "goto": "http://localhost:5391/Manufacturing/ProcessEdit?Code=P10"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "eval": "(function(){var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);var n;while(n=w.nextNode()){if(/HideoArai|USERVANDLE/i.test(n.nodeValue)){n.nodeValue='（伏せ字）';}}document.querySelectorAll('[data-sort]').forEach(function(e){if(/HideoArai|USERVANDLE/i.test(e.getAttribute('data-sort')))e.setAttribute('data-sort','');});})()"
+  },
+  {
+   "shot": "Mfg_ProcessEdit",
+   "full": true
+  },
+  {
+   "goto": "http://localhost:5391/Manufacturing/Plan"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "eval": "(function(){var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);var n;while(n=w.nextNode()){if(/HideoArai|USERVANDLE/i.test(n.nodeValue)){n.nodeValue='（伏せ字）';}}document.querySelectorAll('[data-sort]').forEach(function(e){if(/HideoArai|USERVANDLE/i.test(e.getAttribute('data-sort')))e.setAttribute('data-sort','');});})()"
+  },
+  {
+   "shot": "Mfg_Plan",
+   "full": true
+  },
+  {
+   "goto": "http://localhost:5391/Manufacturing/PlanEdit?Id=5"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "eval": "(function(){var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);var n;while(n=w.nextNode()){if(/HideoArai|USERVANDLE/i.test(n.nodeValue)){n.nodeValue='（伏せ字）';}}document.querySelectorAll('[data-sort]').forEach(function(e){if(/HideoArai|USERVANDLE/i.test(e.getAttribute('data-sort')))e.setAttribute('data-sort','');});})()"
+  },
+  {
+   "shot": "Mfg_PlanEdit",
+   "full": true
+  },
+  {
+   "goto": "http://localhost:5391/Manufacturing/Mrp"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "eval": "(function(){var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);var n;while(n=w.nextNode()){if(/HideoArai|USERVANDLE/i.test(n.nodeValue)){n.nodeValue='（伏せ字）';}}document.querySelectorAll('[data-sort]').forEach(function(e){if(/HideoArai|USERVANDLE/i.test(e.getAttribute('data-sort')))e.setAttribute('data-sort','');});})()"
+  },
+  {
+   "shot": "Mfg_Mrp",
+   "full": true
+  },
+  {
+   "goto": "http://localhost:5391/Manufacturing/Load"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "eval": "(function(){var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);var n;while(n=w.nextNode()){if(/HideoArai|USERVANDLE/i.test(n.nodeValue)){n.nodeValue='（伏せ字）';}}document.querySelectorAll('[data-sort]').forEach(function(e){if(/HideoArai|USERVANDLE/i.test(e.getAttribute('data-sort')))e.setAttribute('data-sort','');});})()"
+  },
+  {
+   "shot": "Mfg_Load",
+   "full": true
+  },
+  {
+   "goto": "http://localhost:5391/Manufacturing/Lots"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "eval": "(function(){var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);var n;while(n=w.nextNode()){if(/HideoArai|USERVANDLE/i.test(n.nodeValue)){n.nodeValue='（伏せ字）';}}document.querySelectorAll('[data-sort]').forEach(function(e){if(/HideoArai|USERVANDLE/i.test(e.getAttribute('data-sort')))e.setAttribute('data-sort','');});})()"
+  },
+  {
+   "shot": "Mfg_Lots",
+   "full": true
+  },
+  {
+   "goto": "http://localhost:5391/Manufacturing/LotEdit?Id=3"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "eval": "(function(){var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);var n;while(n=w.nextNode()){if(/HideoArai|USERVANDLE/i.test(n.nodeValue)){n.nodeValue='（伏せ字）';}}document.querySelectorAll('[data-sort]').forEach(function(e){if(/HideoArai|USERVANDLE/i.test(e.getAttribute('data-sort')))e.setAttribute('data-sort','');});})()"
+  },
+  {
+   "shot": "Mfg_LotEdit",
+   "full": true
+  },
+  {
+   "goto": "http://localhost:5391/Manufacturing/Subcontract"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "eval": "(function(){var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);var n;while(n=w.nextNode()){if(/HideoArai|USERVANDLE/i.test(n.nodeValue)){n.nodeValue='（伏せ字）';}}document.querySelectorAll('[data-sort]').forEach(function(e){if(/HideoArai|USERVANDLE/i.test(e.getAttribute('data-sort')))e.setAttribute('data-sort','');});})()"
+  },
+  {
+   "shot": "Mfg_Subcontract",
+   "full": true
+  },
+  {
+   "goto": "http://localhost:5391/Manufacturing/SubcontractEdit?Id=1"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "eval": "(function(){var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);var n;while(n=w.nextNode()){if(/HideoArai|USERVANDLE/i.test(n.nodeValue)){n.nodeValue='（伏せ字）';}}document.querySelectorAll('[data-sort]').forEach(function(e){if(/HideoArai|USERVANDLE/i.test(e.getAttribute('data-sort')))e.setAttribute('data-sort','');});})()"
+  },
+  {
+   "shot": "Mfg_SubcontractEdit",
+   "full": true
+  },
+  {
+   "goto": "http://localhost:5391/Manufacturing/SubcontractReceive?Id=1"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "eval": "(function(){var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);var n;while(n=w.nextNode()){if(/HideoArai|USERVANDLE/i.test(n.nodeValue)){n.nodeValue='（伏せ字）';}}document.querySelectorAll('[data-sort]').forEach(function(e){if(/HideoArai|USERVANDLE/i.test(e.getAttribute('data-sort')))e.setAttribute('data-sort','');});})()"
+  },
+  {
+   "shot": "Mfg_SubcontractReceive",
+   "full": true
+  },
+  {
+   "goto": "http://localhost:5391/Manufacturing/Inventory"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "eval": "(function(){var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);var n;while(n=w.nextNode()){if(/HideoArai|USERVANDLE/i.test(n.nodeValue)){n.nodeValue='（伏せ字）';}}document.querySelectorAll('[data-sort]').forEach(function(e){if(/HideoArai|USERVANDLE/i.test(e.getAttribute('data-sort')))e.setAttribute('data-sort','');});})()"
+  },
+  {
+   "shot": "Mfg_Inventory",
+   "full": true
+  },
+  {
+   "goto": "http://localhost:5391/Spa/Stores"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "eval": "(function(){var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);var n;while(n=w.nextNode()){if(/HideoArai|USERVANDLE/i.test(n.nodeValue)){n.nodeValue='（伏せ字）';}}document.querySelectorAll('[data-sort]').forEach(function(e){if(/HideoArai|USERVANDLE/i.test(e.getAttribute('data-sort')))e.setAttribute('data-sort','');});})()"
+  },
+  {
+   "shot": "Spa_Stores",
+   "full": true
+  },
+  {
+   "goto": "http://localhost:5391/Spa/SalesPlan"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "eval": "(function(){var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);var n;while(n=w.nextNode()){if(/HideoArai|USERVANDLE/i.test(n.nodeValue)){n.nodeValue='（伏せ字）';}}document.querySelectorAll('[data-sort]').forEach(function(e){if(/HideoArai|USERVANDLE/i.test(e.getAttribute('data-sort')))e.setAttribute('data-sort','');});})()"
+  },
+  {
+   "shot": "Spa_SalesPlan",
+   "full": true
+  },
+  {
+   "goto": "http://localhost:5391/Spa/SellThrough"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "eval": "(function(){var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);var n;while(n=w.nextNode()){if(/HideoArai|USERVANDLE/i.test(n.nodeValue)){n.nodeValue='（伏せ字）';}}document.querySelectorAll('[data-sort]').forEach(function(e){if(/HideoArai|USERVANDLE/i.test(e.getAttribute('data-sort')))e.setAttribute('data-sort','');});})()"
+  },
+  {
+   "shot": "Spa_SellThrough",
+   "full": true
+  },
+  {
+   "goto": "http://localhost:5391/Accounting/Opening"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "eval": "(function(){var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);var n;while(n=w.nextNode()){if(/HideoArai|USERVANDLE/i.test(n.nodeValue)){n.nodeValue='（伏せ字）';}}document.querySelectorAll('[data-sort]').forEach(function(e){if(/HideoArai|USERVANDLE/i.test(e.getAttribute('data-sort')))e.setAttribute('data-sort','');});})()"
+  },
+  {
+   "shot": "Acc_Opening",
+   "full": true
+  },
+  {
+   "goto": "http://localhost:5391/Accounting/Journalize"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "eval": "(function(){var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);var n;while(n=w.nextNode()){if(/HideoArai|USERVANDLE/i.test(n.nodeValue)){n.nodeValue='（伏せ字）';}}document.querySelectorAll('[data-sort]').forEach(function(e){if(/HideoArai|USERVANDLE/i.test(e.getAttribute('data-sort')))e.setAttribute('data-sort','');});})()"
+  },
+  {
+   "shot": "Acc_Journalize",
+   "full": true
+  },
+  {
+   "goto": "http://localhost:5391/Accounting/JournalPreview?RequestId=9"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "eval": "(function(){var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);var n;while(n=w.nextNode()){if(/HideoArai|USERVANDLE/i.test(n.nodeValue)){n.nodeValue='（伏せ字）';}}document.querySelectorAll('[data-sort]').forEach(function(e){if(/HideoArai|USERVANDLE/i.test(e.getAttribute('data-sort')))e.setAttribute('data-sort','');});})()"
+  },
+  {
+   "shot": "Acc_JournalPreview",
+   "full": true
+  },
+  {
+   "goto": "http://localhost:5391/Accounting/Voucher"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "eval": "(function(){var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);var n;while(n=w.nextNode()){if(/HideoArai|USERVANDLE/i.test(n.nodeValue)){n.nodeValue='（伏せ字）';}}document.querySelectorAll('[data-sort]').forEach(function(e){if(/HideoArai|USERVANDLE/i.test(e.getAttribute('data-sort')))e.setAttribute('data-sort','');});})()"
+  },
+  {
+   "shot": "Acc_Voucher",
+   "full": true
+  },
+  {
+   "goto": "http://localhost:5391/Accounting/Journals"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "eval": "(function(){var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);var n;while(n=w.nextNode()){if(/HideoArai|USERVANDLE/i.test(n.nodeValue)){n.nodeValue='（伏せ字）';}}document.querySelectorAll('[data-sort]').forEach(function(e){if(/HideoArai|USERVANDLE/i.test(e.getAttribute('data-sort')))e.setAttribute('data-sort','');});})()"
+  },
+  {
+   "shot": "Acc_Journals",
+   "full": true
+  },
+  {
+   "goto": "http://localhost:5391/Accounting/JournalEdit"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "eval": "(function(){var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);var n;while(n=w.nextNode()){if(/HideoArai|USERVANDLE/i.test(n.nodeValue)){n.nodeValue='（伏せ字）';}}document.querySelectorAll('[data-sort]').forEach(function(e){if(/HideoArai|USERVANDLE/i.test(e.getAttribute('data-sort')))e.setAttribute('data-sort','');});})()"
+  },
+  {
+   "shot": "Acc_JournalEdit_new",
+   "full": true
+  },
+  {
+   "goto": "http://localhost:5391/Accounting/JournalEdit?Id=70"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "eval": "(function(){var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);var n;while(n=w.nextNode()){if(/HideoArai|USERVANDLE/i.test(n.nodeValue)){n.nodeValue='（伏せ字）';}}document.querySelectorAll('[data-sort]').forEach(function(e){if(/HideoArai|USERVANDLE/i.test(e.getAttribute('data-sort')))e.setAttribute('data-sort','');});})()"
+  },
+  {
+   "shot": "Acc_JournalEdit",
+   "full": true
+  },
+  {
+   "goto": "http://localhost:5391/Accounting/Payables"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "eval": "(function(){var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);var n;while(n=w.nextNode()){if(/HideoArai|USERVANDLE/i.test(n.nodeValue)){n.nodeValue='（伏せ字）';}}document.querySelectorAll('[data-sort]').forEach(function(e){if(/HideoArai|USERVANDLE/i.test(e.getAttribute('data-sort')))e.setAttribute('data-sort','');});})()"
+  },
+  {
+   "shot": "Acc_Payables",
+   "full": true
+  },
+  {
+   "goto": "http://localhost:5391/Accounting/Payables?tab=payments"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "eval": "(function(){var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);var n;while(n=w.nextNode()){if(/HideoArai|USERVANDLE/i.test(n.nodeValue)){n.nodeValue='（伏せ字）';}}document.querySelectorAll('[data-sort]').forEach(function(e){if(/HideoArai|USERVANDLE/i.test(e.getAttribute('data-sort')))e.setAttribute('data-sort','');});})()"
+  },
+  {
+   "shot": "Acc_Payables__支払データ",
+   "full": true
+  },
+  {
+   "goto": "http://localhost:5391/Accounting/Notes"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "eval": "(function(){var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);var n;while(n=w.nextNode()){if(/HideoArai|USERVANDLE/i.test(n.nodeValue)){n.nodeValue='（伏せ字）';}}document.querySelectorAll('[data-sort]').forEach(function(e){if(/HideoArai|USERVANDLE/i.test(e.getAttribute('data-sort')))e.setAttribute('data-sort','');});})()"
+  },
+  {
+   "shot": "Acc_Notes",
+   "full": true
+  },
+  {
+   "goto": "http://localhost:5391/Accounting/NoteEdit"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "eval": "(function(){var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);var n;while(n=w.nextNode()){if(/HideoArai|USERVANDLE/i.test(n.nodeValue)){n.nodeValue='（伏せ字）';}}document.querySelectorAll('[data-sort]').forEach(function(e){if(/HideoArai|USERVANDLE/i.test(e.getAttribute('data-sort')))e.setAttribute('data-sort','');});})()"
+  },
+  {
+   "shot": "Acc_NoteEdit",
+   "full": true
+  },
+  {
+   "goto": "http://localhost:5391/Accounting/NoteAction?Id=7&Mode=Settle"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "eval": "(function(){var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);var n;while(n=w.nextNode()){if(/HideoArai|USERVANDLE/i.test(n.nodeValue)){n.nodeValue='（伏せ字）';}}document.querySelectorAll('[data-sort]').forEach(function(e){if(/HideoArai|USERVANDLE/i.test(e.getAttribute('data-sort')))e.setAttribute('data-sort','');});})()"
+  },
+  {
+   "shot": "Acc_NoteAction",
+   "full": true
+  },
+  {
+   "goto": "http://localhost:5391/Accounting/DueSchedule"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "eval": "(function(){var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);var n;while(n=w.nextNode()){if(/HideoArai|USERVANDLE/i.test(n.nodeValue)){n.nodeValue='（伏せ字）';}}document.querySelectorAll('[data-sort]').forEach(function(e){if(/HideoArai|USERVANDLE/i.test(e.getAttribute('data-sort')))e.setAttribute('data-sort','');});})()"
+  },
+  {
+   "shot": "Acc_DueSchedule",
+   "full": true
+  },
+  {
+   "goto": "http://localhost:5391/Closing/Index"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "eval": "(function(){var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);var n;while(n=w.nextNode()){if(/HideoArai|USERVANDLE/i.test(n.nodeValue)){n.nodeValue='（伏せ字）';}}document.querySelectorAll('[data-sort]').forEach(function(e){if(/HideoArai|USERVANDLE/i.test(e.getAttribute('data-sort')))e.setAttribute('data-sort','');});})()"
+  },
+  {
+   "shot": "Closing_Index",
+   "full": true
+  },
+  {
+   "goto": "http://localhost:5391/Closing/Index?Tab=opening"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "eval": "(function(){var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);var n;while(n=w.nextNode()){if(/HideoArai|USERVANDLE/i.test(n.nodeValue)){n.nodeValue='（伏せ字）';}}document.querySelectorAll('[data-sort]').forEach(function(e){if(/HideoArai|USERVANDLE/i.test(e.getAttribute('data-sort')))e.setAttribute('data-sort','');});})()"
+  },
+  {
+   "shot": "Closing_Index__期首残高",
+   "full": true
+  },
+  {
+   "goto": "http://localhost:5391/Closing/Index?Tab=year"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "eval": "(function(){var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);var n;while(n=w.nextNode()){if(/HideoArai|USERVANDLE/i.test(n.nodeValue)){n.nodeValue='（伏せ字）';}}document.querySelectorAll('[data-sort]').forEach(function(e){if(/HideoArai|USERVANDLE/i.test(e.getAttribute('data-sort')))e.setAttribute('data-sort','');});})()"
+  },
+  {
+   "shot": "Closing_Index__決算確定",
+   "full": true
+  },
+  {
+   "goto": "http://localhost:5391/Closing/TaxReturn"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "eval": "(function(){var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);var n;while(n=w.nextNode()){if(/HideoArai|USERVANDLE/i.test(n.nodeValue)){n.nodeValue='（伏せ字）';}}document.querySelectorAll('[data-sort]').forEach(function(e){if(/HideoArai|USERVANDLE/i.test(e.getAttribute('data-sort')))e.setAttribute('data-sort','');});})()"
+  },
+  {
+   "shot": "Closing_TaxReturn",
+   "full": true
+  },
+  {
+   "goto": "http://localhost:5391/Closing/TaxReturn?Tab=corp"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "eval": "(function(){var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);var n;while(n=w.nextNode()){if(/HideoArai|USERVANDLE/i.test(n.nodeValue)){n.nodeValue='（伏せ字）';}}document.querySelectorAll('[data-sort]').forEach(function(e){if(/HideoArai|USERVANDLE/i.test(e.getAttribute('data-sort')))e.setAttribute('data-sort','');});})()"
+  },
+  {
+   "shot": "Closing_TaxReturn__法人税申告書",
+   "full": true
+  },
+  {
+   "goto": "http://localhost:5391/Closing/TaxReturn?Tab=ctax"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "eval": "(function(){var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);var n;while(n=w.nextNode()){if(/HideoArai|USERVANDLE/i.test(n.nodeValue)){n.nodeValue='（伏せ字）';}}document.querySelectorAll('[data-sort]').forEach(function(e){if(/HideoArai|USERVANDLE/i.test(e.getAttribute('data-sort')))e.setAttribute('data-sort','');});})()"
+  },
+  {
+   "shot": "Closing_TaxReturn__消費税申告書",
+   "full": true
+  },
+  {
+   "goto": "http://localhost:5391/Hr/Employees"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "eval": "(function(){var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);var n;while(n=w.nextNode()){if(/HideoArai|USERVANDLE/i.test(n.nodeValue)){n.nodeValue='（伏せ字）';}}document.querySelectorAll('[data-sort]').forEach(function(e){if(/HideoArai|USERVANDLE/i.test(e.getAttribute('data-sort')))e.setAttribute('data-sort','');});})()"
+  },
+  {
+   "shot": "Hr_Employees",
+   "full": true
+  },
+  {
+   "goto": "http://localhost:5391/Hr/EmployeeEdit?Id=15"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "eval": "(function(){var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);var n;while(n=w.nextNode()){if(/HideoArai|USERVANDLE/i.test(n.nodeValue)){n.nodeValue='（伏せ字）';}}document.querySelectorAll('[data-sort]').forEach(function(e){if(/HideoArai|USERVANDLE/i.test(e.getAttribute('data-sort')))e.setAttribute('data-sort','');});})()"
+  },
+  {
+   "shot": "Hr_EmployeeEdit",
+   "full": true
+  },
+  {
+   "goto": "http://localhost:5391/Hr/EmployeeHistory?Id=15"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "eval": "(function(){var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);var n;while(n=w.nextNode()){if(/HideoArai|USERVANDLE/i.test(n.nodeValue)){n.nodeValue='（伏せ字）';}}document.querySelectorAll('[data-sort]').forEach(function(e){if(/HideoArai|USERVANDLE/i.test(e.getAttribute('data-sort')))e.setAttribute('data-sort','');});})()"
+  },
+  {
+   "shot": "Hr_EmployeeHistory",
+   "full": true
+  },
+  {
+   "goto": "http://localhost:5391/Hr/Assignments"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "eval": "(function(){var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);var n;while(n=w.nextNode()){if(/HideoArai|USERVANDLE/i.test(n.nodeValue)){n.nodeValue='（伏せ字）';}}document.querySelectorAll('[data-sort]').forEach(function(e){if(/HideoArai|USERVANDLE/i.test(e.getAttribute('data-sort')))e.setAttribute('data-sort','');});})()"
+  },
+  {
+   "shot": "Hr_Assignments",
+   "full": true
+  },
+  {
+   "goto": "http://localhost:5391/Hr/AssignmentEdit?Id=13"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "eval": "(function(){var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);var n;while(n=w.nextNode()){if(/HideoArai|USERVANDLE/i.test(n.nodeValue)){n.nodeValue='（伏せ字）';}}document.querySelectorAll('[data-sort]').forEach(function(e){if(/HideoArai|USERVANDLE/i.test(e.getAttribute('data-sort')))e.setAttribute('data-sort','');});})()"
+  },
+  {
+   "shot": "Hr_AssignmentEdit",
+   "full": true
+  },
+  {
+   "goto": "http://localhost:5391/Hr/Payroll"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "eval": "(function(){var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);var n;while(n=w.nextNode()){if(/HideoArai|USERVANDLE/i.test(n.nodeValue)){n.nodeValue='（伏せ字）';}}document.querySelectorAll('[data-sort]').forEach(function(e){if(/HideoArai|USERVANDLE/i.test(e.getAttribute('data-sort')))e.setAttribute('data-sort','');});})()"
+  },
+  {
+   "shot": "Hr_Payroll",
+   "full": true
+  },
+  {
+   "goto": "http://localhost:5391/Hr/PayrollInput?PayrollId=6&DetailId=1680"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "eval": "(function(){var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);var n;while(n=w.nextNode()){if(/HideoArai|USERVANDLE/i.test(n.nodeValue)){n.nodeValue='（伏せ字）';}}document.querySelectorAll('[data-sort]').forEach(function(e){if(/HideoArai|USERVANDLE/i.test(e.getAttribute('data-sort')))e.setAttribute('data-sort','');});})()"
+  },
+  {
+   "shot": "Hr_PayrollInput",
+   "full": true
+  },
+  {
+   "goto": "http://localhost:5391/Hr/PaySlip?PayrollId=6&DetailId=1680"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "eval": "(function(){var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);var n;while(n=w.nextNode()){if(/HideoArai|USERVANDLE/i.test(n.nodeValue)){n.nodeValue='（伏せ字）';}}document.querySelectorAll('[data-sort]').forEach(function(e){if(/HideoArai|USERVANDLE/i.test(e.getAttribute('data-sort')))e.setAttribute('data-sort','');});})()"
+  },
+  {
+   "shot": "Hr_PaySlip",
+   "full": true
+  },
+  {
+   "goto": "http://localhost:5391/Hr/Withholding"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "eval": "(function(){var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);var n;while(n=w.nextNode()){if(/HideoArai|USERVANDLE/i.test(n.nodeValue)){n.nodeValue='（伏せ字）';}}document.querySelectorAll('[data-sort]').forEach(function(e){if(/HideoArai|USERVANDLE/i.test(e.getAttribute('data-sort')))e.setAttribute('data-sort','');});})()"
+  },
+  {
+   "shot": "Hr_Withholding",
+   "full": true
+  },
+  {
+   "goto": "http://localhost:5391/Hr/WithholdingSlip?Year=2026&Id=14"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "eval": "(function(){var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);var n;while(n=w.nextNode()){if(/HideoArai|USERVANDLE/i.test(n.nodeValue)){n.nodeValue='（伏せ字）';}}document.querySelectorAll('[data-sort]').forEach(function(e){if(/HideoArai|USERVANDLE/i.test(e.getAttribute('data-sort')))e.setAttribute('data-sort','');});})()"
+  },
+  {
+   "shot": "Hr_WithholdingSlip",
+   "full": true
+  },
+  {
+   "goto": "http://localhost:5391/Reports/DetailSearch"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "eval": "(function(){var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);var n;while(n=w.nextNode()){if(/HideoArai|USERVANDLE/i.test(n.nodeValue)){n.nodeValue='（伏せ字）';}}document.querySelectorAll('[data-sort]').forEach(function(e){if(/HideoArai|USERVANDLE/i.test(e.getAttribute('data-sort')))e.setAttribute('data-sort','');});})()"
+  },
+  {
+   "shot": "Rep_DetailSearch",
+   "full": true
+  },
+  {
+   "goto": "http://localhost:5391/Reports/DetailDrill"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "eval": "(function(){var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);var n;while(n=w.nextNode()){if(/HideoArai|USERVANDLE/i.test(n.nodeValue)){n.nodeValue='（伏せ字）';}}document.querySelectorAll('[data-sort]').forEach(function(e){if(/HideoArai|USERVANDLE/i.test(e.getAttribute('data-sort')))e.setAttribute('data-sort','');});})()"
+  },
+  {
+   "shot": "Rep_DetailDrill",
+   "full": true
+  },
+  {
+   "goto": "http://localhost:5391/Reports/Ledger"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "eval": "(function(){var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);var n;while(n=w.nextNode()){if(/HideoArai|USERVANDLE/i.test(n.nodeValue)){n.nodeValue='（伏せ字）';}}document.querySelectorAll('[data-sort]').forEach(function(e){if(/HideoArai|USERVANDLE/i.test(e.getAttribute('data-sort')))e.setAttribute('data-sort','');});})()"
+  },
+  {
+   "shot": "Rep_Ledger",
+   "full": true
+  },
+  {
+   "goto": "http://localhost:5391/Reports/TrialBalance"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "eval": "(function(){var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);var n;while(n=w.nextNode()){if(/HideoArai|USERVANDLE/i.test(n.nodeValue)){n.nodeValue='（伏せ字）';}}document.querySelectorAll('[data-sort]').forEach(function(e){if(/HideoArai|USERVANDLE/i.test(e.getAttribute('data-sort')))e.setAttribute('data-sort','');});})()"
+  },
+  {
+   "shot": "Rep_TrialBalance",
+   "full": true
+  },
+  {
+   "goto": "http://localhost:5391/Reports/Statement"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "eval": "(function(){var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);var n;while(n=w.nextNode()){if(/HideoArai|USERVANDLE/i.test(n.nodeValue)){n.nodeValue='（伏せ字）';}}document.querySelectorAll('[data-sort]').forEach(function(e){if(/HideoArai|USERVANDLE/i.test(e.getAttribute('data-sort')))e.setAttribute('data-sort','');});})()"
+  },
+  {
+   "shot": "Rep_Statement",
+   "full": true
+  },
+  {
+   "goto": "http://localhost:5391/Reports/ExpenseSummary"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "eval": "(function(){var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);var n;while(n=w.nextNode()){if(/HideoArai|USERVANDLE/i.test(n.nodeValue)){n.nodeValue='（伏せ字）';}}document.querySelectorAll('[data-sort]').forEach(function(e){if(/HideoArai|USERVANDLE/i.test(e.getAttribute('data-sort')))e.setAttribute('data-sort','');});})()"
+  },
+  {
+   "shot": "Rep_ExpenseSummary",
+   "full": true
+  },
+  {
+   "goto": "http://localhost:5391/Reports/Layout"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "eval": "(function(){var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);var n;while(n=w.nextNode()){if(/HideoArai|USERVANDLE/i.test(n.nodeValue)){n.nodeValue='（伏せ字）';}}document.querySelectorAll('[data-sort]').forEach(function(e){if(/HideoArai|USERVANDLE/i.test(e.getAttribute('data-sort')))e.setAttribute('data-sort','');});})()"
+  },
+  {
+   "shot": "Rep_Layout",
+   "full": true
+  },
+  {
+   "goto": "http://localhost:5391/Reports/LayoutEdit"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "eval": "(function(){var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);var n;while(n=w.nextNode()){if(/HideoArai|USERVANDLE/i.test(n.nodeValue)){n.nodeValue='（伏せ字）';}}document.querySelectorAll('[data-sort]').forEach(function(e){if(/HideoArai|USERVANDLE/i.test(e.getAttribute('data-sort')))e.setAttribute('data-sort','');});})()"
+  },
+  {
+   "shot": "Rep_LayoutEdit",
+   "full": true
+  },
+  {
+   "goto": "http://localhost:5391/Bi/Budgets"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "eval": "(function(){var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);var n;while(n=w.nextNode()){if(/HideoArai|USERVANDLE/i.test(n.nodeValue)){n.nodeValue='（伏せ字）';}}document.querySelectorAll('[data-sort]').forEach(function(e){if(/HideoArai|USERVANDLE/i.test(e.getAttribute('data-sort')))e.setAttribute('data-sort','');});})()"
+  },
+  {
+   "shot": "Bi_Budgets",
+   "full": true
+  },
+  {
+   "goto": "http://localhost:5391/Bi/BudgetEdit?Id=5"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "eval": "(function(){var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);var n;while(n=w.nextNode()){if(/HideoArai|USERVANDLE/i.test(n.nodeValue)){n.nodeValue='（伏せ字）';}}document.querySelectorAll('[data-sort]').forEach(function(e){if(/HideoArai|USERVANDLE/i.test(e.getAttribute('data-sort')))e.setAttribute('data-sort','');});})()"
+  },
+  {
+   "shot": "Bi_BudgetEdit",
+   "full": true
+  },
+  {
+   "goto": "http://localhost:5391/Bi/Variance"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "eval": "(function(){var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);var n;while(n=w.nextNode()){if(/HideoArai|USERVANDLE/i.test(n.nodeValue)){n.nodeValue='（伏せ字）';}}document.querySelectorAll('[data-sort]').forEach(function(e){if(/HideoArai|USERVANDLE/i.test(e.getAttribute('data-sort')))e.setAttribute('data-sort','');});})()"
+  },
+  {
+   "shot": "Bi_Variance",
+   "full": true
+  },
+  {
+   "goto": "http://localhost:5391/Bi/Management"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "eval": "(function(){var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);var n;while(n=w.nextNode()){if(/HideoArai|USERVANDLE/i.test(n.nodeValue)){n.nodeValue='（伏せ字）';}}document.querySelectorAll('[data-sort]').forEach(function(e){if(/HideoArai|USERVANDLE/i.test(e.getAttribute('data-sort')))e.setAttribute('data-sort','');});})()"
+  },
+  {
+   "shot": "Bi_Management",
+   "full": true
+  },
+  {
+   "goto": "http://localhost:5391/Bi/Dashboard"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "eval": "(function(){var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);var n;while(n=w.nextNode()){if(/HideoArai|USERVANDLE/i.test(n.nodeValue)){n.nodeValue='（伏せ字）';}}document.querySelectorAll('[data-sort]').forEach(function(e){if(/HideoArai|USERVANDLE/i.test(e.getAttribute('data-sort')))e.setAttribute('data-sort','');});})()"
+  },
+  {
+   "shot": "Bi_Dashboard",
+   "full": true
+  },
+  {
+   "goto": "http://localhost:5391/Bi/DashboardLayout"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "eval": "(function(){var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);var n;while(n=w.nextNode()){if(/HideoArai|USERVANDLE/i.test(n.nodeValue)){n.nodeValue='（伏せ字）';}}document.querySelectorAll('[data-sort]').forEach(function(e){if(/HideoArai|USERVANDLE/i.test(e.getAttribute('data-sort')))e.setAttribute('data-sort','');});})()"
+  },
+  {
+   "shot": "Bi_DashboardLayout",
+   "full": true
+  },
+  {
+   "goto": "http://localhost:5391/Bi/Export"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "eval": "(function(){var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);var n;while(n=w.nextNode()){if(/HideoArai|USERVANDLE/i.test(n.nodeValue)){n.nodeValue='（伏せ字）';}}document.querySelectorAll('[data-sort]').forEach(function(e){if(/HideoArai|USERVANDLE/i.test(e.getAttribute('data-sort')))e.setAttribute('data-sort','');});})()"
+  },
+  {
+   "shot": "Bi_Export",
+   "full": true
+  },
+  {
+   "goto": "http://localhost:5391/Group/Companies"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "eval": "(function(){var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);var n;while(n=w.nextNode()){if(/HideoArai|USERVANDLE/i.test(n.nodeValue)){n.nodeValue='（伏せ字）';}}document.querySelectorAll('[data-sort]').forEach(function(e){if(/HideoArai|USERVANDLE/i.test(e.getAttribute('data-sort')))e.setAttribute('data-sort','');});})()"
+  },
+  {
+   "shot": "Group_Companies",
+   "full": true
+  },
+  {
+   "goto": "http://localhost:5391/Group/CompanyEdit?Code=C002"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "eval": "(function(){var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);var n;while(n=w.nextNode()){if(/HideoArai|USERVANDLE/i.test(n.nodeValue)){n.nodeValue='（伏せ字）';}}document.querySelectorAll('[data-sort]').forEach(function(e){if(/HideoArai|USERVANDLE/i.test(e.getAttribute('data-sort')))e.setAttribute('data-sort','');});})()"
+  },
+  {
+   "shot": "Group_CompanyEdit",
+   "full": true
+  },
+  {
+   "goto": "http://localhost:5391/Group/Consolidation"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "eval": "(function(){var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);var n;while(n=w.nextNode()){if(/HideoArai|USERVANDLE/i.test(n.nodeValue)){n.nodeValue='（伏せ字）';}}document.querySelectorAll('[data-sort]').forEach(function(e){if(/HideoArai|USERVANDLE/i.test(e.getAttribute('data-sort')))e.setAttribute('data-sort','');});})()"
+  },
+  {
+   "shot": "Group_Consolidation",
+   "full": true
+  },
+  {
+   "goto": "http://localhost:5391/Group/Consolidation?id=&tab=elims"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "eval": "(function(){var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);var n;while(n=w.nextNode()){if(/HideoArai|USERVANDLE/i.test(n.nodeValue)){n.nodeValue='（伏せ字）';}}document.querySelectorAll('[data-sort]').forEach(function(e){if(/HideoArai|USERVANDLE/i.test(e.getAttribute('data-sort')))e.setAttribute('data-sort','');});})()"
+  },
+  {
+   "shot": "Group_Consolidation__消去仕訳",
+   "full": true
+  },
+  {
+   "goto": "http://localhost:5391/Group/Consolidation?id=&tab=interco"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "eval": "(function(){var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);var n;while(n=w.nextNode()){if(/HideoArai|USERVANDLE/i.test(n.nodeValue)){n.nodeValue='（伏せ字）';}}document.querySelectorAll('[data-sort]').forEach(function(e){if(/HideoArai|USERVANDLE/i.test(e.getAttribute('data-sort')))e.setAttribute('data-sort','');});})()"
+  },
+  {
+   "shot": "Group_Consolidation__内部取引の照合",
+   "full": true
+  },
+  {
+   "goto": "http://localhost:5391/Group/Worksheet"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "eval": "(function(){var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);var n;while(n=w.nextNode()){if(/HideoArai|USERVANDLE/i.test(n.nodeValue)){n.nodeValue='（伏せ字）';}}document.querySelectorAll('[data-sort]').forEach(function(e){if(/HideoArai|USERVANDLE/i.test(e.getAttribute('data-sort')))e.setAttribute('data-sort','');});})()"
+  },
+  {
+   "shot": "Group_Worksheet",
+   "full": true
+  },
+  {
+   "goto": "http://localhost:5391/Group/Bi"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "eval": "(function(){var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);var n;while(n=w.nextNode()){if(/HideoArai|USERVANDLE/i.test(n.nodeValue)){n.nodeValue='（伏せ字）';}}document.querySelectorAll('[data-sort]').forEach(function(e){if(/HideoArai|USERVANDLE/i.test(e.getAttribute('data-sort')))e.setAttribute('data-sort','');});})()"
+  },
+  {
+   "shot": "Group_Bi",
+   "full": true
+  },
+  {
+   "goto": "http://localhost:5391/Group/Tax"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "eval": "(function(){var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);var n;while(n=w.nextNode()){if(/HideoArai|USERVANDLE/i.test(n.nodeValue)){n.nodeValue='（伏せ字）';}}document.querySelectorAll('[data-sort]').forEach(function(e){if(/HideoArai|USERVANDLE/i.test(e.getAttribute('data-sort')))e.setAttribute('data-sort','');});})()"
+  },
+  {
+   "shot": "Group_Tax",
+   "full": true
+  },
+  {
+   "goto": "http://localhost:5391/Admin/Master"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "eval": "(function(){var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);var n;while(n=w.nextNode()){if(/HideoArai|USERVANDLE/i.test(n.nodeValue)){n.nodeValue='（伏せ字）';}}document.querySelectorAll('[data-sort]').forEach(function(e){if(/HideoArai|USERVANDLE/i.test(e.getAttribute('data-sort')))e.setAttribute('data-sort','');});})()"
+  },
+  {
+   "shot": "Admin_Master",
+   "full": true
+  },
+  {
+   "goto": "http://localhost:5391/Admin/Master?tab=config"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "eval": "(function(){var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);var n;while(n=w.nextNode()){if(/HideoArai|USERVANDLE/i.test(n.nodeValue)){n.nodeValue='（伏せ字）';}}document.querySelectorAll('[data-sort]').forEach(function(e){if(/HideoArai|USERVANDLE/i.test(e.getAttribute('data-sort')))e.setAttribute('data-sort','');});})()"
+  },
+  {
+   "shot": "Admin_Master__システム設定",
+   "full": true
+  },
+  {
+   "goto": "http://localhost:5391/Admin/Master?tab=features"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "eval": "(function(){var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);var n;while(n=w.nextNode()){if(/HideoArai|USERVANDLE/i.test(n.nodeValue)){n.nodeValue='（伏せ字）';}}document.querySelectorAll('[data-sort]').forEach(function(e){if(/HideoArai|USERVANDLE/i.test(e.getAttribute('data-sort')))e.setAttribute('data-sort','');});})()"
+  },
+  {
+   "shot": "Admin_Master__機能表示設定",
+   "full": true
+  },
+  {
+   "goto": "http://localhost:5391/Admin/Master?tab=types"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "eval": "(function(){var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);var n;while(n=w.nextNode()){if(/HideoArai|USERVANDLE/i.test(n.nodeValue)){n.nodeValue='（伏せ字）';}}document.querySelectorAll('[data-sort]').forEach(function(e){if(/HideoArai|USERVANDLE/i.test(e.getAttribute('data-sort')))e.setAttribute('data-sort','');});})()"
+  },
+  {
+   "shot": "Admin_Master__申請種別",
+   "full": true
+  },
+  {
+   "goto": "http://localhost:5391/Admin/Master?tab=rules"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "eval": "(function(){var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);var n;while(n=w.nextNode()){if(/HideoArai|USERVANDLE/i.test(n.nodeValue)){n.nodeValue='（伏せ字）';}}document.querySelectorAll('[data-sort]').forEach(function(e){if(/HideoArai|USERVANDLE/i.test(e.getAttribute('data-sort')))e.setAttribute('data-sort','');});})()"
+  },
+  {
+   "shot": "Admin_Master__承認ルート",
+   "full": true
+  },
+  {
+   "goto": "http://localhost:5391/Admin/Master?tab=taxes"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "eval": "(function(){var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);var n;while(n=w.nextNode()){if(/HideoArai|USERVANDLE/i.test(n.nodeValue)){n.nodeValue='（伏せ字）';}}document.querySelectorAll('[data-sort]').forEach(function(e){if(/HideoArai|USERVANDLE/i.test(e.getAttribute('data-sort')))e.setAttribute('data-sort','');});})()"
+  },
+  {
+   "shot": "Admin_Master__税区分",
+   "full": true
+  },
+  {
+   "goto": "http://localhost:5391/Admin/Master?tab=partners"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "eval": "(function(){var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);var n;while(n=w.nextNode()){if(/HideoArai|USERVANDLE/i.test(n.nodeValue)){n.nodeValue='（伏せ字）';}}document.querySelectorAll('[data-sort]').forEach(function(e){if(/HideoArai|USERVANDLE/i.test(e.getAttribute('data-sort')))e.setAttribute('data-sort','');});})()"
+  },
+  {
+   "shot": "Admin_Master__取引先",
+   "full": true
+  },
+  {
+   "goto": "http://localhost:5391/Admin/Master?tab=categories"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "eval": "(function(){var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);var n;while(n=w.nextNode()){if(/HideoArai|USERVANDLE/i.test(n.nodeValue)){n.nodeValue='（伏せ字）';}}document.querySelectorAll('[data-sort]').forEach(function(e){if(/HideoArai|USERVANDLE/i.test(e.getAttribute('data-sort')))e.setAttribute('data-sort','');});})()"
+  },
+  {
+   "shot": "Admin_Master__経費費目",
+   "full": true
+  },
+  {
+   "goto": "http://localhost:5391/Admin/Master?tab=accounts"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "eval": "(function(){var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);var n;while(n=w.nextNode()){if(/HideoArai|USERVANDLE/i.test(n.nodeValue)){n.nodeValue='（伏せ字）';}}document.querySelectorAll('[data-sort]').forEach(function(e){if(/HideoArai|USERVANDLE/i.test(e.getAttribute('data-sort')))e.setAttribute('data-sort','');});})()"
+  },
+  {
+   "shot": "Admin_Master__勘定科目",
+   "full": true
+  },
+  {
+   "goto": "http://localhost:5391/Admin/Master?tab=depts"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "eval": "(function(){var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);var n;while(n=w.nextNode()){if(/HideoArai|USERVANDLE/i.test(n.nodeValue)){n.nodeValue='（伏せ字）';}}document.querySelectorAll('[data-sort]').forEach(function(e){if(/HideoArai|USERVANDLE/i.test(e.getAttribute('data-sort')))e.setAttribute('data-sort','');});})()"
+  },
+  {
+   "shot": "Admin_Master__部門",
+   "full": true
+  },
+  {
+   "goto": "http://localhost:5391/Admin/MasterEdit?kind=user&key=2"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "eval": "(function(){var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);var n;while(n=w.nextNode()){if(/HideoArai|USERVANDLE/i.test(n.nodeValue)){n.nodeValue='（伏せ字）';}}document.querySelectorAll('[data-sort]').forEach(function(e){if(/HideoArai|USERVANDLE/i.test(e.getAttribute('data-sort')))e.setAttribute('data-sort','');});})()"
+  },
+  {
+   "shot": "Admin_MasterEdit_user",
+   "full": true
+  },
+  {
+   "goto": "http://localhost:5391/Admin/MasterEdit?kind=dept"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "eval": "(function(){var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);var n;while(n=w.nextNode()){if(/HideoArai|USERVANDLE/i.test(n.nodeValue)){n.nodeValue='（伏せ字）';}}document.querySelectorAll('[data-sort]').forEach(function(e){if(/HideoArai|USERVANDLE/i.test(e.getAttribute('data-sort')))e.setAttribute('data-sort','');});})()"
+  },
+  {
+   "shot": "Admin_MasterEdit_dept",
+   "full": true
+  },
+  {
+   "goto": "http://localhost:5391/Admin/MasterEdit?kind=account"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "eval": "(function(){var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);var n;while(n=w.nextNode()){if(/HideoArai|USERVANDLE/i.test(n.nodeValue)){n.nodeValue='（伏せ字）';}}document.querySelectorAll('[data-sort]').forEach(function(e){if(/HideoArai|USERVANDLE/i.test(e.getAttribute('data-sort')))e.setAttribute('data-sort','');});})()"
+  },
+  {
+   "shot": "Admin_MasterEdit_account",
+   "full": true
+  },
+  {
+   "goto": "http://localhost:5391/Admin/MasterEdit?kind=category"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "eval": "(function(){var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);var n;while(n=w.nextNode()){if(/HideoArai|USERVANDLE/i.test(n.nodeValue)){n.nodeValue='（伏せ字）';}}document.querySelectorAll('[data-sort]').forEach(function(e){if(/HideoArai|USERVANDLE/i.test(e.getAttribute('data-sort')))e.setAttribute('data-sort','');});})()"
+  },
+  {
+   "shot": "Admin_MasterEdit_category",
+   "full": true
+  },
+  {
+   "goto": "http://localhost:5391/Admin/MasterEdit?kind=partner"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "eval": "(function(){var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);var n;while(n=w.nextNode()){if(/HideoArai|USERVANDLE/i.test(n.nodeValue)){n.nodeValue='（伏せ字）';}}document.querySelectorAll('[data-sort]').forEach(function(e){if(/HideoArai|USERVANDLE/i.test(e.getAttribute('data-sort')))e.setAttribute('data-sort','');});})()"
+  },
+  {
+   "shot": "Admin_MasterEdit_partner",
+   "full": true
+  },
+  {
+   "goto": "http://localhost:5391/Admin/MasterEdit?kind=password&key=2"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "eval": "(function(){var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);var n;while(n=w.nextNode()){if(/HideoArai|USERVANDLE/i.test(n.nodeValue)){n.nodeValue='（伏せ字）';}}document.querySelectorAll('[data-sort]').forEach(function(e){if(/HideoArai|USERVANDLE/i.test(e.getAttribute('data-sort')))e.setAttribute('data-sort','');});})()"
+  },
+  {
+   "shot": "Admin_MasterEdit_password",
+   "full": true
+  },
+  {
+   "goto": "http://localhost:5391/Admin/Audit"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "eval": "(function(){var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);var n;while(n=w.nextNode()){if(/HideoArai|USERVANDLE/i.test(n.nodeValue)){n.nodeValue='（伏せ字）';}}document.querySelectorAll('[data-sort]').forEach(function(e){if(/HideoArai|USERVANDLE/i.test(e.getAttribute('data-sort')))e.setAttribute('data-sort','');});})()"
+  },
+  {
+   "shot": "Admin_Audit",
+   "full": true
+  },
+  {
+   "goto": "http://localhost:5391/System/Cluster"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "eval": "(function(){var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);var n;while(n=w.nextNode()){if(/HideoArai|USERVANDLE/i.test(n.nodeValue)){n.nodeValue='（伏せ字）';}}document.querySelectorAll('[data-sort]').forEach(function(e){if(/HideoArai|USERVANDLE/i.test(e.getAttribute('data-sort')))e.setAttribute('data-sort','');});})()"
+  },
+  {
+   "shot": "Sys_Cluster",
+   "full": true
+  },
+  {
+   "goto": "http://localhost:5391/System/Cluster?status=0&job=121&tab=rules"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "eval": "(function(){var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);var n;while(n=w.nextNode()){if(/HideoArai|USERVANDLE/i.test(n.nodeValue)){n.nodeValue='（伏せ字）';}}document.querySelectorAll('[data-sort]').forEach(function(e){if(/HideoArai|USERVANDLE/i.test(e.getAttribute('data-sort')))e.setAttribute('data-sort','');});})()"
+  },
+  {
+   "shot": "Sys_Cluster__分割の規則",
+   "full": true
+  },
+  {
+   "goto": "http://localhost:5391/System/Cluster?status=0&job=121&tab=logs"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "eval": "(function(){var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);var n;while(n=w.nextNode()){if(/HideoArai|USERVANDLE/i.test(n.nodeValue)){n.nodeValue='（伏せ字）';}}document.querySelectorAll('[data-sort]').forEach(function(e){if(/HideoArai|USERVANDLE/i.test(e.getAttribute('data-sort')))e.setAttribute('data-sort','');});})()"
+  },
+  {
+   "shot": "Sys_Cluster__実行ログ",
+   "full": true
+  },
+  {
+   "goto": "http://localhost:5391/System/DbLoad"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "eval": "(function(){var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);var n;while(n=w.nextNode()){if(/HideoArai|USERVANDLE/i.test(n.nodeValue)){n.nodeValue='（伏せ字）';}}document.querySelectorAll('[data-sort]').forEach(function(e){if(/HideoArai|USERVANDLE/i.test(e.getAttribute('data-sort')))e.setAttribute('data-sort','');});})()"
+  },
+  {
+   "shot": "Sys_DbLoad",
+   "full": true
+  },
+  {
+   "goto": "http://localhost:5391/System/DbUsage"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "eval": "(function(){var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);var n;while(n=w.nextNode()){if(/HideoArai|USERVANDLE/i.test(n.nodeValue)){n.nodeValue='（伏せ字）';}}document.querySelectorAll('[data-sort]').forEach(function(e){if(/HideoArai|USERVANDLE/i.test(e.getAttribute('data-sort')))e.setAttribute('data-sort','');});})()"
+  },
+  {
+   "shot": "Sys_DbUsage",
+   "full": true
+  },
+  {
+   "goto": "http://localhost:5391/System/DbUsage?from=&to=&tab=files"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "eval": "(function(){var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);var n;while(n=w.nextNode()){if(/HideoArai|USERVANDLE/i.test(n.nodeValue)){n.nodeValue='（伏せ字）';}}document.querySelectorAll('[data-sort]').forEach(function(e){if(/HideoArai|USERVANDLE/i.test(e.getAttribute('data-sort')))e.setAttribute('data-sort','');});})()"
+  },
+  {
+   "shot": "Sys_DbUsage__いまのファイル",
+   "full": true
+  },
+  {
+   "goto": "http://localhost:5391/System/DemoData"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "eval": "(function(){var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);var n;while(n=w.nextNode()){if(/HideoArai|USERVANDLE/i.test(n.nodeValue)){n.nodeValue='（伏せ字）';}}document.querySelectorAll('[data-sort]').forEach(function(e){if(/HideoArai|USERVANDLE/i.test(e.getAttribute('data-sort')))e.setAttribute('data-sort','');});})()"
+  },
+  {
+   "shot": "Sys_DemoData",
+   "full": true
+  }
+ ]
+}

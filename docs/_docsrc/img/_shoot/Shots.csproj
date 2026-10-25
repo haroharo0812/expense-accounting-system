@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>disable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="C:\Users\HideoA\Desktop\Calude\expense-accounting-system\src\ExpenseAccounting.App\ExpenseAccounting.App.csproj" />
+    <ProjectReference Include="C:\Users\HideoA\Desktop\Calude\expense-accounting-system\src\ExpenseAccounting.Core\ExpenseAccounting.Core.csproj" />
+  </ItemGroup>
+</Project>
